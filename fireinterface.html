@@ -105,13 +105,13 @@
 
     // Matrix: trigger &#8594; system &#8594; action (ON/OFF/TRIP/MON/NA)
     const matrix = {
-      'alarm':      { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'MON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'TRIP', kitchen_hood:'OFF', gen:'ON', normal_light:'NA', normal_power:'NA' },
+      'alarm':      { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'MON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'TRIP', kitchen_hood:'OFF', gen:'MON', normal_light:'NA', normal_power:'NA' },
       'evac':       { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'NA', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'NA', kitchen_hood:'OFF', gen:'NA', normal_light:'NA', normal_power:'NA' },
       'alert':      { em_light:'NA', exit_signs:'NA', ewis:'ON', fire_pump:'NA', smoke_fan:'NA', stair_press:'NA', smoke_damper:'NA', hvac:'NA', lifts:'NA', fire_lift:'NA', access:'NA', cctv:'MON', bms:'MON', gas_shut:'NA', kitchen_hood:'NA', gen:'NA', normal_light:'NA', normal_power:'NA' },
-      'sprinkler':  { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'ON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'TRIP', kitchen_hood:'OFF', gen:'ON', normal_light:'NA', normal_power:'NA' },
-      'smoke_zone': { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'MON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'MON', fire_lift:'MON', access:'NA', cctv:'MON', bms:'MON', gas_shut:'NA', kitchen_hood:'NA', gen:'NA', normal_light:'NA', normal_power:'NA' },
+      'sprinkler':  { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'ON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'TRIP', kitchen_hood:'OFF', gen:'MON', normal_light:'NA', normal_power:'NA' },
+      'smoke_zone': { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'MON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'NA', kitchen_hood:'NA', gen:'NA', normal_light:'NA', normal_power:'NA' },
       'thermal':    { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'MON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'TRIP', kitchen_hood:'OFF', gen:'NA', normal_light:'NA', normal_power:'NA' },
-      'manual':     { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'MON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'TRIP', kitchen_hood:'OFF', gen:'ON', normal_light:'NA', normal_power:'NA' },
+      'manual':     { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'MON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'TRIP', kitchen_hood:'OFF', gen:'MON', normal_light:'NA', normal_power:'NA' },
       'gas':        { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'NA', smoke_fan:'OFF', stair_press:'NA', smoke_damper:'TRIP', hvac:'OFF', lifts:'NA', fire_lift:'NA', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'NA', kitchen_hood:'OFF', gen:'NA', normal_light:'OFF', normal_power:'OFF' },
       'power_fail': { em_light:'ON', exit_signs:'ON', ewis:'MON', fire_pump:'ON', smoke_fan:'MON', stair_press:'MON', smoke_damper:'NA', hvac:'NA', lifts:'MON', fire_lift:'MON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'NA', kitchen_hood:'NA', gen:'ON', normal_light:'OFF', normal_power:'OFF' },
     };
@@ -166,7 +166,11 @@
     function exportFireMatrix() {
       var tbl = document.querySelector('#matrixContainer table');
       if (!tbl) { OmniToast.show('Generate matrix first', 'warn'); return; }
-      OmniExport.tableToCSV(tbl, 'fire-interface-matrix');
+      var headers = [...tbl.querySelectorAll('thead th')].map(function (th) { return th.textContent.trim(); });
+      var rows = [...tbl.querySelectorAll('tbody tr')].map(function (tr) {
+        return [...tr.querySelectorAll('th, td')].map(function (c) { return c.textContent.trim(); });
+      });
+      OmniExport.toCSV(headers, rows, 'fire-interface-matrix');
     }
   </script>
   <script src="omni-utils.js"></script>

@@ -1188,10 +1188,10 @@ Temperature rise check:
       </div>
       <h3>Short-Circuit Withstand</h3>
       <div class="formula-box">
-I_cw = k × A / √t   (kA)
+I_cw = k × A / (1000 × √t)   (kA)
 
-  Copper:    k = 13 A·s^0.5/mm²
-  Aluminium: k = 8.5 A·s^0.5/mm²
+  Copper:    k = 143 A·s^0.5/mm²  (adiabatic)
+  Aluminium: k = 94 A·s^0.5/mm²
 
 Where A = cross-sectional area (mm²), t = fault duration (s)
       </div>
@@ -1226,7 +1226,7 @@ Cable burden (VA): P = I_secondary² × R  = 25 × R
 
 Total burden (VA) = Meter burden + Cable burden
       </div>
-      <h3>Accuracy Classes (AS 60044-1)</h3>
+      <h3>Accuracy Classes (AS 61869.2)</h3>
       <div class="variable-list">
         <dl>
           <dt>Class 0.2S</dt><dd>±0.2% at rated current — NMI revenue metering (pattern-approved)</dd>

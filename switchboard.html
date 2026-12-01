@@ -348,7 +348,8 @@
 
     /* ===== Responsive ===== */
     @media (max-width: 900px) {
-      .sb-workspace { flex-direction: column; }
+      .sb-workspace { flex-direction: column; align-items: stretch; padding: 16px 16px 34px; }
+      .sb-canvas { width: 100%; }
       .sb-panel { position: static; width: 100%; max-height: none; flex-direction: row; flex-wrap: wrap; }
       .sb-panel .sb-card { flex: 1 1 250px; }
     }
@@ -1154,7 +1155,12 @@
     /* ════════════════════════════════════════════════════════
        Generation & controls
        ════════════════════════════════════════════════════════ */
-    function val(id) { return parseInt(document.getElementById(id).value, 10) || 0; }
+    function val(id) {
+      const el = document.getElementById(id);
+      const v = parseInt(el.value, 10) || 0;
+      const max = parseInt(el.max, 10);
+      return Math.max(0, isNaN(max) ? v : Math.min(v, max));
+    }
 
     /* Saves made before the incomer existed (or with an unknown rating) load at the 800 A default */
     function setIncomerSelect(a) {

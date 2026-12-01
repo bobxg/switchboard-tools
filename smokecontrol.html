@@ -107,6 +107,11 @@
       const fireRating = parseInt(document.getElementById('fireRating').value);
       const sysType = document.getElementById('systemType').value;
 
+      if (!(numFans >= 1) || !(fanKW > 0) || !(numDampers >= 0) || isNaN(numDampers)) {
+        if (typeof OmniToast !== 'undefined') OmniToast.show('Enter valid fan quantity (>=1), fan kW (>0) and damper qty (>=0)', 'warn');
+        document.getElementById('resultSection').style.display = 'none';
+        return;
+      }
       const totalFanKW = numFans * fanKW;
       const damperLoad = numDampers * 0.05; // ~50W per damper actuator
 
@@ -133,7 +138,7 @@
       let req = '';
       // System-specific notes
       if (sysType === 'exhaust') {
-        req += `<div class="info-box"><strong>Smoke Exhaust System:</strong> ${numFans} &times; ${fanKW} kW fans = ${totalFanKW} kW total. Each fan on dedicated essential circuit with fire-rated cable (${fireRating} min AS/NZS 3013). ${numDampers} motorised dampers on fire-rated supply (~${(damperLoad*1000).toFixed(0)} W total).</div>`;
+        req += `<div class="info-box"><strong>Smoke Exhaust System:</strong> ${numFans} &times; ${fanKW} kW fans = ${totalFanKW.toFixed(1)} kW total. Each fan on dedicated essential circuit with fire-rated cable (${fireRating} min AS/NZS 3013). ${numDampers} motorised dampers on fire-rated supply (~${(damperLoad*1000).toFixed(0)} W total).</div>`;
       } else if (sysType === 'pressurisation') {
         req += `<div class="info-box"><strong>Stairwell Pressurisation:</strong> ${numFans} &times; ${fanKW} kW fans. Dedicated essential supply. Fire-rated cables. System must maintain 50 Pa differential pressure with ONE door open per AS 1668.1.</div>`;
       } else if (sysType === 'car_park') {

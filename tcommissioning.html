@@ -6,7 +6,7 @@
   <title>Testing & Commissioning Checklists - OMNI</title>
   <link rel="stylesheet" href="style.css" />
   <style>
-    .tabs { display: flex; gap: 0; border-bottom: 3px solid var(--accent); margin-bottom: 0; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 3px solid var(--accent); margin-bottom: 0; }
         .tabs button { padding: 10px 20px; border: none; border-bottom: 3px solid transparent; background: var(--bg-input); cursor: pointer; font-size: 0.95em; font-weight: bold; color: var(--text-secondary); margin-bottom: -3px; }
         .tabs button.active { background: var(--bg-card); color: var(--accent); border-bottom-color: var(--accent); }
         .tab-content { display: none; padding: 24px; border: 2px solid var(--accent); border-top: none; background: var(--bg-card); }
@@ -19,7 +19,13 @@
         .progress-bar { height: 8px; background: var(--border-light); border-radius: 4px; margin: 12px 0; }
         .progress-fill { height: 100%; background: #16a34a; border-radius: 4px; transition: width 0.3s; }
         .progress-text { font-size: 0.9em; color: var(--text-secondary); margin-bottom: 8px; }
-        @media print { .top-tabs, .calc-button, .tabs { display: none !important; } .tab-content { display: block !important; border: none; page-break-before: always; } .checklist input[type="checkbox"] { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+        .project-header { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; padding: 16px; border: 2px solid var(--accent); background: var(--bg-card); }
+        .project-header label { display: flex; flex-direction: column; font-size: 0.85em; font-weight: bold; color: var(--text-secondary); gap: 4px; }
+        .project-header input { padding: 6px 8px; border: 1px solid var(--border-light); background: var(--bg-input); color: inherit; font-size: 1em; }
+        .checklist li { flex-wrap: wrap; }
+        .checklist .item-note { flex-basis: 100%; margin-left: 28px; padding: 4px 8px; border: 1px solid var(--border-light); background: var(--bg-input); color: inherit; font-size: 0.85em; }
+        @media print { .project-header { border: 1px solid #000; } .checklist .item-note { border: none; border-bottom: 1px dotted #999; } .checklist .item-note:placeholder-shown { display: none; } }
+        @media print { .top-tabs, .calc-button, .btn-export, .tabs { display: none !important; } .tab-content { display: block !important; border: none; page-break-before: always; } .checklist input[type="checkbox"] { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
   </style>
 </head>
 <body>
@@ -27,6 +33,14 @@
   <div class="main-content">
     <h1>Testing & Commissioning Checklists</h1>
     <p>Pre-energisation and commissioning checklists per <strong>AS/NZS 3000:2018 <a href="as3000viewer.html#cl-8.1" target="_blank">Section 8</a></strong>, <strong>AS/NZS 3017</strong> (verification), and industry best practice.</p>
+
+    <div class="project-header" id="projectHeader">
+      <label>Project<input type="text" data-hdr="project" autocomplete="off"></label>
+      <label>Site<input type="text" data-hdr="site" autocomplete="off"></label>
+      <label>Tester<input type="text" data-hdr="tester" autocomplete="off"></label>
+      <label>Date<input type="date" data-hdr="date" autocomplete="off"></label>
+    </div>
+    <button class="btn-export" id="resetBtn" onclick="resetChecklist()">Reset All Progress</button>
 
     <div class="tabs">
       <button class="active" onclick="showTab('preEnerg')">Pre-Energisation</button>
@@ -70,7 +84,7 @@
     <div id="testing" class="tab-content">
       <h2>Electrical Testing &mdash; AS/NZS 3017</h2>
       <div class="info-box"><strong>AS/NZS 3017:2022</strong> Electrical installations &mdash; Verification and inspection guidelines. Mandatory tests before energisation.</div>
-      <div class="progress-text" id="prog_testing">0 / 12 complete</div>
+      <div class="progress-text" id="prog_testing">0 / 11 complete</div>
       <div class="progress-bar"><div class="progress-fill" id="bar_testing" style="width:0%;"></div></div>
       <ul class="checklist" data-group="testing">
         <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2.1" class="clause" target="_blank">cl 8.3.2.1</a> <strong>Continuity of earthing:</strong> Earth continuity test on all protective conductors, main earth, equipotential bonding. &#8804; 1&#937;.</label></li>
@@ -80,7 +94,7 @@
         <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2.6" class="clause" target="_blank">cl 8.3.2.6</a> <strong>RCD trip test:</strong> Test each RCD at rated I&#916;n. Trip time &#8804; 300ms (30mA type) / &#8804; 40ms (10mA type). Test button operation.</label></li>
         <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2.4" class="clause" target="_blank">cl 8.3.2.4</a> <strong>Earth electrode resistance:</strong> Test resistance of earth electrode. Typically &#8804; 10&#937; for a single installation. Fall-of-potential method.</label></li>
         <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> <strong>Phase rotation:</strong> Verify correct phase sequence (L1-L2-L3) at MSB and all 3-phase sub-boards.</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> <strong>Voltage readings:</strong> Record L-N, L-L, and N-E voltages at MSB. Verify within &plusmn;6% of nominal.</label></li>
+        <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> <strong>Voltage readings:</strong> Record L-N, L-L, and N-E voltages at MSB. Verify 230/400V within +10% / -6% (AS 60038).</label></li>
         <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> <strong>Current readings:</strong> Record phase currents at MSB under load. Verify balance within 10%. Verify neutral current.</label></li>
         <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2.7" class="clause" target="_blank">cl 8.3.2.7</a> <strong>Prospective fault current:</strong> Measure or verify Ipsc at MSB. Confirm switchgear fault rating adequate.</label></li>
         <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> <strong>Circuit identification:</strong> Verify each circuit breaker labels match actual connected circuit. Buzzout test.</label></li>
@@ -99,7 +113,7 @@
             <tr><td>RCD trip (10mA)</td><td>RCD tester</td><td>Trip &#8804; 40 ms at I&#916;n</td><td><a href="as3000viewer.html#cl-8.3.2" target="_blank">8.3.2.6</a></td></tr>
             <tr><td>Loop impedance Zs</td><td>Loop impedance tester</td><td>Zs &#8804; Zs(max) per Table 8.1</td><td><a href="as3000viewer.html#cl-8.3.2" target="_blank">8.3.2.5</a></td></tr>
             <tr><td>Prospective fault</td><td>Loop tester or calculated</td><td>&#8804; switchgear fault rating</td><td><a href="as3000viewer.html#cl-8.3.2" target="_blank">8.3.2.7</a></td></tr>
-            <tr><td>Voltage</td><td>Multimeter (CAT III)</td><td>230V &plusmn;6% (216&ndash;244V) L-N</td><td>&mdash;</td></tr>
+            <tr><td>Voltage</td><td>Multimeter (CAT III)</td><td>230V +10% / -6% (216&ndash;253V) L-N (AS 60038)</td><td>&mdash;</td></tr>
           </tbody>
         </table>
       </div>
@@ -186,11 +200,67 @@
         ul.querySelectorAll('li').forEach(function(li) {
           var cb = li.querySelector('input[type="checkbox"]');
           var text = li.textContent.trim();
-          rows.push([group, cb && cb.checked ? 'DONE' : 'PENDING', text]);
+          var note = li.querySelector('.item-note');
+          rows.push([group, cb && cb.checked ? 'DONE' : 'PENDING', text, note ? note.value : '']);
         });
       });
-      OmniExport.toCSV(['Group','Status','Item'], rows, 'commissioning-checklist');
+      OmniExport.toCSV(['Group','Status','Item','Notes'], rows, 'commissioning-checklist');
     }
+
+    var STORE_KEY = 'omni_tcommissioning_v1';
+    function saveState() {
+      var state = { header: {}, items: {} };
+      document.querySelectorAll('[data-hdr]').forEach(function(el) { state.header[el.getAttribute('data-hdr')] = el.value; });
+      document.querySelectorAll('.checklist').forEach(function(ul) {
+        var group = ul.getAttribute('data-group');
+        state.items[group] = [...ul.querySelectorAll('li')].map(function(li) {
+          return { c: li.querySelector('input[type="checkbox"]').checked, n: li.querySelector('.item-note').value };
+        });
+      });
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+    function loadState() {
+      var state = null;
+      try { state = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) {}
+      if (!state) return;
+      document.querySelectorAll('[data-hdr]').forEach(function(el) {
+        var v = state.header && state.header[el.getAttribute('data-hdr')];
+        if (typeof v === 'string') el.value = v;
+      });
+      document.querySelectorAll('.checklist').forEach(function(ul) {
+        var saved = state.items && state.items[ul.getAttribute('data-group')];
+        if (!Array.isArray(saved)) return;
+        ul.querySelectorAll('li').forEach(function(li, i) {
+          if (!saved[i]) return;
+          li.querySelector('input[type="checkbox"]').checked = !!saved[i].c;
+          li.querySelector('.item-note').value = saved[i].n || '';
+        });
+      });
+    }
+    function refreshAllProgress() {
+      document.querySelectorAll('.checklist').forEach(function(ul) { updateProgress(ul.getAttribute('data-group')); });
+    }
+    function resetChecklist() {
+      if (!confirm('Reset all checklist progress, notes and project details? This cannot be undone.')) return;
+      document.querySelectorAll('[data-hdr], .item-note').forEach(function(el) { el.value = ''; });
+      document.querySelectorAll('.checklist input[type="checkbox"]').forEach(function(cb) { cb.checked = false; });
+      try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+      refreshAllProgress();
+    }
+    (function initPersistence() {
+      document.querySelectorAll('.checklist li').forEach(function(li) {
+        var note = document.createElement('input');
+        note.type = 'text';
+        note.autocomplete = 'off';
+        note.className = 'item-note';
+        note.placeholder = 'Notes / readings';
+        li.appendChild(note);
+      });
+      loadState();
+      refreshAllProgress();
+      document.addEventListener('change', saveState);
+      document.addEventListener('input', function(e) { if (e.target.matches('[data-hdr], .item-note')) saveState(); });
+    })();
   </script>
   <script src="omni-utils.js"></script>
 </body>

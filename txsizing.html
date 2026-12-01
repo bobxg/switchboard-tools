@@ -65,10 +65,10 @@
       <div id="recommendations"></div>
       <div class="calc-section" style="margin-top:24px;">
         <h2>Standard Transformer Ratings Reference</h2>
-        <table class="ref-table">
+        <div style="overflow-x:auto;"><table class="ref-table">
           <thead><tr><th>Rating (kVA)</th><th>Typical %Zk (Dry)</th><th>Typical %Zk (Oil)</th><th>NLL (W, est.)</th><th>LL (W, est.)</th><th>Secondary FLC @ 433V (A)</th></tr></thead>
           <tbody id="refTableBody"></tbody>
-        </table>
+        </table></div>
       </div>
     </div>
   </div>
@@ -129,6 +129,13 @@
       const ambTemp = parseFloat(document.getElementById('ambientTemp').value);
       const userZ = parseFloat(document.getElementById('txImpedance').value);
 
+      if (!(totalLoad > 0)) { OmniToast.show('Enter a total connected load greater than 0 kVA', 'warn'); return; }
+      if (!(df > 0 && df <= 1)) { OmniToast.show('Diversity factor must be between 0 and 1', 'warn'); return; }
+      if (!(growth >= 0)) { OmniToast.show('Growth allowance must be 0% or more', 'warn'); return; }
+      if (!(loadPF > 0 && loadPF <= 1)) { OmniToast.show('Power factor must be between 0 and 1', 'warn'); return; }
+      if (isNaN(ambTemp) || ambTemp > 80) { OmniToast.show('Enter a valid ambient temperature', 'warn'); return; }
+      if (userZ < 0) { OmniToast.show('Impedance cannot be negative', 'warn'); return; }
+
       const designLoad = totalLoad * df * (1 + growth);
 
       // Temperature derating: dry type derated above 40&deg;C
@@ -180,7 +187,7 @@
       } else if (loading < 40) {
         rec += `<div class="info-box"><strong>Note:</strong> TX loading < 40%. Consider down-sizing to reduce no-load losses, or verify growth projection warrants this capacity.</div>`;
       } else {
-        rec += `<div class="pass-box"><strong>&#10003; Suitable selection.</strong> Loading is within recommended 60&ndash;80% range.</div>`;
+        rec += `<div class="pass-box"><strong>&#10003; Suitable selection.</strong> Loading is within the 40&ndash;85% band (60&ndash;80% ideal).</div>`;
       }
       if (ambTemp > 40) {
         rec += `<div class="warn-box"><strong>Temperature Derating Applied:</strong> Ambient ${ambTemp}&deg;C exceeds reference 40&deg;C. Effective TX capacity derated to ${(selectedKVA * tempDerate).toFixed(0)} kVA.</div>`;

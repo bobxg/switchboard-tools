@@ -407,6 +407,13 @@
       .tier-body { padding: 0 14px 14px; }
       .supplier-grid { grid-template-columns: 1fr; }
     }
+    .datasheet-option { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 12px; font-size: 14px; cursor: pointer; }
+    .batch-panel { margin: 0 0 16px; padding: 12px 14px; border: 1px solid #ddd; border-radius: 8px; }
+    .batch-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; font-size: 14px; }
+    .batch-links { display: flex; flex-wrap: wrap; gap: 8px; }
+    .batch-links a { font-size: 14px; padding: 6px 10px; border: 1px solid #90caf9; border-radius: 6px; text-decoration: none; }
+    .batch-links a.opened { opacity: 0.6; }
+    [data-theme="dark"] .batch-panel { border-color: #444; }
   </style>
 </head>
 <body>
@@ -420,6 +427,14 @@
       <div class="search-box">
         <input type="text" id="searchInput" placeholder="e.g., LED downlight 10W, emergency light, track light..." />
         <button onclick="performSearch()">Search Products</button>
+      </div>
+      <label class="datasheet-option"><input type="checkbox" id="datasheetOnly" /> Datasheet/IES only</label>
+      <div class="batch-panel" id="batchPanel" hidden>
+        <div class="batch-header">
+          <span id="batchInfo"></span>
+          <button type="button" class="select-all-btn" id="openAllBtn" onclick="openNextBatch()">Open all</button>
+        </div>
+        <div class="batch-links" id="batchLinks"></div>
       </div>
 
       <h3 class="section-heading">Select Suppliers</h3>
@@ -715,13 +730,58 @@
         return;
       }
 
-      // Build Google search query with site restrictions
-      const siteQuery = selectedDomains.map(domain => `site:${domain}`).join(' OR ');
-      const fullQuery = `${searchTerm} (${siteQuery})`;
-      
-      // Open Google search in new tab
-      const googleSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(fullQuery)}`;
-      window.open(googleSearchUrl, '_blank');
+      // Split into batches of <= 8 site: terms to respect Google query limits
+      const extra = document.getElementById('datasheetOnly').checked ? ' (filetype:pdf OR datasheet OR IES OR LDT)' : '';
+      batchUrls = [];
+      for (let i = 0; i < selectedDomains.length; i += BATCH_SIZE) {
+        const siteQuery = selectedDomains.slice(i, i + BATCH_SIZE).map(domain => `site:${domain}`).join(' OR ');
+        batchUrls.push(`https://www.google.com/search?q=${encodeURIComponent(`${searchTerm} (${siteQuery})${extra}`)}`);
+      }
+      nextBatch = 0;
+      renderBatches();
+
+      // Open the first batch in a new tab
+      openNextBatch();
+    }
+
+    const BATCH_SIZE = 8;
+    let batchUrls = [];
+    let nextBatch = 0;
+
+    function renderBatches() {
+      const panel = document.getElementById('batchPanel');
+      const links = document.getElementById('batchLinks');
+      const total = batchUrls.length;
+      panel.hidden = total <= 1;
+      document.getElementById('batchInfo').textContent = `${total} search batches (max ${BATCH_SIZE} suppliers each)`;
+      links.innerHTML = '';
+      batchUrls.forEach((url, i) => {
+        const a = document.createElement('a');
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = `Search batch ${i + 1} of ${total}`;
+        a.addEventListener('click', () => a.classList.add('opened'));
+        links.appendChild(a);
+      });
+      updateOpenAllBtn();
+    }
+
+    function updateOpenAllBtn() {
+      const btn = document.getElementById('openAllBtn');
+      const total = batchUrls.length;
+      btn.disabled = nextBatch >= total;
+      btn.textContent = nextBatch === 0 ? 'Open all' : nextBatch >= total ? 'All batches opened' : `Open next (${nextBatch + 1} of ${total})`;
+    }
+
+    // One window.open per click to stay within popup-blocker rules
+    function openNextBatch() {
+      if (nextBatch >= batchUrls.length) return;
+      window.open(batchUrls[nextBatch], '_blank');
+      const link = document.querySelectorAll('#batchLinks a')[nextBatch];
+      if (link) link.classList.add('opened');
+      nextBatch++;
+      updateOpenAllBtn();
     }
 
     // Allow Enter key to trigger search

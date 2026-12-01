@@ -861,6 +861,12 @@
       for (const s of std) { if (amps <= s) return s; }
       return '> 4000';
     }
+    function num(id, isInt) {
+      let v = parseFloat(document.getElementById(id).value);
+      if (!isFinite(v) || v < 0) v = 0;
+      return isInt ? Math.floor(v) : v;
+    }
+    function escHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
     function roundA(a) { return parseFloat(a.toFixed(1)); }
 
     /* &#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;
@@ -886,7 +892,7 @@
       const V = parseFloat(document.getElementById('c1Voltage').value) || 230;
 
       // (a)(i) Lighting: 3 A for 1-20 points + 2 A for each additional 20 points or part thereof
-      const lPts = parseInt(document.getElementById('c1sLightPts').value) || 0;
+      const lPts = num('c1sLightPts', true);
       let lightA = 0;
       if (lPts > 0) {
         lightA = 3;
@@ -894,12 +900,12 @@
       }
 
       // (a)(ii) Outdoor lighting >1000 W: 75% connected load
-      const outdoorW = parseFloat(document.getElementById('c1sOutdoor').value) || 0;
+      const outdoorW = num('c1sOutdoor');
       const outdoorA = outdoorW > 1000 ? roundA(outdoorW * 0.75 / V) : 0;
       const totalLightA = roundA(lightA + outdoorA);
 
       // (b)(i) Socket-outlets &#8804;10 A: 10 A for 1-20 points + 5 A per additional 20 or part
-      const sPts = parseInt(document.getElementById('c1sSocketPts').value) || 0;
+      const sPts = num('c1sSocketPts', true);
       let sockA = 0;
       if (sPts > 0) {
         sockA = 10;
@@ -907,40 +913,40 @@
       }
 
       // (b)(ii) 15 A: +10 A if any exist
-      const s15 = parseInt(document.getElementById('c1sSock15').value) || 0;
+      const s15 = num('c1sSock15', true);
       // (b)(iii) 20 A: +15 A if any exist. Both apply independently.
-      const s20 = parseInt(document.getElementById('c1sSock20').value) || 0;
+      const s20 = num('c1sSock20', true);
       const sockBoost = (s15 > 0 ? 10 : 0) + (s20 > 0 ? 15 : 0);
       const totalSockA = sockA + sockBoost;
 
       // (c) Cooking / laundry / SO >10 A: 50% connected load
-      const cookW = parseFloat(document.getElementById('c1sCookW').value) || 0;
+      const cookW = num('c1sCookW');
       const cookA = roundA(cookW * 0.5 / V);
 
       // (d) Fixed HVAC / saunas: 75% connected load
-      const hvacW = parseFloat(document.getElementById('c1sHVAC').value) || 0;
+      const hvacW = num('c1sHVAC');
       const hvacA = roundA(hvacW * 0.75 / V);
 
       // (e) Instantaneous water heater: 33.3% connected load
-      const instW = parseFloat(document.getElementById('c1sInstantWH').value) || 0;
+      const instW = num('c1sInstantWH');
       const instA = roundA(instW * 0.333 / V);
 
       // (f) Storage water heater: full-load current
-      const storW = parseFloat(document.getElementById('c1sStorageWH').value) || 0;
+      const storW = num('c1sStorageWH');
       const storA = roundA(storW / V);
 
       // (g) Spa/pool: 75% largest spa + 75% largest pool + 25% remainder
-      const spaW = parseFloat(document.getElementById('c1sSpa').value) || 0;
-      const poolW = parseFloat(document.getElementById('c1sPool').value) || 0;
-      const spaOtherW = parseFloat(document.getElementById('c1sSpaOther').value) || 0;
+      const spaW = num('c1sSpa');
+      const poolW = num('c1sPool');
+      const spaOtherW = num('c1sSpaOther');
       const spaA = roundA((spaW * 0.75 + poolW * 0.75 + spaOtherW * 0.25) / V);
 
       // (j)(iv) EV charging: full-load current
-      const evW = parseFloat(document.getElementById('c1sEV').value) || 0;
+      const evW = num('c1sEV');
       const evA = roundA(evW / V);
 
       // (m) Other by assessment
-      const otherA = parseFloat(document.getElementById('c1sOther').value) || 0;
+      const otherA = num('c1sOther');
 
       const totalA = roundA(totalLightA + totalSockA + cookA + hvacA + instA + storA + spaA + evA + otherA);
 
@@ -1008,7 +1014,7 @@
       document.getElementById('c1mSockF').innerHTML = sockF;
 
       // (c) Cooking &mdash; units with cooking per phase
-      const cookUnitsTotal = parseInt(document.getElementById('c1mCookUnits').value) || 0;
+      const cookUnitsTotal = num('c1mCookUnits', true);
       const cookPerPhase = Math.ceil(cookUnitsTotal / phases);
       let cookCol;
       if (cookPerPhase <= 1) cookCol = 2;
@@ -1018,7 +1024,7 @@
 
       let cookA = 0;
       let cookF = '';
-      const cookWPerUnit = parseFloat(document.getElementById('c1mCookW').value) || 0;
+      const cookWPerUnit = num('c1mCookW');
       switch (cookCol) {
         case 2:
           cookA = (cookWPerUnit * 0.5) / V;
@@ -1042,7 +1048,7 @@
       document.getElementById('c1mCookF').innerHTML = cookF;
 
       // (d) HVAC: 75% connected load per unit &times; n / V
-      const hvacPerUnit = parseFloat(document.getElementById('c1mHVACPerUnit').value) || 0;
+      const hvacPerUnit = num('c1mHVACPerUnit');
       const hvacA = roundA(hvacPerUnit * n * 0.75 / V);
       document.getElementById('c1mHVACA').textContent = hvacA.toFixed(1);
 
@@ -1075,27 +1081,27 @@
       // === Communal / Common area loading ===
 
       // (h) Communal lighting: full connected load
-      const comLightW = parseFloat(document.getElementById('c1mComLight').value) || 0;
+      const comLightW = num('c1mComLight');
       const comLightA = roundA(comLightW / V);
       document.getElementById('c1mComLightA').textContent = comLightA.toFixed(1);
 
       // (i) Communal sockets: 2 A per point, max 15 A
-      const comSockPts = parseInt(document.getElementById('c1mComSockPts').value) || 0;
+      const comSockPts = num('c1mComSockPts', true);
       const comSockA = roundA(Math.min(comSockPts * 2, 15));
       document.getElementById('c1mComSockA').textContent = comSockA.toFixed(1);
 
       // (j) Communal dryers: 50% connected load
-      const comDryerW = parseFloat(document.getElementById('c1mComDryers').value) || 0;
+      const comDryerW = num('c1mComDryers');
       const comDryerA = roundA(comDryerW * 0.5 / V);
       document.getElementById('c1mComDryerA').textContent = comDryerA.toFixed(1);
 
       // (j) Communal HVAC: 75% connected load
-      const comHVACW = parseFloat(document.getElementById('c1mComHVAC').value) || 0;
+      const comHVACW = num('c1mComHVAC');
       const comHVACA = roundA(comHVACW * 0.75 / V);
       document.getElementById('c1mComHVACA').textContent = comHVACA.toFixed(1);
 
       // (j)(iv) Communal EV: diversity varies by column
-      const comEVW = parseFloat(document.getElementById('c1mComEV').value) || 0;
+      const comEVW = num('c1mComEV');
       let evFactor;
       switch (col) {
         case 3: evFactor = 1.0; break;
@@ -1108,15 +1114,15 @@
       document.getElementById('c1mComEVF').textContent = (evFactor * 100) + '% load (Col ' + col + ')';
 
       // (k) Lifts &mdash; 125% + 75% + 50%
-      const lift1 = parseFloat(document.getElementById('c1mLift1').value) || 0;
-      const lift2 = parseFloat(document.getElementById('c1mLift2').value) || 0;
-      const lift3 = parseFloat(document.getElementById('c1mLift3').value) || 0;
+      const lift1 = num('c1mLift1');
+      const lift2 = num('c1mLift2');
+      const lift3 = num('c1mLift3');
       const liftA = roundA(lift1 * 1.25 + lift2 * 0.75 + lift3 * 0.5);
       document.getElementById('c1mLiftA').textContent = liftA.toFixed(1);
 
       // (l) Motors &mdash; full load + 50% remainder
-      const motor1 = parseFloat(document.getElementById('c1mMotor1').value) || 0;
-      const motor2 = parseFloat(document.getElementById('c1mMotor2').value) || 0;
+      const motor1 = num('c1mMotor1');
+      const motor2 = num('c1mMotor2');
       const motorA = roundA(motor1 + motor2 * 0.5);
       document.getElementById('c1mMotorA').textContent = motorA.toFixed(1);
 
@@ -1129,7 +1135,7 @@
       document.getElementById('c1mResUnits').textContent = unitTotal.toFixed(1) + ' A';
       document.getElementById('c1mResCom').textContent = comTotal.toFixed(1) + ' A';
       document.getElementById('c1mResTotal').textContent = grandTotal.toFixed(1) + ' A';
-      document.getElementById('c1mResPower').textContent = (grandTotal * V / 1000).toFixed(1) + ' kW';
+      document.getElementById('c1mResPower').textContent = (grandTotal * V * phases / 1000).toFixed(1) + ' kW';
       document.getElementById('c1mResCol').textContent = 'Col ' + col + ' (' + n + ' units/ph)';
       document.getElementById('c1mResSwitch').textContent = suggestMainSwitch(grandTotal) + ' A';
     }
@@ -1188,14 +1194,14 @@
       }
 
       // (a) Lighting
-      const lightW = parseFloat(document.getElementById('c2Lighting').value) || 0;
+      const lightW = num('c2Lighting');
       const lightFactor = isRes ? 0.75 : 1.0;
       const lightA = roundA(lightW * lightFactor / V);
       document.getElementById('c2LightA').textContent = lightA.toFixed(1) + ' A';
       document.getElementById('c2LightF').textContent = isRes ? '75%' : '100%';
 
       // (b)(i) Socket-outlets &#8804;10 A &mdash; non-heated/cooled areas
-      const sock10 = parseInt(document.getElementById('c2Sock10').value) || 0;
+      const sock10 = num('c2Sock10', true);
       const sock10Rate = isRes ? 400 : 750;
       let sock10W = 0;
       if (sock10 > 0) sock10W = 1000 + (sock10 - 1) * sock10Rate;
@@ -1204,7 +1210,7 @@
       document.getElementById('c2Sock10F').textContent = '1000 + ' + sock10Rate + '/ea';
 
       // (b)(ii) Socket-outlets &#8804;10 A &mdash; permanently heated/cooled areas
-      const sock10HC = parseInt(document.getElementById('c2Sock10HC').value) || 0;
+      const sock10HC = num('c2Sock10HC', true);
       let sock10HCW = 0;
       if (sock10HC > 0) sock10HCW = 1000 + (sock10HC - 1) * 100;
       const sock10HCA = roundA(sock10HCW / V);
@@ -1213,31 +1219,31 @@
       const totalSockA = roundA(sock10A + sock10HCA);
 
       // (b)(iii) Socket-outlets >10 A
-      const sockHi = parseFloat(document.getElementById('c2SockHiA').value) || 0;
-      const sockRem = parseFloat(document.getElementById('c2SockRemA').value) || 0;
+      const sockHi = num('c2SockHiA');
+      const sockRem = num('c2SockRemA');
       const sockHiFactor = isRes ? 0.5 : 0.75;
       const sockHiA = roundA(sockHi + sockRem * sockHiFactor);
       document.getElementById('c2SockHiDemand').textContent = sockHiA.toFixed(1) + ' A';
       document.getElementById('c2SockHiF').textContent = 'Full + ' + (sockHiFactor * 100) + '% rem.';
 
       // (c)(i) Cooking / heating / cooling appliances
-      const appHiW = parseFloat(document.getElementById('c2AppHi').value) || 0;
-      const appRemW = parseFloat(document.getElementById('c2AppRem').value) || 0;
+      const appHiW = num('c2AppHi');
+      const appRemW = num('c2AppRem');
       const appFactor = isRes ? 0.5 : 0.75;
       const appA = roundA((appHiW + appRemW * appFactor) / V);
       document.getElementById('c2AppDemand').textContent = appA.toFixed(1) + ' A';
       document.getElementById('c2AppF').textContent = 'Full + ' + (appFactor * 100) + '% rem.';
 
       // (c)(ii) EV charging &mdash; both columns use highest full + 75% remainder
-      const evHiW = parseFloat(document.getElementById('c2EVHi').value) || 0;
-      const evRemW = parseFloat(document.getElementById('c2EVRem').value) || 0;
+      const evHiW = num('c2EVHi');
+      const evRemW = num('c2EVRem');
       const evA = roundA((evHiW + evRemW * 0.75) / V);
       document.getElementById('c2EVDemand').textContent = evA.toFixed(1) + ' A';
 
       // (d) Motors
-      const motor1 = parseFloat(document.getElementById('c2Motor1').value) || 0;
-      const motor2 = parseFloat(document.getElementById('c2Motor2').value) || 0;
-      const motor3 = parseFloat(document.getElementById('c2Motor3').value) || 0;
+      const motor1 = num('c2Motor1');
+      const motor2 = num('c2Motor2');
+      const motor3 = num('c2Motor3');
       let motorA = 0;
       if (isRes) {
         // Residential: full load highest + 50% remainder
@@ -1252,37 +1258,37 @@
       document.getElementById('c2MotorDemand').textContent = motorA.toFixed(1) + ' A';
 
       // (e) Lifts: 125% largest + 75% next + 50% remaining
-      const lift1 = parseFloat(document.getElementById('c2Lift1').value) || 0;
-      const lift2 = parseFloat(document.getElementById('c2Lift2').value) || 0;
-      const lift3 = parseFloat(document.getElementById('c2Lift3').value) || 0;
+      const lift1 = num('c2Lift1');
+      const lift2 = num('c2Lift2');
+      const lift3 = num('c2Lift3');
       const liftA = roundA(lift1 * 1.25 + lift2 * 0.75 + lift3 * 0.5);
       document.getElementById('c2LiftDemand').textContent = liftA.toFixed(1) + ' A';
 
       // (f) Fuel dispensing units: motors 100/50/25 + lighting full
-      const fuelMotor1 = parseFloat(document.getElementById('c2FuelMotor1').value) || 0;
-      const fuelMotor2 = parseFloat(document.getElementById('c2FuelMotor2').value) || 0;
-      const fuelMotor3 = parseFloat(document.getElementById('c2FuelMotor3').value) || 0;
-      const fuelLightW = parseFloat(document.getElementById('c2FuelLight').value) || 0;
+      const fuelMotor1 = num('c2FuelMotor1');
+      const fuelMotor2 = num('c2FuelMotor2');
+      const fuelMotor3 = num('c2FuelMotor3');
+      const fuelLightW = num('c2FuelLight');
       const fuelMotorA = fuelMotor1 + fuelMotor2 * 0.5 + fuelMotor3 * 0.25;
       const fuelLightA = fuelLightW / V;
       const fuelA = roundA(fuelMotorA + fuelLightA);
       document.getElementById('c2FuelA').textContent = fuelA.toFixed(1) + ' A';
 
       // (h) Welding machines: per C2.5.2 by user-entered demand
-      const weldA = roundA(parseFloat(document.getElementById('c2WeldA').value) || 0);
+      const weldA = roundA(num('c2WeldA'));
       document.getElementById('c2WeldDisplay').textContent = weldA.toFixed(1) + ' A';
 
       // (g) Thermal storage heaters: full-load current
-      const thermalW = parseFloat(document.getElementById('c2Thermal').value) || 0;
+      const thermalW = num('c2Thermal');
       const thermalA = roundA(thermalW / V);
       document.getElementById('c2ThermalA').textContent = thermalA.toFixed(1) + ' A';
 
       // (i) X-ray: 50% of largest
-      const xrayA = roundA((parseFloat(document.getElementById('c2Xray').value) || 0) * 0.5);
+      const xrayA = roundA((num('c2Xray')) * 0.5);
       document.getElementById('c2XrayA').textContent = xrayA.toFixed(1) + ' A';
 
       // (j) Other: by assessment
-      const otherA = parseFloat(document.getElementById('c2Other').value) || 0;
+      const otherA = num('c2Other');
       document.getElementById('c2OtherA').textContent = otherA.toFixed(1) + ' A';
 
       // Total
@@ -1327,10 +1333,10 @@
 
     function c3Calc() {
       const key = document.getElementById('c3Building').value;
-      const area = parseFloat(document.getElementById('c3Area').value) || 0;
+      const area = num('c3Area');
       const supply = document.getElementById('c3Supply').value;
-      const pf = parseFloat(document.getElementById('c3PF').value) || 0.9;
-      const overrideDensity = parseFloat(document.getElementById('c3Density').value) || 0;
+      const pf = Math.min(1, num('c3PF')) || 0.9;
+      const overrideDensity = num('c3Density');
 
       const data = C3_DATA[key];
       const density = overrideDensity > 0 ? overrideDensity : data.avg;
@@ -1399,12 +1405,12 @@
 
     function printClientReport() {
       updateSummary();
-      const projName = document.getElementById('projName').value || 'Untitled Project';
-      const projNumber = document.getElementById('projNumber').value || '&mdash;';
-      const projClient = document.getElementById('projClient').value || '&mdash;';
-      const projEngineer = document.getElementById('projEngineer').value || '&mdash;';
-      const projRevision = document.getElementById('projRevision').value || '&mdash;';
-      const projNotes = document.getElementById('projNotes').value || '';
+      const projName = escHtml(document.getElementById('projName').value) || 'Untitled Project';
+      const projNumber = escHtml(document.getElementById('projNumber').value) || '&mdash;';
+      const projClient = escHtml(document.getElementById('projClient').value) || '&mdash;';
+      const projEngineer = escHtml(document.getElementById('projEngineer').value) || '&mdash;';
+      const projRevision = escHtml(document.getElementById('projRevision').value) || '&mdash;';
+      const projNotes = escHtml(document.getElementById('projNotes').value) || '';
       const today = new Date().toLocaleDateString('en-AU', { day:'2-digit', month:'short', year:'numeric' });
 
       // Detect which tabs have data
@@ -1501,6 +1507,7 @@
         '<script>window.onload=function(){window.print();}<\/script></body></html>';
 
       const win = window.open('', '_blank');
+      if (!win) { alert('Pop-up blocked. Please allow pop-ups to print the report.'); return; }
       win.document.write(html);
       win.document.close();
     }

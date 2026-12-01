@@ -187,6 +187,11 @@
       const MF = parseFloat(document.getElementById('mf').value);
       const maxSHR = parseFloat(document.getElementById('maxSHR').value);
       const area = L * W;
+      if (![L, W, H, targetLux, lumens, watts, MF, maxSHR].every(v => isFinite(v) && v > 0) || MF > 1 ||
+          ![rc, rw, rf].every(v => isFinite(v) && v >= 0 && v <= 1)) {
+        if (window.OmniToast) OmniToast.show('Enter positive values (MF 0-1, reflectances 0-1)', 'warn'); else alert('Enter positive values');
+        return;
+      }
 
       // Room Index (k) = L&times;W / (H &times; (L+W))
       const k = (L * W) / (H * (L + W));

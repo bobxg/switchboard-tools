@@ -12,6 +12,7 @@
         .cascade-visual { display: flex; align-items: center; gap: 8px; margin: 16px 0; flex-wrap: wrap; }
         .cascade-block { background: var(--accent); color: white; padding: 12px 20px; border-radius: 4px; text-align: center; min-width: 120px; }
         .cascade-arrow { font-size: 1.5em; color: var(--accent); }
+        @media (max-width: 600px) { .ref-table { display: block; overflow-x: auto; } }
         @media print {
           .top-tabs, .calc-button { display: none !important; }
         }
@@ -177,6 +178,12 @@
       const dnInstant = parseFloat(document.getElementById('dnInstant').value);
       const faultLevel = parseFloat(document.getElementById('faultLevel').value);
 
+      const vals = [upRating, upSetting, upInstant, upKA, dnRating, dnInstant, faultLevel];
+      if (vals.some(v => !isFinite(v) || v <= 0)) {
+        document.getElementById('resultContent').innerHTML = '<div class="fail-box"><strong>Invalid input:</strong> all values must be positive numbers.</div>';
+        document.getElementById('resultSection').style.display = 'block';
+        return;
+      }
       const upTrip = getInstantTrip(upType, upRating, upInstant);
       const dnTrip = getInstantTrip(dnType, dnRating, dnInstant);
 
@@ -184,7 +191,9 @@
       let notes = [];
 
       // 1. Overload discrimination: rating ratio
-      const ratingRatio = upRating / dnRating;
+      // MCCB long-time pickup Ir reduces effective upstream rating
+      const upIr = upType === 'mccb' ? upRating * Math.min(Math.max(upSetting, 0.4), 1.0) : upRating;
+      const ratingRatio = upIr / dnRating;
       if (ratingRatio >= 2.0) {
         overloadOK = true;
         notes.push(`&#10003; Rating ratio ${ratingRatio.toFixed(1)}:1 (&#8805;2:1) &mdash; overload discrimination likely OK.`);
@@ -201,6 +210,9 @@
       if (upTrip.low > dnTrip.high) {
         scOK = true;
         notes.push(`&#10003; Upstream instantaneous trip (${upTrip.low.toFixed(0)} A) > downstream instantaneous trip (${dnTrip.high.toFixed(0)} A) &mdash; short-circuit discrimination likely up to this level.`);
+      } else if (faultA < upTrip.low) {
+        scOK = true;
+        notes.push(`&#10003; Prospective fault (${faultA.toFixed(0)} A) is below upstream instantaneous trip (${upTrip.low.toFixed(0)} A) &mdash; upstream instantaneous should not operate at this fault level.`);
       } else {
         scOK = false;
         notes.push(`&#10005; Upstream instantaneous trip (${upTrip.low.toFixed(0)} A) overlaps with downstream instantaneous trip (${dnTrip.high.toFixed(0)} A) &mdash; short-circuit discrimination NOT achieved at this fault level.`);

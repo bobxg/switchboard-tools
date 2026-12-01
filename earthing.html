@@ -235,6 +235,10 @@
       if (rho <= 0) { OmniToast.show('Soil resistivity must be > 0', 'warn'); return; }
       const type = document.getElementById('electrodeType').value;
       let singleR = 0, combinedR = 0;
+      const pos = id => { const v = parseFloat(document.getElementById(id).value); return isFinite(v) && v > 0 ? v : NaN; };
+      const need = { rod: ['rodLength','rodDia','numElectrodes','rodSpacing'], strip: ['stripLength','stripWidth','stripDepth'], grid: ['gridL','gridW','gridSpacing'], plate: ['plateArea','plateDepth'] }[type] || [];
+      if (!(target > 0)) { OmniToast.show('Target resistance must be > 0', 'warn'); return; }
+      for (const id of need) { if (isNaN(pos(id))) { OmniToast.show('Enter a positive value for all electrode inputs', 'warn'); return; } }
 
       if (type === 'rod') {
         const L = parseFloat(document.getElementById('rodLength').value);
@@ -257,8 +261,8 @@
         const L = parseFloat(document.getElementById('stripLength').value);
         const w = parseFloat(document.getElementById('stripWidth').value) / 1000;
         const d = parseFloat(document.getElementById('stripDepth').value);
-        // R = (&#961; / &#960;L) &times; ln(2L&sup2; / (w&times;d))
-        singleR = (rho / (Math.PI * L)) * Math.log((2 * L * L) / (w * d));
+        // R = (&#961; / 2&#960;L) &times; ln(2L&sup2; / (w&times;d))  (BS 7430 / IEEE 80 horizontal conductor)
+        singleR = (rho / (2 * Math.PI * L)) * Math.log((2 * L * L) / (w * d));
         combinedR = singleR;
       } else if (type === 'grid') {
         const gL = parseFloat(document.getElementById('gridL').value);
@@ -266,8 +270,8 @@
         const sp = parseFloat(document.getElementById('gridSpacing').value);
         const A = gL * gW;
         const totalConductor = (Math.floor(gW / sp) + 1) * gL + (Math.floor(gL / sp) + 1) * gW;
-        // Laurent-Niemann: R &#8776; &#961;/(4&#8730;A) + &#961;/L_total
-        singleR = rho / (4 * Math.sqrt(A)) + rho / totalConductor;
+        // Laurent-Niemann: R &#8776; (&#961;/4)&#8730;(&#960;/A) + &#961;/L_total
+        singleR = (rho / 4) * Math.sqrt(Math.PI / A) + rho / totalConductor;
         combinedR = singleR;
       } else if (type === 'plate') {
         const Ap = parseFloat(document.getElementById('plateArea').value);

@@ -18,6 +18,12 @@
         .summary-item { background: var(--bg-info); border: 1px solid var(--accent); padding: 12px; text-align: center; }
         .summary-item .value { font-size: 1.5em; font-weight: bold; color: var(--accent); }
         .summary-item .label { font-size: 0.85em; color: var(--text-secondary); }
+        .phase-balance { margin-top: 16px; border: 1px solid var(--accent); padding: 12px; background: var(--bg-info); }
+        .phase-balance table { border-collapse: collapse; font-size: 0.9em; margin-top: 8px; }
+        .phase-balance th, .phase-balance td { border: 1px solid var(--border-light); padding: 4px 10px; text-align: center; }
+        .phase-balance th { background: var(--accent); color: white; }
+        .imb-badge { display: inline-block; padding: 2px 8px; font-weight: bold; font-size: 0.85em; color: white; background: #2e7d32; }
+        .imb-badge.warn { background: #c62828; }
         @media (max-width: 768px) { .summary-grid { grid-template-columns: 1fr 1fr; } }
         @media print { .top-tabs, .calc-button, .btn-row { display: none !important; } .schedule-table input, .schedule-table select { border: none !important; background: transparent !important; } }
   </style>
@@ -37,7 +43,7 @@
         </div>
         <div class="input-group">
           <label>Supply Voltage (V)</label>
-          <select id="supplyVoltage">
+          <select id="supplyVoltage" onchange="recalcAll()">
             <option value="230">230V Single Phase</option>
             <option value="400" selected>400V Three Phase</option>
           </select>
@@ -50,6 +56,7 @@
       <button class="calc-button sm" onclick="addMultipleRows(5)">+ Add 5 Rows</button>
       <button class="calc-button sm red" onclick="deleteLastRow()">- Delete Last</button>
       <button class="calc-button sm" onclick="recalcAll()">Recalculate All</button>
+      <button class="calc-button sm" onclick="autoBalance()" title="Assign single-phase loads, largest first, to the least loaded phase">Auto-balance Phases</button>
       <button class="btn-export" onclick="exportCSV()">Export CSV</button>
       <button class="calc-button sm" onclick="window.print()">Print</button>
       <button class="calc-button sm red" onclick="clearAll()">Clear All</button>
@@ -87,6 +94,18 @@
       </table>
     </div>
 
+    <div class="phase-balance" id="phaseBalance">
+      <strong>Phase Allocation &amp; Imbalance</strong>
+      <span class="imb-badge" id="imbBadge">OK</span>
+      <label style="margin-left:12px;font-size:0.9em;">Warning threshold (%):
+        <input type="number" id="imbThreshold" value="10" min="0" step="1" style="width:60px;" onchange="recalcAll()" /></label>
+      <table>
+        <thead><tr><th>L1 (A)</th><th>L2 (A)</th><th>L3 (A)</th><th>Average (A)</th><th>Imbalance</th></tr></thead>
+        <tbody><tr><td id="phL1">0.0</td><td id="phL2">0.0</td><td id="phL3">0.0</td><td id="phAvg">0.0</td><td id="phImb">0.0%</td></tr></tbody>
+      </table>
+      <div style="font-size:0.8em;color:var(--text-secondary);margin-top:6px;">Imbalance = (max &minus; avg) / avg. 1P loads at 230 V on their assigned phase; 3P loads add their line current to every phase.</div>
+    </div>
+
     <div class="summary-grid" id="summaryGrid">
       <div class="summary-item"><div class="value" id="sumConnected">0</div><div class="label">Total Connected (kVA)</div></div>
       <div class="summary-item"><div class="value" id="sumDemand">0</div><div class="label">Total Demand (kVA)</div></div>
@@ -111,14 +130,15 @@
   </div>
   <script>
     let rowCount = 0;
-    const phaseOptions = ['1P', '3P'];
+    const phaseOptions = ['L1', 'L2', 'L3', '3P'];
     const categoryOptions = ['Lighting', 'GPO', 'Small Power', 'HVAC', 'Mechanical', 'Lifts', 'Fire Systems', 'IT / Comms', 'EV Charging', 'Spare', 'Other'];
 
     function addRow(data) {
       rowCount++;
       const d = data || {};
       const tr = document.createElement('tr');
-      const phSel = phaseOptions.map(o => `<option${o===(d.phase||'3P')?' selected':''}>${o}</option>`).join('');
+      const ph = d.phase === '1P' ? 'L1' : (d.phase || '3P'); // legacy '1P' maps to L1
+      const phSel = phaseOptions.map(o => `<option${o===ph?' selected':''}>${o}</option>`).join('');
       const catSel = categoryOptions.map(o => `<option${o===(d.category||'Lighting')?' selected':''}>${o}</option>`).join('');
       tr.innerHTML = `
         <td style="text-align:center;font-weight:bold;color:var(--text-secondary);">${rowCount}</td>
@@ -156,20 +176,22 @@
       const rows = document.querySelectorAll('#scheduleBody tr');
       const voltage = parseFloat(document.getElementById('supplyVoltage').value);
       let totalVA = 0, totalDemand = 0, totalCurrent = 0;
+      const phaseI = { L1: 0, L2: 0, L3: 0 };
 
       rows.forEach(row => {
         const inputs = row.querySelectorAll('input, select');
         const phase = inputs[2].value; // phase select
-        const vaPerUnit = parseFloat(inputs[3].value) || 0;
-        const qty = parseFloat(inputs[4].value) || 1;
-        const diversity = parseFloat(inputs[6].value) || 100;
+        const vaPerUnit = Math.max(0, parseFloat(inputs[3].value) || 0);
+        const qtyRaw = parseFloat(inputs[4].value);
+        const qty = isNaN(qtyRaw) ? 1 : Math.max(0, qtyRaw);
+        const divRaw = parseFloat(inputs[5].value);
+        const diversity = isNaN(divRaw) ? 100 : Math.min(100, Math.max(0, divRaw));
 
         const connectedVA = vaPerUnit * qty;
         const demandVA = connectedVA * (diversity / 100);
         let current;
         if (phase === '3P') {
-          current = demandVA / (voltage * Math.sqrt(3));
-          if (voltage === 230) current = demandVA / (400 * Math.sqrt(3)); // assume 400V for 3P
+          current = demandVA / (400 * Math.sqrt(3)); // 3P line current at 400V
         } else {
           current = demandVA / 230; // single phase always 230V
         }
@@ -179,11 +201,15 @@
         calcCells[1].textContent = Math.round(demandVA).toLocaleString();
         calcCells[2].textContent = current.toFixed(1);
 
+        if (phase === '3P') { phaseI.L1 += current; phaseI.L2 += current; phaseI.L3 += current; }
+        else if (phaseI[phase] !== undefined) phaseI[phase] += current;
+
         totalVA += connectedVA;
         totalDemand += demandVA;
-        totalCurrent += current;
       });
 
+      // Total current = total demand on the supply (balanced per-phase for 3P supply)
+      totalCurrent = voltage === 230 ? totalDemand / 230 : totalDemand / (400 * Math.sqrt(3));
       document.getElementById('totalVA').textContent = Math.round(totalVA).toLocaleString();
       document.getElementById('totalDemand').textContent = Math.round(totalDemand).toLocaleString();
       document.getElementById('totalCurrent').textContent = totalCurrent.toFixed(1);
@@ -192,35 +218,79 @@
       document.getElementById('sumDemand').textContent = (totalDemand / 1000).toFixed(1);
       document.getElementById('sumCurrent').textContent = totalCurrent.toFixed(1);
       document.getElementById('sumDiversity').textContent = totalVA > 0 ? Math.round((totalDemand / totalVA) * 100) + '%' : '0%';
+      updatePhaseBalance(phaseI);
+    }
+
+    function phaseStats(phaseI) {
+      const vals = [phaseI.L1, phaseI.L2, phaseI.L3];
+      const avg = (vals[0] + vals[1] + vals[2]) / 3;
+      const imb = avg > 0 ? (Math.max(...vals) - avg) / avg * 100 : 0;
+      return { avg, imb };
+    }
+
+    function updatePhaseBalance(phaseI) {
+      const { avg, imb } = phaseStats(phaseI);
+      const thrRaw = parseFloat(document.getElementById('imbThreshold').value);
+      const thr = isNaN(thrRaw) ? 10 : thrRaw;
+      ['L1', 'L2', 'L3'].forEach(p => { document.getElementById('ph' + p).textContent = phaseI[p].toFixed(1); });
+      document.getElementById('phAvg').textContent = avg.toFixed(1);
+      document.getElementById('phImb').textContent = imb.toFixed(1) + '%';
+      const badge = document.getElementById('imbBadge');
+      const warn = imb > thr;
+      badge.classList.toggle('warn', warn);
+      badge.textContent = warn ? '\u26A0 Imbalance ' + imb.toFixed(1) + '% > ' + thr + '%' : 'Balanced (' + imb.toFixed(1) + '%)';
+      window._phaseI = phaseI;
+    }
+
+    function autoBalance() {
+      recalcAll();
+      const load = { L1: 0, L2: 0, L3: 0 };
+      const singles = [];
+      document.querySelectorAll('#scheduleBody tr').forEach(row => {
+        const sel = row.querySelectorAll('input, select')[2];
+        const amps = parseFloat(row.querySelectorAll('.calc-cell')[2].textContent) || 0;
+        if (sel.value === '3P') { load.L1 += amps; load.L2 += amps; load.L3 += amps; }
+        else singles.push({ sel, amps });
+      });
+      singles.sort((a, b) => b.amps - a.amps);
+      singles.forEach(s => {
+        const p = ['L1', 'L2', 'L3'].reduce((m, k) => load[k] < load[m] ? k : m, 'L1');
+        s.sel.value = p; load[p] += s.amps;
+      });
+      recalcAll();
     }
 
     function exportCSV() {
       const board = document.getElementById('boardName').value;
       const headers = ['#', 'Circuit ID', 'Description', 'Phase', 'VA per Unit', 'Qty', 'Total VA', 'Diversity %', 'Demand VA', 'Current A', 'Category', 'Essential'];
       const rows = document.querySelectorAll('#scheduleBody tr');
-      let csv = `Board: ${board}\n` + headers.join(',') + '\n';
+      let csv = `"Board: ${board.replace(/"/g, '""')}"\n` + headers.join(',') + '\n';
       rows.forEach((row, i) => {
         const cells = row.querySelectorAll('input, select');
         const calcCells = row.querySelectorAll('.calc-cell');
         csv += [
           i + 1,
-          '"' + (cells[0].value || '') + '"',
-          '"' + (cells[1].value || '') + '"',
+          '"' + (cells[0].value || '').replace(/"/g, '""') + '"',
+          '"' + (cells[1].value || '').replace(/"/g, '""') + '"',
           cells[2].value,
           cells[3].value || 0,
           cells[4].value || 1,
           calcCells[0].textContent,
-          cells[6].value || 100,
+          cells[5].value || 100,
           calcCells[1].textContent,
           calcCells[2].textContent,
-          cells[7] ? cells[7].value : '',
-          cells[8] && cells[8].checked ? 'Yes' : 'No'
+          cells[6] ? cells[6].value : '',
+          cells[7] && cells[7].checked ? 'Yes' : 'No'
         ].join(',') + '\n';
       });
+      if (window._phaseI) {
+        const pi = window._phaseI, st = phaseStats(pi);
+        csv += `\nPhase Currents (A),L1,${pi.L1.toFixed(1)},L2,${pi.L2.toFixed(1)},L3,${pi.L3.toFixed(1)},Average,${st.avg.toFixed(1)},Imbalance %,${st.imb.toFixed(1)}\n`;
+      }
       const blob = new Blob([csv], { type: 'text/csv' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = board.replace(/\s+/g, '_') + '_load_schedule.csv';
+      a.download = (board || 'board').replace(/[^\w-]+/g, '_') + '_load_schedule.csv';
       a.click();
     }
 

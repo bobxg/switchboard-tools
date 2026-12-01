@@ -93,7 +93,7 @@
     <div class="calc-section">
       <h2>IP Rating by Location &mdash; Quick Reference</h2>
       <input type="text" class="search-input" id="tableSearch" onkeyup="filterTable()" placeholder="Search locations..." />
-      <table class="ref-table" id="ipRefTable">
+      <div style="overflow-x:auto;max-width:100%;"><table class="ref-table" id="ipRefTable">
         <thead><tr><th>Location / Application</th><th>Min IP</th><th>Min IK</th><th>Standard / Notes</th></tr></thead>
         <tbody>
           <tr><td>Indoor switchroom</td><td>IP31</td><td>IK07</td><td>AS/NZS 61439; controlled access</td></tr>
@@ -123,7 +123,7 @@
           <tr><td>Hospital / medical</td><td>IP44</td><td>IK07</td><td>Clean-down; AS/NZS 3003</td></tr>
           <tr><td>Construction site (temp)</td><td>IP44</td><td>IK09</td><td>AS/NZS 3012; robust equipment</td></tr>
         </tbody>
-      </table>
+      </table></div>
     </div>
 
     <div class="calc-section">
@@ -173,8 +173,10 @@
 
       // IK adjustments for public access
       let ik = rec.ik;
-      if (access === 'high') ik = 'IK08';
-      if (access === 'extreme') ik = 'IK10';
+      // Public access only raises IK; never downgrade the environment minimum
+      const ikNum = v => parseInt(String(v).replace(/\D/g, ''), 10) || 0;
+      if (access === 'high' && ikNum(ik) < 8) ik = 'IK08';
+      if (access === 'extreme' && ikNum(ik) < 10) ik = 'IK10';
 
       let html = `<div class="result-box"><h3>Recommended Ratings</h3>
         <div class="result-grid">

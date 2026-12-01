@@ -177,9 +177,18 @@
       event.target.classList.add('active');
     }
 
+    function parseLocalDate(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+    function escAttr(v) {
+      return String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    }
+    function csvCell(v) { return '"' + String(v).replace(/"/g, '""') + '"'; }
+
     function getStatus(nextDueStr) {
-      if (!nextDueStr) return { text: '&mdash;', cls: '' };
-      const due = new Date(nextDueStr);
+      if (!nextDueStr) return { text: '\u2014', cls: '' };
+      const due = parseLocalDate(nextDueStr);
       const today = new Date();
       today.setHours(0,0,0,0);
       const diff = (due - today) / (1000 * 60 * 60 * 24);
@@ -196,19 +205,21 @@
       const freqSel = frequencies.map(f => `<option${f===(d.freq||'Annually')?' selected':''}>${f}</option>`).join('');
       tr.innerHTML = `
         <td style="text-align:center;font-weight:bold;color:var(--text-secondary);">${entryCount}</td>
-        <td><input type="text" value="${d.measure || ''}" placeholder="e.g. Fire Detection Panel" /></td>
+        <td><input type="text" value="${escAttr(d.measure || '')}" placeholder="e.g. Fire Detection Panel" /></td>
         <td><select onchange="filterTable()">${catSel}</select></td>
-        <td><input type="text" value="${d.location || ''}" placeholder="e.g. Level 1" /></td>
-        <td><input type="text" value="${d.standard || ''}" placeholder="e.g. AS 1670.1 / E1.4" /></td>
-        <td><select>${freqSel}</select></td>
-        <td><input type="date" value="${d.lastInsp || ''}" onchange="updateDueDate(this)" /></td>
-        <td><input type="date" value="${d.nextDue || ''}" onchange="updateStatuses()" /></td>
+        <td><input type="text" value="${escAttr(d.location || '')}" placeholder="e.g. Level 1" /></td>
+        <td><input type="text" value="${escAttr(d.standard || '')}" placeholder="e.g. AS 1670.1 / E1.4" /></td>
+        <td><select onchange="updateDueDate(this.closest('tr').querySelectorAll('input[type=date]')[0])">${freqSel}</select></td>
+        <td><input type="date" value="${escAttr(d.lastInsp || '')}" onchange="updateDueDate(this)" /></td>
+        <td><input type="date" value="${escAttr(d.nextDue || '')}" onchange="updateStatuses()" /></td>
         <td class="status-cell">&mdash;</td>
-        <td><input type="text" value="${d.responsible || ''}" placeholder="Contractor" /></td>
-        <td><input type="text" value="${d.notes || ''}" /></td>`;
+        <td><input type="text" value="${escAttr(d.responsible || '')}" placeholder="Contractor" /></td>
+        <td><input type="text" value="${escAttr(d.notes || '')}" /></td>`;
       document.getElementById('registerBody').appendChild(tr);
       updateStatuses();
     }
+
+    function fmt(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 
     function addMultiple(n) { for (let i = 0; i < n; i++) addEntry(); }
 
@@ -219,22 +230,24 @@
 
     function updateDueDate(dateInput) {
       const row = dateInput.closest('tr');
-      const lastDate = new Date(dateInput.value);
+      if (!dateInput.value) return;
+      const lastDate = parseLocalDate(dateInput.value);
       const freqSelect = row.querySelectorAll('select')[1]; // frequency select
       const freq = freqSelect.value;
       const nextInput = row.querySelectorAll('input[type="date"]')[1];
 
       if (!dateInput.value) return;
       let nextDate = new Date(lastDate);
+      const addMonths = n => { const day = nextDate.getDate(); nextDate.setDate(1); nextDate.setMonth(nextDate.getMonth() + n); nextDate.setDate(Math.min(day, new Date(nextDate.getFullYear(), nextDate.getMonth() + 1, 0).getDate())); };
       switch(freq) {
         case 'Weekly': nextDate.setDate(nextDate.getDate() + 7); break;
-        case 'Monthly': nextDate.setMonth(nextDate.getMonth() + 1); break;
-        case '6-Monthly': nextDate.setMonth(nextDate.getMonth() + 6); break;
-        case 'Annually': nextDate.setFullYear(nextDate.getFullYear() + 1); break;
-        case '2-Yearly': nextDate.setFullYear(nextDate.getFullYear() + 2); break;
-        case '5-Yearly': nextDate.setFullYear(nextDate.getFullYear() + 5); break;
+        case 'Monthly': addMonths(1); break;
+        case '6-Monthly': addMonths(6); break;
+        case 'Annually': addMonths(12); break;
+        case '2-Yearly': addMonths(24); break;
+        case '5-Yearly': addMonths(60); break;
       }
-      nextInput.value = nextDate.toISOString().split('T')[0];
+      nextInput.value = fmt(nextDate);
       updateStatuses();
     }
 
@@ -258,6 +271,7 @@
       document.getElementById('compliantCount').textContent = compliant;
       document.getElementById('dueCount').textContent = due;
       document.getElementById('overdueCount').textContent = overdue;
+      if (document.getElementById('filterCat')) filterTable();
     }
 
     function filterTable() {
@@ -288,16 +302,16 @@
         const statusCell = row.querySelector('.status-cell') || row.cells[8];
         csv += [
           i + 1,
-          '"' + (inputs[0].value || '') + '"',
-          '"' + (inputs[1].value || '') + '"',
-          '"' + (inputs[2].value || '') + '"',
-          '"' + (inputs[3].value || '') + '"',
-          '"' + (inputs[4].value || '') + '"',
+          csvCell(inputs[0].value || ''),
+          csvCell(inputs[1].value || ''),
+          csvCell(inputs[2].value || ''),
+          csvCell(inputs[3].value || ''),
+          csvCell(inputs[4].value || ''),
           inputs[5].value || '',
           inputs[6].value || '',
-          '"' + (statusCell ? statusCell.textContent : '') + '"',
-          '"' + (inputs[7].value || '') + '"',
-          '"' + (inputs[8].value || '') + '"'
+          csvCell(statusCell ? statusCell.textContent : ''),
+          csvCell(inputs[7].value || ''),
+          csvCell(inputs[8].value || '')
         ].join(',') + '\n';
       });
       const blob = new Blob([csv], { type: 'text/csv' });
@@ -311,7 +325,7 @@
     const today = new Date();
     const sixMonthsAgo = new Date(today); sixMonthsAgo.setMonth(today.getMonth() - 6);
     const threeMonthsAgo = new Date(today); threeMonthsAgo.setMonth(today.getMonth() - 3);
-    const fmt = d => d.toISOString().split('T')[0];
+    
 
     addEntry({ measure: 'Fire Detection & Alarm System (FDAS)', cat: 'Fire Detection', location: 'Whole Building', standard: 'AS 1670.1 / NCC E1.4', freq: 'Monthly', lastInsp: fmt(threeMonthsAgo), responsible: 'Fire Services Co.' });
     addEntry({ measure: 'Sprinkler System', cat: 'Fire Suppression', location: 'Whole Building', standard: 'AS 2118 / NCC E1.5', freq: 'Monthly', lastInsp: fmt(threeMonthsAgo), responsible: 'Fire Services Co.' });

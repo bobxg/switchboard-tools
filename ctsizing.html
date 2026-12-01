@@ -119,6 +119,10 @@
       const cableLen = parseFloat(document.getElementById('cableLength').value);
       const cableSize = parseFloat(document.getElementById('cableSize').value);
 
+      if (!(supplyA > 0) || !(loadPct > 0) || loadPct > 1.5 || !(meterBurden >= 0) || !(cableLen >= 0)) {
+        OmniToast.show('Enter positive values: supply current, load 1-150 %, meter burden and cable length', 'warn');
+        return;
+      }
       const expectedA = supplyA * loadPct;
 
       // Select CT ratio &mdash; primary should be &#8805; supply rating, and expected load should be &#8805; 10% of primary
@@ -197,7 +201,7 @@
           </ul></div>`;
       }
 
-      if (cableBurden > 3) {
+      if (cableBurden > 3 && cableSize < 6) {
         notes += `<div class="warn-box"><strong>High cable burden:</strong> ${cableBurden.toFixed(1)} VA. Consider increasing cable size from ${cableSize} mm&sup2; to ${cableSize < 4 ? '4' : '6'} mm&sup2; to reduce burden to ${(5*5*2*cableLen*0.0178/(cableSize < 4 ? 4 : 6)).toFixed(1)} VA.</div>`;
       }
 

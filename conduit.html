@@ -478,7 +478,8 @@
         cableCount: bin.items.length,
         totalArea: bin.totalArea,
         fillAllowance,
-        fillPercent: fillRatio * 100,
+        fillPercent: (bin.totalArea / smallest.area) * 100,
+        allowanceUsedPercent: fillRatio * 100,
         spareArea: fillAllowance - bin.totalArea,
         breakdown: summariseBin(bin.items)
       };

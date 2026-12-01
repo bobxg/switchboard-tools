@@ -17,7 +17,8 @@
         .cert-preview .cert-table th { background: var(--bg-input); }
         .cert-preview .signature { margin-top: 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
         .cert-preview .sig-line { border-top: 1px solid var(--text-primary); padding-top: 4px; margin-top: 40px; font-size: 0.9em; }
-        @media print { .top-tabs, .calc-button, .calc-section { display: none !important; } .cert-preview { border: none; padding: 20px; margin: 0; } }
+        @media (max-width: 600px) { .cert-preview { padding: 16px; } .cert-preview .cert-label, .cert-preview .cert-value { min-width: 0; display: block; } .cert-preview .signature { grid-template-columns: 1fr; gap: 0; } }
+        @media print { .top-tabs, .calc-button, .btn-export, .calc-section { display: none !important; } .cert-preview { border: none; padding: 20px; margin: 0; } }
   </style>
 </head>
 <body>
@@ -95,28 +96,32 @@
   </div>
   <script>
     // Set today's date
-    document.getElementById('certDate').valueAsDate = new Date();
+    (function(){ var d = new Date(); document.getElementById('certDate').value = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); })();
+    function escH(v) { return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function escML(v) { return escH(v).replace(/\n/g,'<br>'); }
 
     function generateCert() {
+      const mdV = parseFloat(document.getElementById('maxDemand').value), scV = parseFloat(document.getElementById('faultLevel').value);
+      if (!isFinite(mdV) || mdV <= 0 || !isFinite(scV) || scV <= 0) { alert('Maximum demand and prospective short-circuit current must be positive numbers.'); return; }
       const proj = {
-        name: document.getElementById('projName').value || '[Project Name]',
-        addr: document.getElementById('projAddr').value || '[Address]',
-        num: document.getElementById('projNum').value || '[Proj No.]',
+        name: escH(document.getElementById('projName').value) || '[Project Name]',
+        addr: escH(document.getElementById('projAddr').value) || '[Address]',
+        num: escH(document.getElementById('projNum').value) || '[Proj No.]',
         stage: document.getElementById('projStage').value,
         date: document.getElementById('certDate').value || new Date().toISOString().split('T')[0],
       };
       const designer = {
-        name: document.getElementById('designerName').value || '[Designer Name]',
-        company: document.getElementById('designerCompany').value || '[Company]',
-        lic: document.getElementById('designerLic').value || '[Licence No.]',
+        name: escH(document.getElementById('designerName').value) || '[Designer Name]',
+        company: escH(document.getElementById('designerCompany').value) || '[Company]',
+        lic: escH(document.getElementById('designerLic').value) || '[Licence No.]',
         state: document.getElementById('designerState').value,
         email: document.getElementById('designerEmail').value || '',
       };
-      const scope = document.getElementById('scopeDesc').value || '[Scope description]';
-      const assumptions = document.getElementById('assumptions').value || '[Assumptions]';
-      const voltage = document.getElementById('supplyVoltage').value;
-      const md = document.getElementById('maxDemand').value;
-      const sc = document.getElementById('faultLevel').value;
+      const scope = escML(document.getElementById('scopeDesc').value) || '[Scope description]';
+      const assumptions = escML(document.getElementById('assumptions').value) || '[Assumptions]';
+      const voltage = escH(document.getElementById('supplyVoltage').value);
+      const md = mdV;
+      const sc = scV;
 
       const standards = [...document.querySelectorAll('.std-check:checked')].map(c => c.value);
 
@@ -175,7 +180,12 @@
         ['Designer', document.getElementById('designerName').value],
         ['Company', document.getElementById('designerCompany').value],
         ['Licence', document.getElementById('designerLic').value],
-        ['Scope', document.getElementById('scopeDesc').value]
+        ['Scope', document.getElementById('scopeDesc').value],
+        ['Supply Voltage', document.getElementById('supplyVoltage').value],
+        ['Maximum Demand (kVA)', document.getElementById('maxDemand').value],
+        ['Prospective SC (kA)', document.getElementById('faultLevel').value],
+        ['Standards', [...document.querySelectorAll('.std-check:checked')].map(function(c){ return c.value.replace(/\u2014/g,'-'); }).join('; ')],
+        ['Assumptions', document.getElementById('assumptions').value]
       ];
       OmniExport.toCSV(['Field','Value'], rows, 'design-certificate');
     }

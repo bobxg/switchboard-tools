@@ -172,6 +172,31 @@
         <div id="verdict"></div>
       </div>
 
+      <div class="calc-section" id="verifySection">
+        <h2>Verification &mdash; Measured vs Calculated Zs</h2>
+        <div class="info-box">
+          Enter the Zs measured on site. The reading is corrected to conductor operating temperature: Zs<sub>corr</sub> = Zs<sub>meas</sub> &times; (1 + 0.004 &times; (T<sub>op</sub> &minus; T<sub>amb</sub>)), then compared with the maximum Zs for the selected device.
+        </div>
+        <div class="input-row">
+          <div class="input-group">
+            <label for="measZs">Measured Zs (&#937;)</label>
+            <input type="number" id="measZs" min="0" step="0.01" placeholder="e.g. 0.85" oninput="verifyMeasured()" />
+          </div>
+          <div class="input-group">
+            <label for="testTemp">Ambient Test Temperature (&deg;C)</label>
+            <input type="number" id="testTemp" value="20" step="1" oninput="verifyMeasured()" />
+          </div>
+          <div class="input-group">
+            <label for="insulType">Conductor Insulation</label>
+            <select id="insulType" onchange="verifyMeasured()">
+              <option value="75" selected>PVC (75&deg;C)</option>
+              <option value="90">XLPE (90&deg;C)</option>
+            </select>
+          </div>
+        </div>
+        <div id="verifyResult"></div>
+      </div>
+
       <div class="calc-section">
         <h2>Reference &mdash; Maximum Zs Values (AS/NZS 3000 Table 8.1 / 8.2 Extract)</h2>
         <div class="info-box">
@@ -238,6 +263,11 @@
       const material = document.getElementById('cableMaterial').value;
       const temp = parseInt(document.getElementById('cableTemp').value);
 
+      if (!isFinite(Ze) || Ze < 0 || !isFinite(length) || length <= 0) {
+        OmniToast.show('Enter a valid Ze (\u2265 0 \u03A9) and cable length (> 0 m)', 'warn');
+        return;
+      }
+
       // Get resistances
       let Ra = condR75[activeSize] || 1;
       let Re = condR75[earthSize] || 1;
@@ -252,6 +282,7 @@
       const indicativeOnly = deviceType === 'hrc' || deviceType === 'semi';
       const maxZs = getMaxZs(deviceType, rating, circuitType);
       const designZs = maxZs * 0.8; // 80% rule for design
+      lastMaxZs = maxZs;
       const faultCurrent = Uo / Zs;
       const maxLen = ((designZs - Ze) * 1000) / loopR;
 
@@ -275,6 +306,7 @@
       // Build reference table
       buildRefTable(deviceType, circuitType);
       document.getElementById('resultSection').style.display = 'block';
+      verifyMeasured();
     }
 
     function buildRefTable(deviceType, circuitType) {
@@ -283,7 +315,7 @@
       const deviceLabel = { mcb_b: 'MCB Type B', mcb_c: 'MCB Type C', mcb_d: 'MCB Type D', hrc: 'HRC Fuse', semi: 'Semi-enclosed Fuse' }[deviceType];
       const zLabel = (deviceType === 'hrc' || deviceType === 'semi') ? 'Indicative Max Zs' : 'Max Zs';
       const timeLabel = circuitType === 'final' ? '0.4s' : '5s';
-      let html = `<table class="ref-table"><thead><tr><th>Rating (A)</th>`;
+      let html = `<div style="overflow-x:auto;"><table class="ref-table"><thead><tr><th>Rating (A)</th>`;
       ratings.forEach(r => { html += `<th>${r}</th>`; });
       html += `</tr></thead><tbody><tr><td><strong>${deviceLabel} &mdash; ${zLabel} (&#937;) at ${timeLabel}</strong></td>`;
       ratings.forEach(r => {
@@ -295,8 +327,32 @@
         const z = getMaxZs(deviceType, r, circuitType) * 0.8;
         html += `<td>${z.toFixed(2)}</td>`;
       });
-      html += `</tr></tbody></table>`;
+      html += `</tr></tbody></table></div>`;
       container.innerHTML = html;
+    }
+
+    let lastMaxZs = null;
+
+    // Correct a measured Zs to conductor operating temperature and compare to max Zs
+    function verifyMeasured() {
+      const out = document.getElementById('verifyResult');
+      const meas = parseFloat(document.getElementById('measZs').value);
+      const tAmb = parseFloat(document.getElementById('testTemp').value);
+      const tOp = parseFloat(document.getElementById('insulType').value);
+      if (lastMaxZs === null || isNaN(meas) || meas <= 0 || isNaN(tAmb)) { out.innerHTML = ''; return; }
+      const corr = meas * (1 + 0.004 * (tOp - tAmb));
+      const margin = (lastMaxZs - corr) / lastMaxZs * 100;
+      const pass = corr <= lastMaxZs;
+      const rot = lastMaxZs * 0.8;
+      const rotPass = meas <= rot;
+      const cls = pass ? 'pass-box' : 'fail-box';
+      out.innerHTML = `<div class="result-grid" style="margin-top:12px;">
+          <div class="result-item"><div class="result-label">Corrected Zs at ${tOp}&deg;C (&#937;)</div><div class="result-value" id="corrZs">${corr.toFixed(3)}</div></div>
+          <div class="result-item"><div class="result-label">Maximum Permitted Zs (&#937;)</div><div class="result-value">${lastMaxZs.toFixed(3)}</div></div>
+          <div class="result-item"><div class="result-label">Margin</div><div class="result-value" id="verifyMargin">${margin.toFixed(1)}%</div></div>
+        </div>
+        <div class="${cls}" id="verifyBadge" style="margin-top:12px;">${pass ? '&#10003; PASS' : '&#10005; FAIL'} &mdash; Corrected Zs (${corr.toFixed(3)} &#937;) ${pass ? '&#8804;' : '&gt;'} maximum (${lastMaxZs.toFixed(3)} &#937;), margin ${margin.toFixed(1)}%.</div>
+        <div class="info-box" style="margin-top:12px;"><strong>0.8 rule of thumb:</strong> measured Zs (${meas.toFixed(3)} &#937;) ${rotPass ? '&#8804;' : '&gt;'} 0.8 &times; max (${rot.toFixed(3)} &#937;) &mdash; ${rotPass ? 'OK' : 'exceeds'}.</div>`;
     }
 
     function updateDeviceRatings() { /* ratings are common &mdash; no change needed */ }

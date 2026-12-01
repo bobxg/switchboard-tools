@@ -382,6 +382,22 @@
       let maxSpacing = 0;
       let calcMethodText = '';
 
+      const showError = (msg) => {
+        document.getElementById('results').style.display = 'block';
+        document.getElementById('maxSpacing').textContent = '--';
+        document.getElementById('spacingDetail').textContent = '';
+        document.getElementById('calcMethod').textContent = '';
+        document.getElementById('complianceCheck').innerHTML = '<div class="warning-box"><strong>Input error:</strong> ' + msg + '</div>';
+      };
+      if (!isFinite(mountHeight) || mountHeight <= 0) { showError('Mounting height must be a positive number.'); return; }
+      if (mode === 'lumen') {
+        const lmChk = parseFloat(document.getElementById('lumens').value);
+        const rfChk = parseFloat(document.getElementById('reflectance').value);
+        if (!isFinite(lmChk) || lmChk <= 0) { showError('Luminaire output (lm) must be a positive number.'); return; }
+        if (!isFinite(corridorWidth) || corridorWidth <= 0) { showError('Width must be a positive number.'); return; }
+        if (!isFinite(rfChk) || rfChk < 0 || rfChk > 1) { showError('Reflectance must be between 0 and 1.'); return; }
+      }
+
       // Determine required lux based on area type
       let requiredLux;
       let areaName;
@@ -392,7 +408,7 @@
           break;
         case 'open':
           requiredLux = 1.0;
-          areaName = 'Open Areas > 60m&sup2; (anti-panic)';
+          areaName = 'Open Areas > 60m\u00b2 (anti-panic)';
           break;
         case 'highrisk':
           requiredLux = 10.0;

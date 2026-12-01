@@ -250,7 +250,7 @@
 
     function exportPVResult() {
       var rb = document.getElementById('systemSize');
-      if (!rb || rb.textContent === '\u2014') { OmniToast.show('Calculate first', 'warn'); return; }
+      if (!rb || !rb.textContent.trim() || rb.textContent === '\u2014') { OmniToast.show('Calculate first', 'warn'); return; }
       OmniExport.toCSV(['Parameter','Value'],[
         ['System Size (kW)', document.getElementById('systemSize').textContent],
         ['Number of Panels', document.getElementById('numPanels').textContent],
@@ -270,6 +270,14 @@
       const exportTariff = parseFloat(document.getElementById('exportTariff').value);
       const importTariff = parseFloat(document.getElementById('importTariff').value);
       const selfConsumptionPercent = parseFloat(document.getElementById('selfConsumptionPercent').value);
+
+      const bad = (v, lo, hi) => !isFinite(v) || v < lo || v > hi;
+      if (bad(dailyUsage, 0.1, 100000) || bad(efficiency, 0.01, 1) || bad(offsetPercent, 0.01, 5) ||
+          bad(exportTariff, 0, 1000) || bad(importTariff, 0, 1000) || bad(selfConsumptionPercent, 0, 100) ||
+          !(peakSunHours > 0) || !(panelWattage > 0)) {
+        OmniToast.show('Check inputs: usage > 0, efficiency 1-100%, offset > 0, self-consumption 0-100%, tariffs >= 0', 'warn');
+        return;
+      }
 
       // Calculate required daily generation
       const requiredDailyGen = dailyUsage * offsetPercent;
@@ -292,9 +300,10 @@
       const locationName = getLocationName(peakSunHours.toString());
       const multipliers = MONTHLY_MULTIPLIERS[locationName];
       const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-      const monthlyGeneration = multipliers.map((mult, i) => 
-        actualDailyGen * mult * daysInMonth[i]
-      );
+      const rawMonthly = multipliers.map((mult, i) => mult * daysInMonth[i]);
+      const rawSum = rawMonthly.reduce((a, b) => a + b, 0);
+      // Normalise so the 12 months sum to the annual yield shown above
+      const monthlyGeneration = rawMonthly.map(v => yearlyGen * v / rawSum);
 
       // Financial calculations
       const selfConsRatio = selfConsumptionPercent / 100;

@@ -260,8 +260,10 @@
 
     // ── Helpers ────────────────────────────────────────────────────────────────
     function syncUnits(v) {
-      const n = Math.max(1, Math.min(500, parseInt(v) || 1));
-      document.getElementById('numUnits').value = n;
+      if (String(v).trim() === '') return; // allow clearing the field while typing
+      const n = Math.max(1, Math.min(500, Math.round(Number(v)) || 1));
+      const inp = document.getElementById('numUnits');
+      if (String(n) !== String(v)) inp.value = n;
       document.getElementById('unitsSlider').value = Math.min(n, 100);
       draw();
     }
@@ -274,9 +276,9 @@
     function computeLayout() {
       const sp         = getSpec();
       const ph         = parseInt(document.querySelector('input[name=phase]:checked').value);
-      const numUnits   = Math.max(1, parseInt(document.getElementById('numUnits').value) || 1);
+      const numUnits   = Math.max(1, Math.min(500, Math.round(Number(document.getElementById('numUnits').value)) || 1));
       const hasCommon  = document.getElementById('hasCommon').checked;
-      const numCommon  = hasCommon ? Math.max(0, parseInt(document.getElementById('numCommon').value) || 0) : 0;
+      const numCommon  = hasCommon ? Math.max(0, Math.min(100, parseInt(document.getElementById('numCommon').value) || 0)) : 0;
       const hasInc     = document.getElementById('hasIncoming').checked;
       const install    = document.getElementById('install').value;
       const totalPos   = numUnits + numCommon;
@@ -391,7 +393,7 @@
         wa.innerHTML += `<div class="warn-box"><strong>${L.numSections} separate panel sections required.</strong> Each section is ${L.secW}&nbsp;mm wide. Sections are typically mounted side-by-side in a row on a common base frame. Confirm with your DNSP that a multi-section arrangement is acceptable for the connection point.</div>`;
       }
       if (sp.minAGL + L.workH > sp.maxAGL) {
-        wa.innerHTML += `<div class="warn-box" style="margin-top:8px;"><strong>Working zone overflow.</strong> ${L.maxRows} rows × ${L.posH}&nbsp;mm = ${L.workH}&nbsp;mm. Top of highest meter = ${sp.minAGL + L.workH}&nbsp;mm AGL, which exceeds the ${sp.sp ? '' : sp.name} maximum of ${sp.maxAGL}&nbsp;mm. Reduce positions per column or contact ${sp.name}.</div>`;
+        wa.innerHTML += `<div class="warn-box" style="margin-top:8px;"><strong>Working zone overflow.</strong> ${L.maxRows} rows × ${L.posH}&nbsp;mm = ${L.workH}&nbsp;mm. Top of highest meter = ${sp.minAGL + L.workH}&nbsp;mm AGL, which exceeds the ${sp.name} maximum of ${sp.maxAGL}&nbsp;mm. Reduce positions per column or contact ${sp.name}.</div>`;
       }
     }
 

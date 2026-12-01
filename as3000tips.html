@@ -176,11 +176,11 @@
 
   <script>
     const tips = [
-      { num: 1, category: 'voltage', text: 'Maximum voltage drop: <span class="tip-value">5%</span> for combined mains and submains to final subcircuits', clause: 'Clause 3.6.2' },
+      { num: 1, category: 'voltage', text: 'Maximum voltage drop: <span class="tip-value">5%</span> total from point of supply to any point in the installation (consumer mains + submains + final subcircuits)', clause: 'Clause 3.6.2' },
       { num: 2, category: 'voltage', text: 'Voltage drop in final subcircuits: <span class="tip-value">5%</span> from origin of installation', clause: 'Clause 3.6.2' },
       { num: 3, category: 'cable', text: 'Minimum copper cable size for fixed wiring: <span class="tip-value">1.5 mm&sup2;</span>', clause: 'Table 3.2' },
       { num: 4, category: 'cable', text: 'Minimum aluminium cable size for fixed wiring: <span class="tip-value">2.5 mm&sup2;</span>', clause: 'Table 3.2' },
-      { num: 5, category: 'earthing', text: 'Main earthing conductor minimum size: <span class="tip-value">4 mm&sup2;</span> copper or <span class="tip-value">16 mm&sup2;</span> aluminium', clause: 'Table 5.1' },
+      { num: 5, category: 'earthing', text: 'Main earthing conductor minimum size: <span class="tip-value">6 mm&sup2;</span> copper (size per Table 5.1 against active conductor)', clause: 'Table 5.1' },
       { num: 6, category: 'earthing', text: 'Earthing conductor for circuits &#8804;25 mm&sup2;: must be <span class="tip-value">same size</span> as active conductors', clause: 'Clause 5.4.3.1' },
       { num: 7, category: 'earthing', text: 'Earthing conductor for circuits >25 mm&sup2;: minimum <span class="tip-value">half size</span> of active, min 16 mm&sup2;', clause: 'Clause 5.4.3.2' },
       { num: 8, category: 'protection', text: 'RCD protection <span class="tip-value">30 mA max</span> for socket outlets used by general persons', clause: 'Clause 2.6.2.2' },
@@ -207,7 +207,7 @@
       { num: 29, category: 'circuits', text: 'Fixed air conditioners require a <span class="tip-value">local means of isolation</span>; dedicated circuits are common design practice for larger units but must be sized to the connected load', clause: 'Clause 4.19.3' },
       { num: 30, category: 'protection', text: 'Main switch must be rated &#8805;<span class="tip-value">main fuse</span> or source capacity', clause: 'Clause 2.5.2.1' },
       { num: 31, category: 'earthing', text: 'MEN link required at <span class="tip-value">main switchboard only</span>', clause: 'Clause 5.7.2.1' },
-      { num: 32, category: 'earthing', text: 'Supplementary bonding required in bathrooms: <span class="tip-value">min 2.5 mm&sup2;</span> copper', clause: 'Clause 5.5.1' },
+      { num: 32, category: 'earthing', text: 'Equipotential bonding of conductive water piping in shower/bath areas: <span class="tip-value">min 4 mm&sup2;</span> copper', clause: 'Clause 5.5.1' },
       { num: 33, category: 'installation', text: 'Wiring in roof spaces must be <span class="tip-value">protected</span> from foot traffic or mechanical damage', clause: 'Clause 3.9.2.11' },
       { num: 34, category: 'clearance', text: 'Minimum clearance of overhead cables above ground: <span class="tip-value">5.5 m</span> (vehicle access)', clause: 'Table 3.12' },
       { num: 35, category: 'clearance', text: 'Overhead cable clearance to buildings: <span class="tip-value">3 m</span> horizontal, <span class="tip-value">2.5 m</span> vertical', clause: 'Clause 3.9.3.6' },
@@ -218,7 +218,7 @@
       { num: 40, category: 'installation', text: 'Temporary installations: <span class="tip-value">RCD protection mandatory</span> for all socket outlets', clause: 'AS/NZS 3012' },
       { num: 41, category: 'cable', text: 'Ambient temperature for cable sizing: <span class="tip-value">40&deg;C</span> in air, <span class="tip-value">25&deg;C</span> in ground', clause: 'AS/NZS 3008.1.1' },
       { num: 42, category: 'protection', text: 'Disconnect time for 230V circuits: <span class="tip-value">&#8804;0.4 s</span> via earth fault loop impedance', clause: 'Table 2.2' },
-      { num: 43, category: 'earthing', text: 'Maximum earth loop impedance for 20A circuit: <span class="tip-value">1.15 &#937;</span>', clause: 'Table 2.3' },
+      { num: 43, category: 'earthing', text: 'Maximum earth fault-loop impedance for 20A C-curve circuit breaker: <span class="tip-value">1.15 &#937;</span> (B-curve: 2.30 &#937;)', clause: 'Table 8.1' },
       { num: 44, category: 'clearance', text: 'Switchboard door must swing <span class="tip-value">&#8805;90&deg;</span> without obstruction', clause: 'Clause 2.10.2' },
       { num: 45, category: 'installation', text: 'Wiring joints permitted in <span class="tip-value">accessible junction boxes only</span>', clause: 'Clause 3.8.3.1' },
       { num: 46, category: 'cable', text: 'Neutral conductor must be <span class="tip-value">same size</span> as active for single-phase circuits with active &#8804;25mm&sup2;. For actives &gt;25mm&sup2;, neutral may be reduced (minimum half the active CSA, not less than the CPC).', clause: 'Clause 3.4.2' },
@@ -246,7 +246,7 @@
       { num: 68, category: 'protection', text: 'RCDs must be tested using the integral test button at intervals <span class="tip-value">not exceeding 6 months</span>; record results and replace any that fail', clause: 'AS/NZS 3760' },
       { num: 69, category: 'cable', text: 'Cable tray fill: maximum <span class="tip-value">45%</span> of tray cross-sectional area to maintain cable heat dissipation and allow future additions', clause: 'Design practice' },
       { num: 70, category: 'installation', text: 'Cable entries into enclosures must maintain the <span class="tip-value">enclosure IP rating</span> using appropriate glands or bushings; unused holes must be blanked off', clause: 'Clause 3.10.3' },
-      { num: 71, category: 'earthing', text: 'Main equipotential bonding conductors to all incoming metal services (water, gas, HVAC) minimum <span class="tip-value">6 mm&sup2;</span> copper', clause: 'Clause 5.5.2' },
+      { num: 71, category: 'earthing', text: 'Main equipotential bonding conductors to all incoming metal services (water, gas, HVAC) minimum <span class="tip-value">4 mm&sup2;</span> copper', clause: 'Clause 5.6.2' },
       { num: 72, category: 'protection', text: 'Neutral must <span class="tip-value">not be switched independently</span>; where it is switched it must be mechanically linked to all active poles simultaneously', clause: 'Clause 2.3.3' },
       { num: 73, category: 'protection', text: 'Motor overload relay must be set at <span class="tip-value">&le; FLC &times; 1.1</span>; motor protection class must match the motor starting time and locked-rotor withstand', clause: 'Clause 4.13.2' },
       { num: 74, category: 'cable', text: 'Minimum bending radius: <span class="tip-value">4&times;</span> overall diameter for flexible cables; <span class="tip-value">6&times;</span> for non-flexible thermoplastic cables to avoid insulation damage', clause: 'Clause 3.9.1.2' },
@@ -273,7 +273,7 @@
       const filtered = tips.filter(tip => {
         const matchesCategory = currentCategory === 'all' || tip.category === currentCategory;
         const matchesSearch = searchTerm === '' || 
-          tip.text.toLowerCase().includes(searchTerm) ||
+          tip.text.replace(/<[^>]*>/g, '').toLowerCase().includes(searchTerm) ||
           tip.clause.toLowerCase().includes(searchTerm) ||
           tip.category.toLowerCase().includes(searchTerm);
         return matchesCategory && matchesSearch;
@@ -325,7 +325,7 @@
 
     // Search
     document.getElementById('searchInput').addEventListener('input', (e) => {
-      searchTerm = e.target.value.toLowerCase();
+      searchTerm = e.target.value.trim().toLowerCase();
       renderTips();
     });
 

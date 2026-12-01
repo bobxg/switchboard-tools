@@ -92,6 +92,13 @@
           <input type="number" id="netXR" value="10" min="1" max="50" step="1" />
           <span class="input-hint">Typical: 10&ndash;15. Use 10 if unknown.</span>
         </div>
+        <div class="input-group">
+          <label for="opTemp">Conductor Operating Temp (min fault)</label>
+          <select id="opTemp">
+            <option value="75" selected>75&deg;C (V-75 PVC)</option>
+            <option value="90">90&deg;C (X-90 XLPE)</option>
+          </select>
+        </div>
       </div>
 
       <div class="btn-row">
@@ -115,7 +122,7 @@
             <div class="result-value" id="resSrcX">&mdash;</div>
           </div>
           <div class="result-item">
-            <div class="result-label">I<sub>sc</sub> 3&phi; Symmetrical (kA rms)</div>
+            <div class="result-label">I<sub>sc</sub> 3&phi; Symmetrical, max c=1.1 (kA rms)</div>
             <div class="result-value" id="resI3ph">&mdash;</div>
           </div>
           <div class="result-item">
@@ -173,9 +180,11 @@
               <th>R<sub>cum</sub> (m&Omega;)</th>
               <th>X<sub>cum</sub> (m&Omega;)</th>
               <th>Z<sub>cum</sub> (m&Omega;)</th>
-              <th>I<sub>sc</sub> 3&phi; sym (kA rms)</th>
+              <th>I<sub>k max</sub> 3&phi; sym (kA rms)</th>
               <th>I<sub>p</sub> 3&phi; peak (kA)</th>
-              <th>I<sub>sc</sub> 1&phi;-E (kA)</th>
+              <th>I<sub>k max</sub> 1&phi;-E (kA)</th>
+              <th>I<sub>k min</sub> 3&phi; (kA)</th>
+              <th>I<sub>k min</sub> 1&phi;-E (kA)</th>
               <th>Device Rating</th>
               <th>Status</th>
             </tr>
@@ -190,7 +199,8 @@
           <li>1&phi;-E fault: I<sub>sc</sub> = V<sub>LN</sub>&nbsp;/&nbsp;Z<sub>loop</sub>, where Z<sub>loop</sub> = source&nbsp;+ phase conductor&nbsp;+ CPC/earth conductor (one-way each). Assumes TN earthing system.</li>
           <li>Peak factor &kappa; = 1.02 + 0.98 &times; e<sup>&minus;3R/X</sup> per IEC&nbsp;60909. Computed from cumulative R/X at each node.</li>
           <li>Device Status checks I<sub>sc</sub> 3&phi; sym against the specified kA breaking rating.</li>
-          <li>Results are indicative. Motor infeed, arc-flash, and IEC&nbsp;60909 voltage-factor c adjustments require specialist software.</li>
+          <li><strong>IEC&nbsp;60909 min/max cases:</strong> <em>Max</em> fault (device breaking duty) applies voltage factor c<sub>max</sub>&nbsp;=&nbsp;1.10 to the source voltage with conductor R at 20&deg;C (R<sub>20</sub> = R<sub>75</sub>&nbsp;/&nbsp;1.22). <em>Min</em> fault (protection sensitivity / disconnection) applies c<sub>min</sub>&nbsp;=&nbsp;0.95 with conductor R at operating temperature: R = R<sub>20</sub>&nbsp;&times;&nbsp;[1&nbsp;+&nbsp;0.004&nbsp;&times;&nbsp;(T<sub>op</sub>&nbsp;&minus;&nbsp;20)]. Source (TX/network) impedance is unchanged between cases. Device Status uses I<sub>k max</sub>; check protective-device trip thresholds against I<sub>k min</sub>.</li>
+          <li>Results are indicative. Motor infeed and arc-flash require specialist software.</li>
         </ul>
       </div>
     </div>
@@ -250,7 +260,8 @@
       });
       document.querySelectorAll('#nodeBody .from-select').forEach(sel => {
         const cur = sel.value;
-        sel.innerHTML = labels.map(l => `<option value="${l}"${l === cur ? ' selected' : ''}>${l}</option>`).join('');
+        sel.innerHTML = '';
+        labels.forEach(l => { const o = new Option(l, l); if (l === cur) o.selected = true; sel.appendChild(o); });
         if (!labels.includes(cur)) sel.value = 'MSB';
       });
     }
@@ -313,12 +324,18 @@
       const upMVA = parseFloat(document.getElementById('upstreamMVA').value);
       const netXR = parseFloat(document.getElementById('netXR').value);
 
-      if (!kVA || kVA <= 0 || !zPct || !vLL || !upMVA) {
-        OmniToast.show('Check supply inputs — all fields are required.', 'warn');
+      if (!(kVA > 0) || !(zPct > 0) || !(vLL > 0) || !(upMVA > 0) || !(txXR >= 0) || !(netXR >= 0)) {
+        OmniToast.show('Check supply inputs — all fields are required and must be positive (X/R ≥ 0).', 'warn');
         return;
       }
 
       const vLN = vLL / Math.sqrt(3);
+
+      // IEC 60909 voltage factors and conductor temperature corrections
+      const C_MAX = 1.10, C_MIN = 0.95;
+      const tOp   = parseFloat(document.getElementById('opTemp').value) || 75;
+      const kR20  = 1 / (1 + 0.004 * (75 - 20));   // table data is at 75°C → 20°C
+      const kRop  = kR20 * (1 + 0.004 * (tOp - 20)); // 75°C table → operating temp
 
       // Transformer impedance (Ω):  Z = (%Z/100) × V_LL² / S_VA
       const Z_tx = (zPct / 100) * (vLL * vLL) / (kVA * 1000);
@@ -336,7 +353,7 @@
       const Z_src = Math.sqrt(R_src * R_src + X_src * X_src);
 
       // 3-phase symmetrical fault (A rms):  I = V_LL / (√3 × Z_src)
-      const I3ph_msb = vLL / (Math.sqrt(3) * Z_src);
+      const I3ph_msb = C_MAX * vLL / (Math.sqrt(3) * Z_src);
 
       // Peak factor κ (IEC 60909 eq. 29)
       const kappa_msb = kappaFactor(R_src, X_src);
@@ -358,7 +375,7 @@
       // cumNode[label] = { R3, X3 } — 3-phase path (phase conductor only, one-way)
       //                  { R1, X1 } — earth-fault loop (phase + CPC, one-way each)
       const cumNode = {
-        MSB: { R3: R_src, X3: X_src, R1: R_src, X1: X_src }
+        MSB: { R3: R_src, X3: X_src, R1: R_src, X1: X_src, R3n: R_src, R1n: R_src }
       };
 
       const summaryBody = document.getElementById('summaryBody');
@@ -374,6 +391,8 @@
         <td>${fmt2(Z_src * 1000)}</td>
         <td>${fmt3(I3ph_msb / 1000)}</td>
         <td>${fmt3(Ipeak_msb / 1000)}</td>
+        <td>&mdash;</td>
+        <td>${fmt3(C_MIN * vLL / (Math.sqrt(3) * Z_src) / 1000)}</td>
         <td>&mdash;</td>
         <td>&mdash;</td>
         <td>&mdash;</td>
@@ -402,13 +421,15 @@
 
           // Phase conductor (Ω, one-way, per-phase divided by parallel runs)
           const [r_ph, x_ph] = cableRX(phSize, material);
-          const R_ph = (r_ph / 1000) * length / parallel;
+          const R_ph75 = (r_ph / 1000) * length / parallel;
+          const R_ph = R_ph75 * kR20;   // max case: 20°C
           const X_ph = (x_ph / 1000) * length / parallel;
 
           // CPC/Earth conductor (Ω, one-way, single run — CPCs are not paralleled)
           const eSize      = earthSel === 'same' ? phSize : earthSel;
           const [r_e, x_e] = cableRX(eSize, material);
-          const R_cpc = (r_e / 1000) * length;
+          const R_cpc75 = (r_e / 1000) * length;
+          const R_cpc = R_cpc75 * kR20;
           const X_cpc = (x_e / 1000) * length;
 
           const parent = cumNode[fromLabel];
@@ -423,13 +444,19 @@
           const X1 = parent.X1 + X_ph + X_cpc;
           const Z1 = Math.sqrt(R1 * R1 + X1 * X1);
 
-          // Fault currents
-          const I3ph    = vLL / (Math.sqrt(3) * Z3);         // A sym rms
+          // Min-case R at operating temperature
+          const R3n = parent.R3n + R_ph75 * kRop;
+          const R1n = parent.R1n + (R_ph75 + R_cpc75) * kRop;
+
+          // Fault currents — max (c=1.1, R20) and min (c=0.95, R at Top)
+          const I3ph    = C_MAX * vLL / (Math.sqrt(3) * Z3); // A sym rms
           const kappa3  = kappaFactor(R3, X3);
           const Ipeak3  = kappa3 * Math.sqrt(2) * I3ph;      // A peak
-          const I1ph    = vLN / Z1;                           // A earth fault
+          const I1ph    = C_MAX * vLN / Z1;                  // A earth fault
+          const I3min   = C_MIN * vLL / (Math.sqrt(3) * Math.hypot(R3n, X3));
+          const I1min   = C_MIN * vLN / Math.hypot(R1n, X1);
 
-          cumNode[label] = { R3, X3, R1, X1 };
+          cumNode[label] = { R3, X3, R1, X1, R3n, R1n };
 
           // Device status
           const I3phKA = I3ph / 1000;
@@ -442,13 +469,15 @@
 
           const tr = document.createElement('tr');
           tr.innerHTML = `
-            <td>${label}</td>
+            <td>${label.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</td>
             <td>${fmt2(R3 * 1000)}</td>
             <td>${fmt2(X3 * 1000)}</td>
             <td>${fmt2(Z3 * 1000)}</td>
             <td><strong>${fmt3(I3ph / 1000)}</strong></td>
             <td><strong>${fmt3(Ipeak3 / 1000)}</strong></td>
             <td>${fmt3(I1ph / 1000)}</td>
+            <td>${fmt3(I3min / 1000)}</td>
+            <td><strong>${fmt3(I1min / 1000)}</strong></td>
             <td>${devKA > 0 ? devKA + '&nbsp;kA' : '&mdash;'}</td>
             <td>${statusHtml}</td>
           `;
@@ -486,7 +515,8 @@
         return;
       }
       const hdr = ['Node', 'R_cum (mΩ)', 'X_cum (mΩ)', 'Z_cum (mΩ)',
-                   'Isc 3ph sym (kA rms)', 'Ip 3ph peak (kA)', 'Isc 1ph-E (kA)',
+                   'Ik max 3ph sym (kA rms)', 'Ip 3ph peak (kA)', 'Ik max 1ph-E (kA)',
+                   'Ik min 3ph (kA)', 'Ik min 1ph-E (kA)',
                    'Device Rating (kA)', 'Status'];
       const rows = [['TX Secondary / MSB',
         document.getElementById('resSrcR').textContent,

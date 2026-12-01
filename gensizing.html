@@ -60,7 +60,7 @@
       <div class="info-box">
         Add loads in the sequence they will be connected after generator start. Motor starting kVA is the transient demand during DOL start (typically 6&ndash;8&times; FLC). Group loads into steps that switch on simultaneously.
       </div>
-      <table class="load-table" id="loadTable">
+      <div style="overflow-x:auto;max-width:100%;"><table class="load-table" id="loadTable">
         <thead>
           <tr>
             <th>Step</th>
@@ -74,7 +74,7 @@
           </tr>
         </thead>
         <tbody id="loadBody"></tbody>
-      </table>
+      </table></div>
       <button class="add-row-btn" onclick="addStep()">+ Add Load Step</button>
       <button class="calc-button" onclick="calculate()">Calculate Generator Size</button>
       <button class="btn-export" onclick="exportGenResult()">Export Generator Result as CSV</button>
@@ -113,12 +113,12 @@
 
       <div class="calc-section" style="margin-top:24px;">
         <h2>Step Loading Summary</h2>
-        <table class="load-table" id="summaryTable">
+        <div style="overflow-x:auto;max-width:100%;"><table class="load-table" id="summaryTable">
           <thead>
             <tr><th>Step</th><th>Load Added (kW)</th><th>Starting kVA</th><th>Cumulative Running kW</th><th>Cumulative Running kVA</th><th>Step kVA (running + starting)</th><th>V Dip Est.</th></tr>
           </thead>
           <tbody id="summaryBody"></tbody>
-        </table>
+        </table></div>
         <div id="dipNote" class="warn-box"></div>
       </div>
 
@@ -182,10 +182,10 @@
       ], 'generator-sizing');
     }
     function calculate() {
-      const altitude = parseFloat(document.getElementById('altitude').value);
-      const temp = parseFloat(document.getElementById('ambientTemp').value);
-      const growth = parseFloat(document.getElementById('growthFactor').value) / 100;
-      const fuelHrs = parseFloat(document.getElementById('fuelRuntime').value);
+      const altitude = parseFloat(document.getElementById('altitude').value) || 0;
+      const temp = parseFloat(document.getElementById('ambientTemp').value) || 25;
+      const growth = Math.max(0, parseFloat(document.getElementById('growthFactor').value) || 0) / 100;
+      const fuelHrs = Math.max(0, parseFloat(document.getElementById('fuelRuntime').value) || 0);
       const appType = document.getElementById('application').value;
 
       // Derating factors
@@ -193,7 +193,7 @@
       if (altitude > 1000) altDerate = 1 - (altitude - 1000) * 0.035 / 1000; // ~3.5% per 1000m above 1000m
       let tempDerate = 1.0;
       if (temp > 40) tempDerate = 1 - (temp - 40) * 0.02; // ~2% per &deg;C above 40&deg;C
-      const totalDerate = altDerate * tempDerate;
+      const totalDerate = Math.max(0.3, altDerate * tempDerate);
 
       const rows = document.getElementById('loadBody').querySelectorAll('tr');
       const summaryBody = document.getElementById('summaryBody');
@@ -206,8 +206,9 @@
         const cells = row.querySelectorAll('td');
         const desc = cells[1].querySelector('input').value;
         const type = cells[2].querySelector('select').value;
-        const kw = parseFloat(cells[3].querySelector('input').value) || 0;
-        const pf = parseFloat(cells[4].querySelector('input').value) || 0.85;
+        const kw = Math.max(0, parseFloat(cells[3].querySelector('input').value) || 0);
+        let pf = parseFloat(cells[4].querySelector('input').value) || 0.85;
+        if (pf <= 0 || pf > 1) pf = 0.85;
         const manStart = parseFloat(cells[5].querySelector('input').value) || 0;
         const runKVA = kw / pf;
         const startKVA = getStartingKVA(type, kw, pf, manStart);

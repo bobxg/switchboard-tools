@@ -432,7 +432,8 @@
 
   function parseLoads() {
     const V = parseInt(document.getElementById('supplyVoltage').value);
-    const pf = parseFloat(document.getElementById('powerFactor').value) || 0.9;
+    let pf = parseFloat(document.getElementById('powerFactor').value);
+    if (!(pf >= 0.5 && pf <= 1)) pf = 0.9; // guard against out-of-range / blank PF
     const out = [];
     document.querySelectorAll('#loadTableBody tr').forEach(row => {
       const name = row.querySelector('.load-name').value.trim();
@@ -811,7 +812,7 @@
       { name: 'GPO Power',      rating: 12,  unit: 'kW', prot: 'mcb',  section: 'normal',    floor: 'L1', dest: 'load' },
       { name: 'HVAC Unit',      rating: 22,  unit: 'kW', prot: 'mccb', section: 'normal',    floor: 'L2', dest: 'motor' },
       { name: 'DB-L3',          rating: 100, unit: 'A',  prot: 'mccb', section: 'normal',    floor: 'L3', dest: 'db' },
-      { name: 'Fire Pump',      rating: 11,  unit: 'kW', prot: 'rcd',  section: 'essential', floor: 'GF', dest: 'motor' },
+      { name: 'Fire Pump',      rating: 11,  unit: 'kW', prot: 'mccb',  section: 'essential', floor: 'GF', dest: 'motor' },
       { name: 'Essential DB',   rating: 63,  unit: 'A',  prot: 'mccb', section: 'essential', floor: 'L1', dest: 'db' }
     ].forEach(addRow);
 

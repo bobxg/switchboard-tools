@@ -40,7 +40,7 @@
           <div class="result-item"><div class="result-label">Bars per Phase</div><div class="result-value" id="resBarsPerPhase">&mdash;</div></div>
           <div class="result-item"><div class="result-label">Continuous Rating</div><div class="result-value" id="resRating">&mdash;</div></div>
           <div class="result-item"><div class="result-label">Temp Rise (&#916;T est.)</div><div class="result-value" id="resTempRise">&mdash;</div></div>
-          <div class="result-item"><div class="result-label">SC Withstand (kA/1s)</div><div class="result-value" id="resSC">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">SC Withstand (kA @ fault duration)</div><div class="result-value" id="resSC">&mdash;</div></div>
         </div>
       </div>
       <div id="notes"></div>
@@ -49,10 +49,10 @@
     <div class="calc-section">
       <h2>Standard Copper Busbar Current Ratings</h2>
       <div class="info-box">Ratings based on a single vertical bar, 40&deg;C ambient, 70&deg;C max temperature (30&deg;C rise), natural convection. For multiple bars per phase, apply derating factor for proximity (~0.85 for 2 bars, ~0.78 for 3 bars).</div>
-      <table class="ref-table" id="ratingTable">
+      <div style="overflow-x:auto;"><table class="ref-table" id="ratingTable">
         <thead><tr><th>Width &times; Thickness (mm)</th><th>Cross Section (mm&sup2;)</th><th>Rating @ 30&deg;C Rise (A)</th><th>SC Withstand (kA/1s)</th><th>Weight (kg/m)</th></tr></thead>
         <tbody></tbody>
-      </table>
+      </table></div>
     </div>
 
     <div class="calc-section">
@@ -61,7 +61,7 @@
         <strong>Busbar design considerations per AS/NZS 61439:</strong>
         <ul>
           <li><strong>Temperature rise:</strong> Max 70&deg;C for tin-plated joints, 90&deg;C for silver-plated joints, 105&deg;C for insulated bars (above 40&deg;C ambient)</li>
-          <li><strong>Short-circuit:</strong> Busbar must withstand Icw (rated short-time withstand current) for rated duration. Copper: 13 A/mm&sup2; per &#8730;s; Aluminium: 8.5 A/mm&sup2; per &#8730;s</li>
+          <li><strong>Short-circuit:</strong> Busbar must withstand Icw (rated short-time withstand current) for rated duration. thermal (adiabatic) k &asymp; 143 A&middot;&#8730;s/mm&sup2; copper, 94 A&middot;&#8730;s/mm&sup2; aluminium (I = k&middot;A/&#8730;t)</li>
           <li><strong>Electrodynamic forces:</strong> For fault currents >25 kA, verify busbar support spacing for electromagnetic forces: F = 0.2 &times; Ipk&sup2; &times; L / d (N/m)</li>
           <li><strong>Voltage drop:</strong> Busbar voltage drop = I &times; (R&times;cos &#966; + X&times;sin &#966;) &times; L. Typically negligible for short bus lengths</li>
           <li><strong>Earth bar:</strong> Size earth busbar for at least 50% of phase busbar cross-section (AS/NZS 3000)</li>
@@ -101,7 +101,7 @@
     function scWithstand(area_mm2, material, duration) {
       // Copper: 13 A/mm&sup2;/&#8730;s (from IEC 61439 / IEEE)
       // Aluminium: 8.5 A/mm&sup2;/&#8730;s
-      const k = material === 'copper' ? 13 : 8.5;
+      const k = material === 'copper' ? 143 : 94; // A.s^0.5/mm2 adiabatic, bare bar ~70->~250C
       return (k * area_mm2) / (Math.sqrt(duration) * 1000); // kA
     }
 
@@ -114,7 +114,7 @@
         ['Bars per Phase', document.getElementById('resBarsPerPhase').textContent],
         ['Rating (A)', document.getElementById('resRating').textContent],
         ['Temp Rise (C)', document.getElementById('resTempRise').textContent],
-        ['SC Withstand (kA/1s)', document.getElementById('resSC').textContent]
+        ['SC Withstand (kA @ ' + document.getElementById('faultDuration').value + ' s)', document.getElementById('resSC').textContent]
       ], 'busbar-sizing');
     }
     function calculate() {
@@ -125,6 +125,8 @@
       const ambTemp = parseFloat(document.getElementById('ambientTemp').value);
       const maxTemp = parseFloat(document.getElementById('maxTemp').value);
 
+      if (!(designA > 0) || !(faultKA > 0) || !isFinite(ambTemp)) { OmniToast.show('Enter a positive design current, fault current and an ambient temperature', 'warn'); return; }
+      if (ambTemp >= maxTemp) { OmniToast.show('Ambient temperature must be below max operating temperature', 'warn'); return; }
       const tempRiseAllowed = maxTemp - ambTemp;
       const matFactor = material === 'copper' ? 1.0 : aluminiumFactor;
       // Temp rise correction: rating &#8733; &#8730;(&#916;T_actual / &#916;T_ref)
@@ -162,10 +164,10 @@
 
       const barLabel = numBars > 1 ? `${numBars}&times; ${selectedBar.w}&times;${selectedBar.t}` : `${selectedBar.w}&times;${selectedBar.t}`;
 
-      document.getElementById('resSize').textContent = barLabel + ' mm';
+      document.getElementById('resSize').textContent = barLabel.replace(/&times;/g, '\u00D7') + ' mm';
       document.getElementById('resBarsPerPhase').textContent = numBars;
       document.getElementById('resRating').textContent = Math.round(totalRating) + ' A';
-      document.getElementById('resTempRise').textContent = tempRise.toFixed(0) + '&deg;C';
+      document.getElementById('resTempRise').textContent = tempRise.toFixed(0) + '\u00B0C';
       document.getElementById('resSC').textContent = sc.toFixed(1) + ' kA';
 
       let notes = '';

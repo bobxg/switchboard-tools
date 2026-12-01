@@ -74,6 +74,12 @@
       const txZ = parseFloat(document.getElementById('txZ').value);
       const harmonic = document.getElementById('harmPresent').value;
       const stepped = document.getElementById('stepMode').value;
+      const vLL = parseFloat(document.getElementById('voltage').value);
+
+      if (!(kw > 0)) { OmniToast.show('Enter a load greater than 0 kW', 'warn'); return; }
+      if (!(pf1 > 0 && pf1 <= 1) || !(pf2 > 0 && pf2 <= 1)) { OmniToast.show('Power factors must be between 0 and 1', 'warn'); return; }
+      if (pf2 <= pf1) { OmniToast.show('Target PF must be higher than existing PF', 'warn'); return; }
+      if (!(txKVA > 0) || !(txZ > 0)) { OmniToast.show('Enter a valid transformer kVA and impedance', 'warn'); return; }
 
       const phi1 = Math.acos(pf1);
       const phi2 = Math.acos(pf2);
@@ -101,7 +107,7 @@
       }
 
       const needDetuned = nearestH !== null || harmonic === 'high';
-      const detunePct = nearestH && nearestH <= 5 ? '7% (189 Hz)' : nearestH && nearestH <= 7 ? '5.67% (210 Hz)' : '7% (189 Hz)';
+      const detunePct = nearestH === 3 ? '14% (134 Hz)' : nearestH && nearestH <= 5 ? '7% (189 Hz)' : nearestH && nearestH <= 7 ? '5.67% (210 Hz)' : '7% (189 Hz)';
 
       // Suggested step sizes
       const stepSize = requiredKVAr / (stepped === 'auto' ? 6 : 1);
@@ -121,8 +127,8 @@
         &#8226; Existing: ${kw} kW at PF ${pf1} = ${existKVA.toFixed(0)} kVA / ${existKVAr.toFixed(0)} kVAr reactive<br>
         &#8226; Target: PF ${pf2} = ${newKVA.toFixed(0)} kVA / ${targetKVAr.toFixed(0)} kVAr reactive<br>
         &#8226; Required PFC: <strong>${requiredKVAr.toFixed(0)} kVAr</strong><br>
-        &#8226; Suggested configuration: ${stepped === 'auto' ? Math.round(requiredKVAr / selectedStep) + ' steps &times; ' + selectedStep + ' kVAr = ' + (Math.round(requiredKVAr / selectedStep) * selectedStep) + ' kVAr' : 'Fixed bank ' + requiredKVAr.toFixed(0) + ' kVAr'}<br>
-        &#8226; Current reduction: ${(existKVA * 1000 / 400 / 1.732).toFixed(0)} A &#8594; ${(newKVA * 1000 / 400 / 1.732).toFixed(0)} A (at 400V, 3-phase)<br>
+        &#8226; Suggested configuration: ${stepped === 'auto' ? Math.ceil(requiredKVAr / selectedStep) + ' steps &times; ' + selectedStep + ' kVAr = ' + (Math.ceil(requiredKVAr / selectedStep) * selectedStep) + ' kVAr' : 'Fixed bank ' + requiredKVAr.toFixed(0) + ' kVAr'}<br>
+        &#8226; Current reduction: ${(existKVA * 1000 / vLL / Math.sqrt(3)).toFixed(0)} A &#8594; ${(newKVA * 1000 / vLL / Math.sqrt(3)).toFixed(0)} A (at ${vLL} V, 3-phase)<br>
         <em>Refer to AS/NZS 61921 for capacitor specifications and PFC installation requirements.</em>
       `;
 

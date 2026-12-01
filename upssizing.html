@@ -79,6 +79,10 @@
       const ageing = parseFloat(document.getElementById('ageingFactor').value);
       const rechargeHrs = parseFloat(document.getElementById('rechargeHrs').value);
 
+      if (!(kw > 0) || !(pf > 0 && pf <= 1) || !(growth >= 0) || !(temp > -40 && temp < 80) || !(ageing > 0 && ageing <= 1) || !(rechargeHrs > 0)) {
+        if (window.OmniToast) OmniToast.show('Enter valid inputs: load > 0, PF 0-1, growth >= 0, ageing factor 0-1, recharge time > 0', 'warn');
+        return;
+      }
       const designKW = kw * (1 + growth);
       const designKVA = designKW / pf;
 
@@ -105,8 +109,9 @@
       // Temperature derating
       let tempFactor = 1.0;
       if (battType === 'vrla') {
-        tempFactor = temp > 25 ? 1 - (temp - 25) * 0.005 : 1 + (25 - temp) * 0.005; // approx
-        tempFactor = Math.max(0.7, Math.min(1.1, tempFactor));
+        // Capacity falls below 25 degC (~0.8%/degC, IEEE 485 style); no credit taken above 25 degC
+        tempFactor = temp < 25 ? 1 - (25 - temp) * 0.008 : 1.0;
+        tempFactor = Math.max(0.7, Math.min(1.0, tempFactor));
       }
 
       // Required Ah = (DC current &times; time in hours) / (ageing &times; temp factor &times; depth of discharge)

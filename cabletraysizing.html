@@ -789,6 +789,7 @@
           sizeEl.innerHTML += '<option value="' + key + '">' + c.size + ' mm\u00B2 \u00D7 ' + c.cores + 'C</option>';
         }
       });
+      if (sizeEl.options.length > 1) sizeEl.selectedIndex = 1;
       onSizeChange(id);
     }
 
@@ -821,7 +822,7 @@
         if (!desc || !dia || !qty) return;
         var d = parseFloat(dia.value) || 0;
         var q = parseInt(qty.value) || 0;
-        var w = parseFloat(wt.value) || 0;
+        var w = Math.max(parseFloat(wt.value) || 0, 0);
         if (d > 0 && q > 0) entries.push({ desc: desc.value || '(unnamed)', dia: d, qty: q, wt: w });
       });
       return entries;
@@ -834,7 +835,7 @@
 
       var arrangement = document.getElementById('layerArrangement').value;
       var installMethod = document.getElementById('installMethod').value;
-      var reservePct = parseFloat(document.getElementById('reserveCapacity').value) || 0;
+      var reservePct = Math.min(Math.max(parseFloat(document.getElementById('reserveCapacity').value) || 0, 0), 80);
       var material = document.getElementById('trayMaterial').value;
 
       var totalWidth = 0, totalCables = 0, totalWeight = 0, maxDia = 0;
@@ -922,7 +923,8 @@
           '<div class="ct-result-stat"><div class="ct-stat-val">' + reservePct + '%</div><div class="ct-stat-lbl">Reserve</div></div>' +
           '</div>' +
           '<div class="ct-fill-bar-wrap"><div class="ct-fill-bar" id="ctFillBar"></div></div>' +
-          '<div class="ct-fill-bar-label">Tray fill: ' + (selectedFillPct || 0).toFixed(1) + '% of usable width (inc. reserve)</div>';
+          (requiredDepth > TRAY_DEPTHS[TRAY_DEPTHS.length - 1] ? '<p><b>Warning:</b> cable bundle height ' + requiredDepth.toFixed(0) + ' mm exceeds deepest standard tray (' + TRAY_DEPTHS[TRAY_DEPTHS.length - 1] + ' mm) - use ladder with taller side rails.</p>' : '') +
+          '<div class="ct-fill-bar-label">Tray fill: ' + (selectedFillPct || 0).toFixed(1) + '% of usable ' + (installMethod === 'vertical' ? 'area' : 'width') + ' (inc. reserve)</div>';
       } else {
         resultDiv.className = 'ct-result ct-result-warn';
         resultDiv.innerHTML =
@@ -941,11 +943,13 @@
       var keys = Object.keys(derateTable).map(Number).sort(function(a, b) { return a - b; });
       var closestKey = keys[keys.length - 1];
       for (var i = 0; i < keys.length; i++) { if (keys[i] >= totalCables) { closestKey = keys[i]; break; } }
+      var circuits = arrangement === 'trefoil' ? Math.ceil(totalCables / 3) : totalCables;
+      for (var i = 0; i < keys.length; i++) { if (keys[i] >= circuits) { closestKey = keys[i]; break; } }
       var derateFactor = derateTable[closestKey];
 
       deratingText.innerHTML =
         'Arrangement: <b>' + derateLabel + '</b> · ' +
-        'Circuits: <b>' + totalCables + '</b> · ' +
+        'Circuits: <b>' + circuits + '</b> · ' +
         'Derating factor: <b>' + derateFactor.toFixed(2) + '</b><br>' +
         '<em>Apply this factor to cable current capacity from AS/NZS 3008.1.1 tables.</em>';
       deratingDiv.style.display = 'block';

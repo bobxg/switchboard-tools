@@ -13,6 +13,7 @@
         .badge-1680 { background: var(--bg-info); color: var(--accent); }
         .badge-ncc { background: var(--bg-pass); color: #16a34a; }
         .count-label { font-size: 0.9em; color: var(--text-secondary); margin-bottom: 8px; }
+        @media (max-width: 700px) { #luxTable { display: block; overflow-x: auto; max-width: 100%; } }
         @media print { .top-tabs, .search-box { display: none !important; } }
   </style>
 </head>
@@ -154,7 +155,7 @@
       data.forEach(row => {
         const tr = document.createElement('tr');
         const badgeClass = row[4].includes('NCC') ? 'badge-ncc' : 'badge-1680';
-        tr.innerHTML = `<td>${row[0]}</td><td>${row[1]}</td><td><strong>${row[2]}</strong></td><td>${row[3]}</td><td><span class="badge badge-1680">${row[4]}</span></td><td>${row[5]}</td>`;
+        tr.innerHTML = `<td>${row[0]}</td><td>${row[1]}</td><td><strong>${row[2]}</strong></td><td>${row[3]}</td><td><span class="badge ${badgeClass}">${row[4]}</span></td><td>${row[5]}</td>`;
         body.appendChild(tr);
       });
       document.getElementById('countLabel').textContent = `Showing ${data.length} of ${luxData.length} entries`;

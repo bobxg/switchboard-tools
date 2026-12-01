@@ -107,6 +107,7 @@
     @media (max-width: 960px) {
       .sr-wrap { flex-direction: column; }
       .sr-controls { width: 100%; }
+      .sr-canvas-wrap { width: 100%; max-width: 100%; }
     }
 
     /* Save/load */
@@ -300,8 +301,8 @@
 
     function addEquip() {
       const type = document.getElementById('eqType').value;
-      const w = Math.max(100, parseInt(document.getElementById('eqW').value) || TYPE_DEFAULTS[type].w);
-      const d = Math.max(100, parseInt(document.getElementById('eqD').value) || TYPE_DEFAULTS[type].d);
+      const w = Math.min(10000, Math.max(100, parseInt(document.getElementById('eqW').value) || TYPE_DEFAULTS[type].w));
+      const d = Math.min(2000, Math.max(100, parseInt(document.getElementById('eqD').value) || TYPE_DEFAULTS[type].d));
       const panels = (type === 'MSB' && document.getElementById('eqPanels').checked);
       const rating = Math.max(0, parseInt(document.getElementById('eqA').value) || 0);
       equipment.push({ id: nextId++, type, w, d, panels, rating });
@@ -317,7 +318,7 @@
       const eq = equipment.find(e => e.id === id);
       if (!eq) return;
       if (field === 'rating') { eq.rating = Math.max(0, parseInt(val) || 0); refreshAll(); return; }
-      eq[field] = Math.max(100, parseInt(val) || eq[field]); renderCanvas();
+      eq[field] = Math.min(field === 'd' ? 2000 : 10000, Math.max(100, parseInt(val) || eq[field])); renderList(); renderCanvas();
     }
 
     function refreshAll() { syncAutoDoors(); renderList(); renderDoorList(); renderCanvas(); }
@@ -1027,6 +1028,7 @@
       reader.onload = e => {
         try {
           const data = JSON.parse(e.target.result);
+          if (!Array.isArray(data.equipment)) throw new Error('bad');
           equipment = data.equipment || [];
           nextId = equipment.length ? Math.max(...equipment.map(e => e.id)) + 1 : 1;
           doors = data.doors || [];

@@ -523,6 +523,7 @@
         const typedarray = new Uint8Array(this.result);
         pdfjsLib.getDocument(typedarray).promise.then(pdf => {
           pdfDoc = pdf;
+          pageNum = 1;
           document.getElementById('pageCount').textContent = pdf.numPages;
           uploadArea.style.display = 'none';
           pdfViewer.style.display = 'block';
@@ -624,22 +625,26 @@
     document.getElementById('zoomIn').addEventListener('click', () => {
       if (zoomLevel >= 300) return;
       zoomLevel = Math.min(zoomLevel + 25, 300);
+      targetZoom = zoomLevel;
       renderPage(pageNum, true);
     });
 
     document.getElementById('zoomOut').addEventListener('click', () => {
       if (zoomLevel <= 50) return;
       zoomLevel = Math.max(zoomLevel - 25, 50);
+      targetZoom = zoomLevel;
       renderPage(pageNum, true);
     });
 
     document.getElementById('fitWidth').addEventListener('click', () => {
       zoomLevel = 100;
+      targetZoom = zoomLevel;
       renderPage(pageNum, false);
     });
 
     document.getElementById('resetView').addEventListener('click', () => {
       zoomLevel = 100;
+      targetZoom = zoomLevel;
       const viewerInner = document.getElementById('pdfViewerInner');
       viewerInner.scrollLeft = 0;
       viewerInner.scrollTop = 0;
@@ -751,7 +756,7 @@
       const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
-      currentPinPosition = {x, y, page: pageNum};
+      currentPinPosition = {x, y, xr: x / canvas.width, yr: y / canvas.height, page: pageNum};
       defectModal.classList.add('active');
     });
 
@@ -773,6 +778,8 @@
         page: currentPinPosition.page,
         x: currentPinPosition.x,
         y: currentPinPosition.y,
+        xr: currentPinPosition.xr,
+        yr: currentPinPosition.yr,
         category: category,
         status: status,
         assignee: assignee.trim(),
@@ -819,8 +826,10 @@
       defects.filter(d => d.page === pageNum).forEach(defect => {
         const pin = document.createElement('div');
         pin.className = 'pin';
-        pin.style.left = (defect.x - 15) + 'px';
-        pin.style.top = (defect.y - 30) + 'px';
+        const px = defect.xr != null ? defect.xr * canvas.width : defect.x;
+        const py = defect.yr != null ? defect.yr * canvas.height : defect.y;
+        pin.style.left = (px - 15) + 'px';
+        pin.style.top = (py - 30) + 'px';
         pin.innerHTML = `<div class="pin-number">${defect.id}</div>`;
         pin.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -873,15 +882,19 @@
             </span>
             <span class="defect-status status-${d.status}">${getStatusText(d.status)}</span>
           </div>
-          <div class="defect-comment">${d.comment}</div>
+          <div class="defect-comment">${escHtml(d.comment)}</div>
           ${d.photo ? `<img src="${d.photo}" class="defect-photo" onclick="window.open('${d.photo}', '_blank')" />` : ''}
           <div class="defect-meta">
             <span>Page ${d.page}</span>
-            ${d.assignee ? `<span class="defect-assignee">${d.assignee}</span>` : ''}
+            ${d.assignee ? `<span class="defect-assignee">${escHtml(d.assignee)}</span>` : ''}
             <span>${d.timestamp}</span>
           </div>
         </div>
       `).join('');
+    }
+
+    function escHtml(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
 
     function getCategoryIcon(category) {
@@ -964,7 +977,10 @@
           byStatus: statusCounts,
           byCategory: categoryCounts
         },
-        observations: defects
+        observations: defects.map(d => Object.assign({}, d, {
+          description: d.comment,
+          photos: d.photo ? [d.photo] : []
+        }))
       };
     }
 
@@ -1143,9 +1159,9 @@
     <div class="obs-meta">
       <span class="status-badge ${statusClass}">${getStatusText(obs.status)}</span>
       <span>${obs.category.charAt(0).toUpperCase() + obs.category.slice(1)}</span>
-      ${obs.assignee ? `<br><strong>Assignee:</strong> ${obs.assignee}` : ''}
+      ${obs.assignee ? `<br><strong>Assignee:</strong> ${escHtml(obs.assignee)}` : ''}
     </div>
-    ${obs.description ? `<div class="obs-desc"><strong>Description:</strong> ${obs.description}</div>` : ''}`;
+    ${obs.description ? `<div class="obs-desc"><strong>Description:</strong> ${escHtml(obs.description)}</div>` : ''}`;
     
         // Add photos to Word document
         if (obs.photos && obs.photos.length > 0) {
@@ -1189,14 +1205,19 @@
 
     // Save/Load inspection
     document.getElementById('saveInspection').addEventListener('click', () => {
-      localStorage.setItem('inspection_data', JSON.stringify(defects));
-      alert('Inspection saved!');
+      try {
+        localStorage.setItem('inspection_data', JSON.stringify(defects));
+        alert('Inspection saved!');
+      } catch (err) {
+        alert('Could not save inspection (browser storage full or blocked - photos use a lot of space). Use Export > JSON instead.');
+      }
     });
 
     document.getElementById('loadInspection').addEventListener('click', () => {
-      const saved = localStorage.getItem('inspection_data');
+      let saved = null;
+      try { saved = localStorage.getItem('inspection_data'); } catch (err) {}
       if (saved) {
-        defects = JSON.parse(saved);
+        try { defects = JSON.parse(saved) || []; } catch (err) { alert('Saved inspection is corrupted'); return; }
         defectCounter = Math.max(...defects.map(d => d.id), 0) + 1;
         updateDefectsList();
         renderPins();

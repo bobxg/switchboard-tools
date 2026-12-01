@@ -61,7 +61,7 @@
 
     <div class="calc-section">
       <h2>SPD Selection Parameters Reference</h2>
-      <table class="ref-table">
+      <div style="overflow-x:auto;"><table class="ref-table">
         <thead><tr><th>Parameter</th><th>Type 1 (Class I)</th><th>Type 2 (Class II)</th><th>Type 3 (Class III)</th></tr></thead>
         <tbody>
           <tr><td>Location</td><td>MSB / MEN point</td><td>Sub-distribution boards</td><td>Point of use</td></tr>
@@ -74,7 +74,7 @@
           <tr><td>Status Indication</td><td>Required (green/red)</td><td>Required</td><td>Recommended</td></tr>
           <tr><td>Standard</td><td>AS/NZS 1768, IEC 61643-11</td><td>AS/NZS 1768, IEC 61643-11</td><td>IEC 61643-11</td></tr>
         </tbody>
-      </table>
+      </table></div>
     </div>
   </div>
   <script>
@@ -88,7 +88,8 @@
 
     function assessRisk() {
       const buildingType = document.getElementById('buildingType').value;
-      const td = parseInt(document.getElementById('thunderDays').value);
+      const td = parseFloat(document.getElementById('thunderDays').value);
+      if (!isFinite(td) || td < 0 || td > 300) { OmniToast.show('Enter thunderstorm days between 0 and 300', 'warn'); return; }
       const supplyType = document.getElementById('supplyType').value;
       const sensitive = document.getElementById('sensitiveLoads').value === 'yes';
       const lps = document.getElementById('lightningProtection').value === 'yes';
@@ -172,7 +173,7 @@
       // Zoned diagram with active zones
       html += `<div class="calc-section" style="margin-top:16px;"><h2>Required Protection Zones</h2><div class="zone-diagram">
         <div class="zone-card ${type1?'active':''}"><h4>Type 1 ${type1?'&#10003; REQUIRED':'&mdash; Not required'}</h4><p>${type1?'Install at MSB. Iimp &#8805; 12.5 kA (10/350&micro;s). Up &#8804; 4 kV.':'Low risk &mdash; Type 1 not needed for this installation.'}</p></div>
-        <div class="zone-card ${type2?'active':''}"><h4>Type 2 ${type2?'&#10003; REQUIRED':'&mdash; Not required'}</h4><p>${type2?'Install at sub-DBs. In &#8805; 20 kA (8/20&micro;s). Up &#8804; 2.5 kV.':'Not required based on risk assessment.'}</p></div>
+        <div class="zone-card ${type2?'active':''}"><h4>Type 2 ${type2?'&#10003; REQUIRED':'&mdash; Not required'}</h4><p>${type2?(type1?'Install at sub-DBs':'Install at MSB and sub-DBs')+'. In &#8805; 20 kA (8/20&micro;s). Up &#8804; 2.5 kV.':'Not required based on risk assessment.'}</p></div>
         <div class="zone-card ${type3?'active':''}"><h4>Type 3 ${type3?'&#10003; REQUIRED':'&mdash; Optional'}</h4><p>${type3?'Install at sensitive equipment. Imax &#8805; 10 kA. Up &#8804; 1.5 kV.':'Optional &mdash; no critical sensitive loads identified.'}</p></div>
       </div></div>`;
 

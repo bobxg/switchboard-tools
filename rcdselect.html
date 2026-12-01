@@ -52,19 +52,30 @@
             <option value="63">63 A</option>
           </select></div>
       </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="inverterLoad"><input type="checkbox" id="inverterLoad" onchange="toggleInverterInputs()" /> Inverter/VSD driven load</label></div>
+        <div class="input-group"><label for="driveConfig">Electronics / Drive Configuration</label>
+          <select id="driveConfig" disabled>
+            <option value="single_rect">Single-phase electronics (pulsating DC)</option>
+            <option value="single_vsd">Single-phase VSD (frequency-mixing)</option>
+            <option value="three_vsd">Three-phase VSD</option>
+          </select></div>
+        <div class="input-group"><label for="dcLeakage">DC leakage (mA, from datasheet)</label>
+          <input type="number" id="dcLeakage" min="0" step="0.1" placeholder="e.g. 4" disabled /></div>
+      </div>
       <button class="calc-button" onclick="selectRCD()">Determine RCD Requirements</button>
       <button class="btn-export" onclick="exportRCDResult()">Export CSV</button>
     </div>
     <div id="resultSection" style="display:none;"></div>
     <div class="calc-section">
       <h2>AS/NZS 3000:2018 RCD Requirements Quick Reference</h2>
-      <table class="ref-table">
+      <div style="overflow-x:auto;"><table class="ref-table">
         <thead><tr><th>Application</th><th>RCD Required?</th><th>Max I&#916;n (mA)</th><th>AS/NZS 3000 Clause</th><th>Notes</th></tr></thead>
         <tbody>
-          <tr><td>All socket outlets &#8804; 20 A (residential)</td><td><strong>YES &mdash; Mandatory</strong></td><td>30</td><td><a href="as3000viewer.html#cl-2.6.3.2" class="clause" target="_blank">2.6.3.2</a></td><td>All final subcircuits in domestic installations</td></tr>
-          <tr><td>All socket outlets &#8804; 20 A (commercial)</td><td><strong>YES &mdash; Mandatory</strong></td><td>30</td><td><a href="as3000viewer.html#cl-2.6.3.2" class="clause" target="_blank">2.6.3.2</a></td><td>All GPO circuits &#8804; 20A</td></tr>
+          <tr><td>All socket outlets &#8804; 32 A (residential)</td><td><strong>YES &mdash; Mandatory</strong></td><td>30</td><td><a href="as3000viewer.html#cl-2.6.3.2" class="clause" target="_blank">2.6.3.2</a></td><td>All final subcircuits in domestic installations</td></tr>
+          <tr><td>All socket outlets &#8804; 32 A (commercial)</td><td><strong>YES &mdash; Mandatory</strong></td><td>30</td><td><a href="as3000viewer.html#cl-2.6.3.2" class="clause" target="_blank">2.6.3.2</a></td><td>All socket-outlet circuits &#8804; 32 A</td></tr>
           <tr><td>Lighting final subcircuits (residential)</td><td><strong>YES &mdash; Mandatory</strong></td><td>30</td><td><a href="as3000viewer.html#cl-2.6.3.3" class="clause" target="_blank">2.6.3.3</a></td><td>All lighting circuits in domestic</td></tr>
-          <tr><td>Socket outlets > 20 A</td><td>No (unless wet area)</td><td>30</td><td><a href="as3000viewer.html#cl-2.6.3.2" class="clause" target="_blank">2.6.3.2</a></td><td>Recommended for additional protection</td></tr>
+          <tr><td>Socket outlets > 32 A (non-residential)</td><td>No (unless wet area)</td><td>30</td><td><a href="as3000viewer.html#cl-2.6.3.2" class="clause" target="_blank">2.6.3.2</a></td><td>Recommended for additional protection</td></tr>
           <tr><td>Outdoor / exposed circuits</td><td><strong>YES &mdash; Mandatory</strong></td><td>30</td><td><a href="as3000viewer.html#cl-2.6.3.2" class="clause" target="_blank">2.6.3.2</a></td><td>Any circuit supplying outdoor equipment</td></tr>
           <tr><td>Wet areas (bathroom, pool zone)</td><td><strong>YES &mdash; Mandatory</strong></td><td>30</td><td><a href="as3000viewer.html#cl-2.6.3.4" class="clause" target="_blank">2.6.3.4</a></td><td>Zone 0-2: mandatory 30 mA</td></tr>
           <tr><td>Construction sites</td><td><strong>YES &mdash; Mandatory</strong></td><td>30</td><td><a href="as3000viewer.html#cl-2.6.3.2" class="clause" target="_blank">2.6.3.2</a></td><td>All circuits</td></tr>
@@ -73,7 +84,7 @@
           <tr><td>Medical &mdash; Body-protected</td><td><strong>YES &mdash; Mandatory</strong></td><td>10</td><td>AS/NZS 3003</td><td>Type II (A) minimum, all patient care areas</td></tr>
           <tr><td>Fire/Essential services</td><td>Generally exempt</td><td>&mdash;</td><td><a href="as3000viewer.html#cl-2.6.3.5" class="clause" target="_blank">2.6.3.5</a></td><td>RCD may cause nuisance trip; dedicated circuits</td></tr>
         </tbody>
-      </table>
+      </table></div>
       <div class="info-box"><strong>RCD Types per AS/NZS 61008.1 / AS/NZS 61009.1:</strong><br>
         <strong>Type I (AC):</strong> Detects AC residual current only. Being phased out from new installations.<br>
         <strong>Type II (A):</strong> Detects AC and pulsating DC residual current. Standard for most applications.<br>
@@ -82,6 +93,43 @@
     </div>
   </div>
   <script>
+    function toggleInverterInputs() {
+      const on = document.getElementById('inverterLoad').checked;
+      document.getElementById('driveConfig').disabled = !on;
+      document.getElementById('dcLeakage').disabled = !on;
+    }
+
+    // Waveform-based RCD type selection (AS/NZS 3000 cl. 2.6.3 / IEC 60755 / IEC 62955)
+    function waveformRCDType(circType, inverter, config, dcLeak) {
+      const reasons = [];
+      const hasDc = !isNaN(dcLeak) && dcLeak > 0;
+      if (circType === 'ev_charger') {
+        reasons.push('EV charger: DC fault currents possible from on-board charger rectifier. Use Type A + 6 mA RDC-DD (IEC 62955) or Type B.');
+        if (hasDc && dcLeak > 6) reasons.push('Declared DC leakage ' + dcLeak + ' mA exceeds 6 mA &mdash; RDC-DD would trip; Type B required.');
+        return { type: (hasDc && dcLeak > 6) ? 'Type III (B)' : 'Type II (A) + 6 mA RDC-DD, or Type III (B)', reasons: reasons };
+      }
+      if (!inverter) {
+        reasons.push('No power electronics: residual current is sinusoidal AC only &rarr; Type AC is technically sufficient (Type A preferred for new work).');
+        return { type: 'Type I (AC)', reasons: reasons };
+      }
+      if (hasDc && dcLeak > 6) {
+        reasons.push('Smooth DC leakage ' + dcLeak + ' mA exceeds 6 mA: saturates Type A/F magnetic cores &rarr; Type B required.');
+        return { type: 'Type III (B)', reasons: reasons };
+      }
+      if (config === 'three_vsd') {
+        reasons.push('Three-phase VSD: rectifier produces smooth DC fault current &rarr; Type B required.');
+        return { type: 'Type III (B)', reasons: reasons };
+      }
+      if (config === 'single_vsd') {
+        reasons.push('Single-phase frequency-mixing VSD: composite multi-frequency residual current &rarr; Type F.');
+        if (hasDc) reasons.push('Declared DC leakage ' + dcLeak + ' mA &le; 6 mA: within Type F smooth-DC tolerance.');
+        return { type: 'Type F', reasons: reasons };
+      }
+      reasons.push('Single-phase electronics: pulsating DC residual current &rarr; Type A.');
+      if (hasDc) reasons.push('Declared DC leakage ' + dcLeak + ' mA &le; 6 mA: within Type A smooth-DC tolerance.');
+      return { type: 'Type II (A)', reasons: reasons };
+    }
+
     function selectRCD() {
       const circType = document.getElementById('circuitType').value;
       const location = document.getElementById('location').value;
@@ -101,8 +149,8 @@
           required = true;
           sensitivity = 30;
           clause = '<a href="as3000viewer.html#cl-2.6.3.2" target="_blank">2.6.3.2</a>';
-          if (rating > 20 && location !== 'residential') { required = false; priority = 'recommended'; notes.push('Socket outlets > 20 A: RCD recommended but not mandatory unless in wet/outdoor area.'); }
-          else { notes.push('All socket outlet circuits &#8804; 20 A require 30 mA RCD protection.'); }
+          if (rating > 32 && location !== 'residential') { required = false; priority = 'recommended'; notes.push('Socket outlets > 32 A: RCD recommended but not mandatory unless in wet/outdoor area.'); }
+          else { notes.push('All socket outlet circuits &#8804; 32 A require 30 mA RCD protection.'); }
           break;
         case 'socket_outdoor':
           required = true; sensitivity = 30; clause = '<a href="as3000viewer.html#cl-2.6.3.2" target="_blank">2.6.3.2</a>';
@@ -134,7 +182,7 @@
         case 'vsd_motor':
           rcdType = 'Type III (B/B+)';
           notes.push('VSD loads produce smooth DC fault currents that Type A/AC RCDs cannot detect. Type B or B+ is REQUIRED where RCD protection is applied.');
-          if (rating <= 20 || location === 'construction' || location === 'outdoor') { required = true; }
+          if (rating <= 32 || location === 'construction' || location === 'outdoor') { required = true; }
           else { priority = 'recommended'; }
           break;
         case 'medical':
@@ -146,7 +194,7 @@
         case 'fire_essential':
           required = false; priority = 'optional';
           sensitivity = 0;
-          clause = '<a href="as3000viewer.html#cl-2.6.3" target="_blank">2.6.3.5</a>';
+          clause = '<a href="as3000viewer.html#cl-2.6.3.5" target="_blank">2.6.3.5</a>';
           notes.push('Fire and essential services circuits are generally EXEMPT from RCD requirements to avoid nuisance tripping compromising life safety systems.');
           notes.push('Where RCD is unavoidable, use 300 mA time-delayed type to minimise nuisance trips.');
           break;
@@ -160,7 +208,7 @@
 
       // Location overrides
       if (location === 'wet_area' || location === 'pool') {
-        required = true; sensitivity = 30; clause = '<a href="as3000viewer.html#cl-2.6.3" target="_blank">2.6.3.4</a>';
+        required = true; sensitivity = 30; clause = '<a href="as3000viewer.html#cl-2.6.3.4" target="_blank">2.6.3.4</a>';
         notes.push('Wet areas and pool zones: 30 mA RCD mandatory on ALL circuits (including lighting and fixed appliances).');
       }
       if (location === 'construction') {
@@ -172,6 +220,12 @@
         notes.push('Outdoor installations: 30 mA RCD required.');
       }
 
+      // Inverter/VSD waveform check
+      const inverter = document.getElementById('inverterLoad').checked;
+      const dcLeak = parseFloat(document.getElementById('dcLeakage').value);
+      const wf = waveformRCDType(circType, inverter, document.getElementById('driveConfig').value, inverter ? dcLeak : NaN);
+      if (inverter || circType === 'ev_charger') rcdType = wf.type;
+
       // Build output
       let html = '';
       html += `<div class="result-box"><h3>RCD Selection Result</h3>
@@ -179,13 +233,18 @@
           <div class="result-item"><div class="result-label">RCD Required?</div><div class="result-value">${required ? 'YES' : (priority==='recommended' ? 'RECOMMENDED' : 'NOT REQUIRED')}</div></div>
           <div class="result-item"><div class="result-label">RCD Type</div><div class="result-value" style="font-size:1.2em;">${sensitivity > 0 ? rcdType : 'N/A'}</div></div>
           <div class="result-item"><div class="result-label">Sensitivity (I&#916;n)</div><div class="result-value">${sensitivity > 0 ? sensitivity + ' mA' : 'N/A'}</div></div>
-          <div class="result-item"><div class="result-label">Reference</div><div class="result-value" style="font-size:1.1em;">AS/NZS 3000 ${clause}</div></div>
+          <div class="result-item"><div class="result-label">Reference</div><div class="result-value" style="font-size:1.1em;">${/^AS\/NZS/.test(clause) ? '' : 'AS/NZS 3000 '}${clause}</div></div>
         </div></div>`;
 
       // Notes
       const boxClass = required ? (sensitivity <= 10 ? 'fail-box' : 'pass-box') : (priority === 'recommended' ? 'warn-box' : 'info-box');
       html += `<div class="${boxClass}" style="margin-top:16px;"><strong>Application Notes:</strong><ul>`;
       notes.forEach(n => html += `<li>${n}</li>`);
+      html += `</ul></div>`;
+
+      html += `<div class="info-box" id="rcdReasoning" style="margin-top:16px;"><strong>RCD Type Reasoning (waveform):</strong><ul>`;
+      wf.reasons.forEach(r => html += `<li>${r}</li>`);
+      if (!inverter && circType !== 'ev_charger') html += `<li>Load-type default retained: ${rcdType}. Tick "Inverter/VSD driven load" if the load contains power electronics.</li>`;
       html += `</ul></div>`;
 
       // Additional guidance
@@ -198,7 +257,7 @@
         <p>Detects smooth DC residual currents in addition to AC and pulsating DC. Required where variable speed drives, EV chargers, or PV inverters could produce DC fault current. Also called Type B per IEC 62423.</p></div>`;
       html += `<div class="rcd-card"><h4>30 mA &mdash; Personal Protection</h4>
         <span class="tag tag-required">Standard</span>
-        <p>Primary sensitivity for additional protection against direct contact. Required for socket outlets &#8804; 20 A, residential circuits, wet areas, outdoor, construction sites.</p></div>`;
+        <p>Primary sensitivity for additional protection against direct contact. Required for socket outlets &#8804; 32 A, residential circuits, wet areas, outdoor, construction sites.</p></div>`;
       html += `<div class="rcd-card"><h4>10 mA &mdash; Body-Protected (Medical)</h4>
         <span class="tag tag-required">Medical only</span>
         <p>Enhanced sensitivity for patient care areas per AS/NZS 3003. Limits leakage current to safe levels for direct patient contact.</p></div>`;

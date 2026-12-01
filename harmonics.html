@@ -42,7 +42,7 @@
       <div class="calc-section" style="margin-top:24px;">
         <h2>Harmonic Spectrum (Estimated)</h2>
         <div id="barChart" class="bar-chart"></div>
-        <div id="spectrumTable"></div>
+        <div id="spectrumTable" style="overflow-x:auto;"></div>
       </div>
       <div id="verdict"></div>
       <div id="mitigation" class="info-box" style="margin-top:16px;display:none;"></div>
@@ -71,13 +71,16 @@
       ], 'harmonics-analysis');
     }
     function calculate() {
-      const ledTotal = parseInt(document.getElementById('ledQty').value) * parseFloat(document.getElementById('ledW').value);
-      const vsdTotal = parseInt(document.getElementById('vsdQty').value) * parseFloat(document.getElementById('vsdKW').value) * 1000;
-      const itTotal = parseInt(document.getElementById('itQty').value) * parseFloat(document.getElementById('itW').value);
-      const linearTotal = parseFloat(document.getElementById('linearKW').value) * 1000;
-      const supplyA = parseFloat(document.getElementById('totalSupplyA').value);
-
+      const num = id => { const v = parseFloat(document.getElementById(id).value); return isFinite(v) ? v : NaN; };
+      const vals = ['ledQty','ledW','vsdQty','vsdKW','itQty','itW','linearKW'].map(num);
+      if (vals.some(v => isNaN(v) || v < 0)) { OmniToast.show('Enter non-negative numbers in all fields', 'warn'); return; }
+      const [ledQ, ledW, vsdQ, vsdKW, itQ, itW, linKW] = vals;
+      const ledTotal = Math.floor(ledQ) * ledW;
+      const vsdTotal = Math.floor(vsdQ) * vsdKW * 1000;
+      const itTotal = Math.floor(itQ) * itW;
+      const linearTotal = linKW * 1000;
       const totalLoad = ledTotal + vsdTotal + itTotal + linearTotal;
+      if (!(totalLoad > 0)) { OmniToast.show('Total load must be greater than zero', 'warn'); return; }
       const nlLoad = ledTotal + vsdTotal + itTotal;
       const nlPct = (nlLoad / totalLoad * 100);
 
@@ -88,29 +91,31 @@
 
       orders.forEach(h => {
         // RMS addition (geometric) of harmonic currents from each source
-        const ledI = (ledTotal / 230) * (spectra.led[h] || 0) / 100;
+        const ledI = (ledTotal / (3 * 230)) * (spectra.led[h] || 0) / 100;
         const vsdI = (vsdTotal / 400 / 1.732) * (spectra.vsd6[h] || 0) / 100;
-        const itI = (itTotal / 230) * (spectra.smps[h] || 0) / 100;
+        const itI = (itTotal / (3 * 230)) * (spectra.smps[h] || 0) / 100;
         // For 3-phase cancellation: triplen harmonics from 3-phase balanced loads cancel
         const totalHI = Math.sqrt(ledI*ledI + vsdI*vsdI + itI*itI);
         harmonicI[h] = totalHI;
         sumSqI += totalHI * totalHI;
       });
 
-      const fundamentalI = totalLoad / (230 * 1.732); // 3-phase equivalent
+      const fundamentalI = totalLoad / (3 * 230); // per-phase fundamental current (balanced 400 V 3-phase)
       const thdi = (Math.sqrt(sumSqI) / fundamentalI * 100);
 
       // THD-V estimate (simple): THD-V &#8776; THD-I &times; Zsc/Zload (simplified: THD-I &times; source impedance factor)
       const thdv = thdi * 0.15; // rough: ~15% of THD-I for typical LV installations
 
       // Neutral current multiplier for triplen harmonics (3-phase 4-wire)
-      const tripleI = (harmonicI[3] || 0) * 3; // triplen harmonics add in neutral
-      const neutralMult = Math.max(1, tripleI / fundamentalI + 0.3);
+      // Neutral carries 3x the per-phase triplen (H3, H9) currents; ratio vs phase RMS current
+      const neutralI = 3 * Math.sqrt((harmonicI[3] || 0) ** 2 + (harmonicI[9] || 0) ** 2);
+      const phaseRms = fundamentalI * Math.sqrt(1 + (thdi / 100) ** 2);
+      const neutralMult = neutralI / phaseRms;
 
       document.getElementById('resTHDI').textContent = thdi.toFixed(1) + '%';
       document.getElementById('resTHDV').textContent = thdv.toFixed(1) + '%';
       document.getElementById('resNL').textContent = nlPct.toFixed(0) + '%';
-      document.getElementById('resNeutral').textContent = neutralMult.toFixed(2) + '&times;';
+      document.getElementById('resNeutral').textContent = neutralMult.toFixed(2) + '\u00d7';
 
       // Bar chart
       const chart = document.getElementById('barChart');

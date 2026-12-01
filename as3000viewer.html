@@ -7,6 +7,11 @@
   <link rel="stylesheet" href="style.css" />
   <style>
     body { margin: 0; overflow: hidden; }
+    @media (max-width: 600px) {
+      .viewer-wrap { flex-direction: column; }
+      .as-sidebar { width: auto !important; max-height: 38vh; resize: none;
+                    border-right: none; border-bottom: 2px solid var(--border-light); }
+    }
     .viewer-wrap { display: flex; height: calc(100vh - 51px); }
 
     /* ── Sidebar ── */
@@ -132,7 +137,7 @@
     <div class="as-content">
       <div class="as-toolbar">
         <span class="tb-label" title="Printed page number of the Standard">Page</span>
-        <input type="number" id="pageInput" class="tb-input" min="1" value="1" />
+        <input type="number" id="pageInput" class="tb-input" min="1" max="608" value="1" />
         <button id="btnGo" class="tb-btn">Go</button>
         <span class="sep">|</span>
         <span class="tb-label" style="font-size:0.82em;">Use Ctrl+F to search in document</span>
@@ -343,9 +348,13 @@
     /* ── Navigate the iframe to a specific page number ── */
     function goToPage(page) {
       page = parseInt(page, 10);
-      if (!page || page < 1) return;
+      var maxPage = 611 - PAGE_OFFSET;
+      if (!page || page < 1 || page > maxPage) {
+        showToast('Enter a page between 1 and ' + maxPage);
+        return;
+      }
       pageInput.value = page;
-      if (page + PAGE_OFFSET > 611) return;
+      setStatus('Page ' + page, 'ok');
       var targetId = pageId(page);
       if (iframeReady) {
         navigateToPage(targetId);
@@ -533,13 +542,14 @@
     }
 
     /* ── Start ── */
+    var inboundHandled = false; /* fallback navigation reloads the iframe; only honour #cl- once */
     frame.addEventListener('load', function () {
       iframeReady = true;
-      setStatus('Document ready \u2014 click a clause to navigate', 'ok');
+      if (!pendingPageId) setStatus('Document ready \u2014 click a clause to navigate', 'ok');
 
       /* Resolve inbound hash on first load */
       refreshBadges();
-      parseInboundHash();
+      if (!inboundHandled) { inboundHandled = true; parseInboundHash(); }
       if (pendingClause) {
         var found = findClausePage(pendingClause);
         if (found) {

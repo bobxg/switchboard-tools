@@ -161,7 +161,7 @@
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active'));
       document.getElementById('panel-' + name).classList.add('active');
-      event.target.classList.add('active');
+      if (window.event && window.event.target) window.event.target.classList.add('active');
     }
 
     // Multi-dwelling diversity factors (approximate from AS/NZS 3000 Table C1)
@@ -239,8 +239,14 @@
     function calcMultiDwelling() {
       const n = parseInt(document.getElementById('numUnits').value);
       const loadPerUnit = parseFloat(document.getElementById('loadPerUnit').value);
-      const commonArea = parseFloat(document.getElementById('commonArea').value);
-      const centralHW = parseFloat(document.getElementById('centralHW').value);
+      const commonArea = parseFloat(document.getElementById('commonArea').value) || 0;
+      const centralHW = parseFloat(document.getElementById('centralHW').value) || 0;
+      const div0 = document.getElementById('multiResult');
+      if (!Number.isFinite(n) || n < 1 || !Number.isFinite(loadPerUnit) || loadPerUnit <= 0 || !Number.isFinite(commonArea) || commonArea < 0 || centralHW < 0) {
+        div0.style.display = 'block';
+        div0.innerHTML = '<div class="info-box">Enter a whole number of units (&ge;1), a load per unit &gt; 0 A, and non-negative common/central loads (blank common/central = 0).</div>';
+        return;
+      }
       const f = getDwellingFactor(n);
       const avgFactor = (f[0] + f[1] + f[2]) / 3;
       const diversifiedUnit = loadPerUnit * avgFactor;
