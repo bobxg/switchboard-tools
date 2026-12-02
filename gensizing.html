@@ -56,6 +56,68 @@
     </div>
 
     <div class="calc-section">
+      <h2>Alternator, Harmonics &amp; Fuel Data</h2>
+      <div class="info-box">
+        Defaults are <strong>generic typical values</strong>, not manufacturer data &mdash; override with the alternator/engine datasheet. Transient performance classes per <strong>ISO 8528-5</strong> (load-application voltage dip: G1 &le;25%, G2 &le;20%, G3 &le;15%, G4 by agreement).
+      </div>
+      <div class="input-row three">
+        <div class="input-group">
+          <label for="xdpp">Alternator Xd&Prime; (pu, own base)</label>
+          <input type="number" id="xdpp" value="0.15" min="0.05" max="0.4" step="0.01" />
+        </div>
+        <div class="input-group">
+          <label for="startPF">Motor Starting PF (DOL/Star-Delta)</label>
+          <input type="number" id="startPF" value="0.35" min="0.1" max="1" step="0.05" />
+        </div>
+        <div class="input-group">
+          <label for="perfClass">ISO 8528-5 Performance Class</label>
+          <select id="perfClass">
+            <option value="25">G1 (&le;25% dip)</option>
+            <option value="20" selected>G2 (&le;20% dip)</option>
+            <option value="15">G3 (&le;15% dip)</option>
+          </select>
+        </div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group">
+          <label for="rectType">VSD / UPS Rectifier Type</label>
+          <select id="rectType">
+            <option value="6p">6-pulse (with DC choke)</option>
+            <option value="12p">12-pulse / passive filtered</option>
+            <option value="afe">Active front end (AFE)</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label for="nlFactor">Non-linear Oversize Factor (&times;, 0 = auto)</label>
+          <input type="number" id="nlFactor" value="0" min="0" max="3" step="0.05" />
+        </div>
+        <div class="input-group">
+          <label for="thdLimit">Voltage THD Limit (%)</label>
+          <input type="number" id="thdLimit" value="5" min="1" max="15" step="0.5" />
+        </div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group">
+          <label for="sfc25">Fuel at 25 / 50 / 75 / 100% load (L/kWh)</label>
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;">
+            <input type="number" id="sfc25" value="0.36" min="0.15" max="0.6" step="0.01" style="min-width:0;width:100%;box-sizing:border-box;" />
+            <input type="number" id="sfc50" value="0.29" min="0.15" max="0.6" step="0.01" style="min-width:0;width:100%;box-sizing:border-box;" />
+            <input type="number" id="sfc75" value="0.27" min="0.15" max="0.6" step="0.01" style="min-width:0;width:100%;box-sizing:border-box;" />
+            <input type="number" id="sfc100" value="0.26" min="0.15" max="0.6" step="0.01" style="min-width:0;width:100%;box-sizing:border-box;" />
+          </div>
+        </div>
+        <div class="input-group">
+          <label for="avgLoadPct">Average Load (% of design running kW)</label>
+          <input type="number" id="avgLoadPct" value="80" min="10" max="100" step="5" />
+        </div>
+        <div class="input-group">
+          <label for="dayTankHrs">Day Tank Autonomy (hours)</label>
+          <input type="number" id="dayTankHrs" value="4" min="0.5" step="0.5" />
+        </div>
+      </div>
+    </div>
+
+    <div class="calc-section">
       <h2>Load Steps</h2>
       <div class="info-box">
         Add loads in the sequence they will be connected after generator start. Motor starting kVA is the transient demand during DOL start (typically 6&ndash;8&times; FLC). Group loads into steps that switch on simultaneously.
@@ -78,6 +140,12 @@
       <button class="add-row-btn" onclick="addStep()">+ Add Load Step</button>
       <button class="calc-button" onclick="calculate()">Calculate Generator Size</button>
       <button class="btn-export" onclick="exportGenResult()">Export Generator Result as CSV</button>
+      <button class="add-row-btn" onclick="optimiseSteps()">Suggest Step Order</button>
+      <button class="btn-export" onclick="saveGenJSON()">Save JSON</button>
+      <button class="btn-export" onclick="document.getElementById('genLoadFile').click()">Load JSON</button>
+      <input type="file" id="genLoadFile" accept=".json,application/json" style="display:none" onchange="loadGenJSON(this)" />
+      <button class="btn-export" onclick="printGenReport()">Print Report</button>
+      <div id="optNote" class="info-box" style="display:none;margin-top:12px;"></div>
     </div>
 
     <div id="resultSection" style="display:none;">
@@ -105,7 +173,7 @@
             <div class="result-value" id="resRecKVA">&mdash;</div>
           </div>
           <div class="result-item">
-            <div class="result-label">Indicative Fuel Tank (L)</div>
+            <div class="result-label">Bulk Fuel Tank (L)</div>
             <div class="result-value" id="resFuel">&mdash;</div>
           </div>
         </div>
@@ -115,11 +183,26 @@
         <h2>Step Loading Summary</h2>
         <div style="overflow-x:auto;max-width:100%;"><table class="load-table" id="summaryTable">
           <thead>
-            <tr><th>Step</th><th>Load Added (kW)</th><th>Starting kVA</th><th>Cumulative Running kW</th><th>Cumulative Running kVA</th><th>Step kVA (running + starting)</th><th>V Dip Est.</th></tr>
+            <tr><th>Step</th><th>Load Added (kW)</th><th>Starting kVA</th><th>Cumulative Running kW</th><th>Cumulative Running kVA</th><th>Step kVA (running + starting)</th><th>V Dip (Xd&Prime;)</th><th>ISO 8528-5</th></tr>
           </thead>
           <tbody id="summaryBody"></tbody>
         </table></div>
         <div id="dipNote" class="warn-box"></div>
+      </div>
+
+      <div class="calc-section">
+        <h2>Sizing Criteria, Harmonics &amp; Fuel</h2>
+        <div style="overflow-x:auto;max-width:100%;"><table class="load-table" id="criteriaTable">
+          <thead><tr><th>Criterion</th><th>Required Gen kVA (derated)</th><th>Basis</th></tr></thead>
+          <tbody id="criteriaBody"></tbody>
+        </table></div>
+        <div id="harmNote" class="info-box" style="margin-top:12px;"></div>
+        <div id="fuelNote" class="info-box"></div>
+      </div>
+
+      <div class="calc-section">
+        <h2>Assumptions</h2>
+        <ul id="assumpList" style="font-size:0.9em;line-height:1.5;padding-left:20px;"></ul>
       </div>
 
       <div class="calc-section">
@@ -132,8 +215,28 @@
   <script>
     let stepCount = 0;
     const stdSizes = [30,50,80,100,150,200,250,300,350,400,500,600,750,800,1000,1250,1500,2000,2500,3000];
+    const INPUT_IDS = ['altitude','ambientTemp','supplyType','application','growthFactor','fuelRuntime','xdpp','startPF','perfClass','rectType','nlFactor','thdLimit','sfc25','sfc50','sfc75','sfc100','avgLoadPct','dayTankHrs'];
+    // Generic typical rectifier current spectra (Ih / I1) and kVA oversize factors - NOT manufacturer data
+    const RECT = {
+      '6p':  { name: '6-pulse with DC choke', factor: 1.5, spec: {5:0.30, 7:0.12, 11:0.07, 13:0.05, 17:0.03, 19:0.025} },
+      '12p': { name: '12-pulse / passive filtered', factor: 1.25, spec: {5:0.03, 7:0.02, 11:0.07, 13:0.05, 23:0.02, 25:0.015} },
+      'afe': { name: 'Active front end', factor: 1.1, spec: {5:0.02, 7:0.02, 11:0.015, 13:0.01} }
+    };
 
-    function addStep() {
+    function num(id, def, lo, hi) {
+      let v = parseFloat(document.getElementById(id).value);
+      if (!isFinite(v)) v = def;
+      if (lo !== undefined) v = Math.max(lo, v);
+      if (hi !== undefined) v = Math.min(hi, v);
+      return v;
+    }
+
+    function renumber() {
+      document.querySelectorAll('#loadBody tr').forEach((tr, i) => { tr.cells[0].textContent = i + 1; });
+      stepCount = document.querySelectorAll('#loadBody tr').length;
+    }
+
+    function addStep(d) {
       stepCount++;
       const tbody = document.getElementById('loadBody');
       const tr = document.createElement('tr');
@@ -151,123 +254,281 @@
         <td><input type="number" value="0.85" min="0.5" max="1.0" step="0.05" /></td>
         <td><input type="number" value="0" min="0" step="1" /><span style="font-size:0.75em;color:var(--text-secondary);">0 = auto</span></td>
         <td><select><option value="yes">Essential</option><option value="no">Non-essential</option></select></td>
-        <td><button class="remove-btn" onclick="this.closest('tr').remove()">&#10005;</button></td>
+        <td><button class="remove-btn" onclick="this.closest('tr').remove();renumber();">&#10005;</button></td>
       `;
+      if (d) {
+        const c = tr.querySelectorAll('td');
+        c[1].querySelector('input').value = d.desc ?? '';
+        c[2].querySelector('select').value = d.type || 'static';
+        c[3].querySelector('input').value = d.kw ?? 0;
+        c[4].querySelector('input').value = d.pf ?? 0.85;
+        c[5].querySelector('input').value = d.start ?? 0;
+        c[6].querySelector('select').value = d.ess || 'yes';
+      }
       tbody.appendChild(tr);
+    }
+
+    function readRow(row) {
+      const c = row.querySelectorAll('td');
+      return {
+        desc: c[1].querySelector('input').value,
+        type: c[2].querySelector('select').value,
+        kw: c[3].querySelector('input').value,
+        pf: c[4].querySelector('input').value,
+        start: c[5].querySelector('input').value,
+        ess: c[6].querySelector('select').value
+      };
     }
 
     function getStartingKVA(type, kW, pf, manualKVA) {
       if (manualKVA > 0) return manualKVA;
       const runKVA = kW / pf;
       switch (type) {
-        case 'motor_dol': return runKVA * 6.5; // DOL: ~6-8&times; FLC
-        case 'motor_sd': return runKVA * 2.5; // Star-delta: ~2-3&times; FLC
-        case 'motor_vsd': return runKVA * 1.2; // VSD: ~1.0-1.5&times; FLC
+        case 'motor_dol': return runKVA * 6.5; // DOL: ~6-8x FLC
+        case 'motor_sd': return runKVA * 2.5; // Star-delta: ~2-3x FLC
+        case 'motor_vsd': return runKVA * 1.2; // VSD: ~1.0-1.5x FLC
         case 'ups': return runKVA * 1.5; // UPS inrush
         default: return runKVA; // Static: no inrush
       }
     }
 
+    // Parse the load table into step objects (in table order)
+    function parseSteps() {
+      const startPF = num('startPF', 0.35, 0.1, 1);
+      return Array.from(document.querySelectorAll('#loadBody tr')).map(row => {
+        const d = readRow(row);
+        const kw = Math.max(0, parseFloat(d.kw) || 0);
+        let pf = parseFloat(d.pf) || 0.85;
+        if (pf <= 0 || pf > 1) pf = 0.85;
+        const manStart = Math.max(0, parseFloat(d.start) || 0);
+        const runKVA = kw / pf;
+        const startKVA = getStartingKVA(d.type, kw, pf, manStart);
+        const sPF = (d.type === 'motor_dol' || d.type === 'motor_sd') ? startPF : pf;
+        return { row, desc: d.desc, type: d.type, ess: d.ess, kw, pf, runKVA, startKVA, sPF };
+      });
+    }
+
+    // Accumulate running / step kVA for a given order
+    function accumulate(steps) {
+      let cumKW = 0, cumKVA = 0, peak = 0;
+      return { list: steps.map(s => {
+        const prevKVA = cumKVA, prevKW = cumKW;
+        cumKW += s.kw; cumKVA += s.runKVA;
+        const stepKVA = prevKVA + s.startKVA;
+        if (stepKVA > peak) peak = stepKVA;
+        return Object.assign({}, s, { prevKW, prevKVA, cumKW, cumKVA, stepKVA });
+      }), cumKW, cumKVA, peak };
+    }
+
+    // Transient voltage dip from alternator subtransient reactance (constant-impedance load model):
+    // V = 1 / |1 + jXd''.Y|, Y = load admittance in pu of gen kVA (running load + starting load, each at its PF).
+    // Excludes AVR forcing (conservative for initial dip) and engine speed droop.
+    function vDip(s, genKVA, xd) {
+      const rP = s.prevKW / genKVA, rQ = Math.sqrt(Math.max(0, s.prevKVA*s.prevKVA - s.prevKW*s.prevKW)) / genKVA;
+      const sm = s.startKVA / genKVA;
+      const G = rP + sm * s.sPF, B = rQ + sm * Math.sqrt(1 - s.sPF*s.sPF);
+      // 1 + jX(G - jB) = (1 + X.B) + jX.G
+      const V = 1 / Math.hypot(1 + xd*B, xd*G);
+      return (1 - V) * 100;
+    }
+
+    function maxDip(list, genKVA, xd) { return list.reduce((m, s) => Math.max(m, vDip(s, genKVA, xd)), 0); }
+
+    // Smallest gen kVA giving max dip <= limit (bisection, dip is monotonic in gen kVA)
+    function kvaForDip(list, xd, limit) {
+      if (!list.length) return 0;
+      let lo = 1, hi = 1;
+      while (maxDip(list, hi, xd) > limit && hi < 1e6) hi *= 2;
+      for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (maxDip(list, m, xd) > limit) lo = m; else hi = m; }
+      return hi;
+    }
+
+    function interpSFC(frac) {
+      const pts = [[0.25, num('sfc25',0.36,0.1,1)], [0.5, num('sfc50',0.29,0.1,1)], [0.75, num('sfc75',0.27,0.1,1)], [1.0, num('sfc100',0.26,0.1,1)]];
+      if (frac <= 0.25) return pts[0][1];
+      if (frac >= 1) return pts[3][1];
+      for (let i = 0; i < 3; i++) {
+        if (frac <= pts[i+1][0]) { const t = (frac - pts[i][0]) / 0.25; return pts[i][1] + t * (pts[i+1][1] - pts[i][1]); }
+      }
+      return pts[3][1];
+    }
 
     function exportGenResult() {
       var rb = document.getElementById('resTotalKW');
-      if (!rb || rb.textContent === '\u2014') { OmniToast.show('Calculate first', 'warn'); return; }
+      if (!rb || rb.textContent === '—') { OmniToast.show('Calculate first', 'warn'); return; }
       OmniExport.toCSV(['Parameter','Value'],[
         ['Total Running Load (kW)', document.getElementById('resTotalKW').textContent],
         ['Total Running (kVA)', document.getElementById('resTotalKVA').textContent],
         ['Peak Step (kVA)', document.getElementById('resPeakStep').textContent],
         ['Minimum Gen kVA', document.getElementById('resMinKVA').textContent],
         ['Recommended Size (kVA)', document.getElementById('resRecKVA').textContent],
-        ['Fuel Tank (L)', document.getElementById('resFuel').textContent]
+        ['Bulk Fuel Tank (L)', document.getElementById('resFuel').textContent]
       ], 'generator-sizing');
     }
-    function calculate() {
-      const altitude = parseFloat(document.getElementById('altitude').value) || 0;
-      const temp = parseFloat(document.getElementById('ambientTemp').value) || 25;
-      const growth = Math.max(0, parseFloat(document.getElementById('growthFactor').value) || 0) / 100;
-      const fuelHrs = Math.max(0, parseFloat(document.getElementById('fuelRuntime').value) || 0);
-      const appType = document.getElementById('application').value;
 
-      // Derating factors
+    function calculate() {
+      const altitude = num('altitude', 0, 0);
+      const temp = num('ambientTemp', 40);
+      const growth = num('growthFactor', 0, 0) / 100;
+      const fuelHrs = num('fuelRuntime', 8, 0);
+      const xd = num('xdpp', 0.15, 0.03, 0.5);
+      const dipLimit = parseFloat(document.getElementById('perfClass').value);
+      const classTxt = document.getElementById('perfClass').selectedOptions[0].text.split(' ')[0];
+      const rect = RECT[document.getElementById('rectType').value];
+      const nlF = num('nlFactor', 0, 0, 3) || rect.factor;
+      const thdLim = num('thdLimit', 5, 0.5, 20);
+
+      // Derating factors (generic, AS/NZS 3010 requires derating to manufacturer data)
       let altDerate = 1.0;
       if (altitude > 1000) altDerate = 1 - (altitude - 1000) * 0.035 / 1000; // ~3.5% per 1000m above 1000m
       let tempDerate = 1.0;
-      if (temp > 40) tempDerate = 1 - (temp - 40) * 0.02; // ~2% per &deg;C above 40&deg;C
+      if (temp > 40) tempDerate = 1 - (temp - 40) * 0.02; // ~2% per degC above 40degC
       const totalDerate = Math.max(0.3, altDerate * tempDerate);
 
-      const rows = document.getElementById('loadBody').querySelectorAll('tr');
-      const summaryBody = document.getElementById('summaryBody');
-      summaryBody.innerHTML = '';
+      const acc = accumulate(parseSteps());
+      const { list, cumKW, cumKVA, peak: peakStepKVA } = acc;
 
-      let cumKW = 0, cumKVA = 0, peakStepKVA = 0;
-      let allSteps = [];
-
-      rows.forEach((row, i) => {
-        const cells = row.querySelectorAll('td');
-        const desc = cells[1].querySelector('input').value;
-        const type = cells[2].querySelector('select').value;
-        const kw = Math.max(0, parseFloat(cells[3].querySelector('input').value) || 0);
-        let pf = parseFloat(cells[4].querySelector('input').value) || 0.85;
-        if (pf <= 0 || pf > 1) pf = 0.85;
-        const manStart = parseFloat(cells[5].querySelector('input').value) || 0;
-        const runKVA = kw / pf;
-        const startKVA = getStartingKVA(type, kw, pf, manStart);
-
-        cumKW += kw;
-        cumKVA += runKVA;
-        const stepKVA = cumKVA - runKVA + startKVA; // existing running + this step starting
-        if (stepKVA > peakStepKVA) peakStepKVA = stepKVA;
-
-        // Voltage dip estimate: Vdip &#8776; (startKVA / genKVA) &times; 100%
-        // We'll calculate after we know gen size
-        allSteps.push({ desc, kw, runKVA, startKVA, cumKW, cumKVA, stepKVA });
-      });
-
-      // Apply growth
       const designKW = cumKW * (1 + growth);
       const designKVA = cumKVA * (1 + growth);
 
-      // Required gen kVA: max of (running with growth) and (peak step)
-      const minKVA = Math.max(designKVA, peakStepKVA * (1 + growth));
-      const deratedMinKVA = minKVA / totalDerate;
+      // Harmonic (non-linear) loads
+      const nlKVA = list.filter(s => s.type === 'motor_vsd' || s.type === 'ups').reduce((a, s) => a + s.runKVA, 0);
+      const nlKVAd = nlKVA * (1 + growth);
+      const effKVA = (cumKVA - nlKVA + nlKVA * nlF) * (1 + growth);
+      // THDv ~ sqrt(sum (h . X2 . Ih)^2) . S_NL/S_gen, X2 ~ Xd''
+      const thdUnit = Math.sqrt(Object.entries(rect.spec).reduce((a, [h, ih]) => a + Math.pow(h * xd * ih, 2), 0));
+      const thdKVA = nlKVAd > 0 ? nlKVAd * thdUnit * 100 / thdLim : 0;
 
-      // Select standard size
-      let recKVA = deratedMinKVA;
-      for (const s of stdSizes) {
-        if (s >= deratedMinKVA) { recKVA = s; break; }
-      }
-      if (recKVA < deratedMinKVA) recKVA = Math.ceil(deratedMinKVA / 50) * 50;
+      // Dip criterion (with growth applied to loads)
+      const gList = list.map(s => Object.assign({}, s, { prevKW: s.prevKW*(1+growth), prevKVA: s.prevKVA*(1+growth), startKVA: s.startKVA*(1+growth) }));
+      const dipKVA = kvaForDip(gList, xd, dipLimit);
 
-      // Fuel estimate: diesel ~0.27 L/kWh at 75% load
-      const fuelRate = 0.27 * (designKW * 0.75);
-      const fuelTank = fuelRate * fuelHrs;
+      const crit = [
+        ['Running load + growth', designKVA, 'Sum of running kVA &times; (1 + growth)'],
+        ['Peak step kVA + growth', peakStepKVA * (1 + growth), 'Running + starting kVA rule of thumb'],
+        ['Non-linear oversizing', effKVA, `Non-linear kVA &times; ${nlF.toFixed(2)} (${rect.name})`],
+        ['Voltage THD &le; ' + thdLim + '%', thdKVA, `THD<sub>v</sub> &asymp; &radic;&Sigma;(h&middot;Xd&Prime;&middot;I<sub>h</sub>)&sup2; &times; S<sub>NL</sub>/S<sub>gen</sub>`],
+        [`Voltage dip &le; ${dipLimit}% (${classTxt})`, dipKVA, `Xd&Prime; = ${xd} pu, starting PF ${num('startPF',0.35,0.1,1)}`]
+      ].map(c => [c[0], c[1] / totalDerate, c[2]]);
+      const deratedMinKVA = Math.max(...crit.map(c => c[1]));
+      const governing = crit.find(c => c[1] === deratedMinKVA);
 
-      document.getElementById('resTotalKW').textContent = cumKW.toFixed(0);
-      document.getElementById('resTotalKVA').textContent = cumKVA.toFixed(0);
-      document.getElementById('resPeakStep').textContent = peakStepKVA.toFixed(0);
-      document.getElementById('resMinKVA').textContent = deratedMinKVA.toFixed(0);
-      document.getElementById('resRecKVA').textContent = recKVA.toFixed(0);
-      document.getElementById('resFuel').textContent = fuelTank.toFixed(0);
+      let recKVA = stdSizes.find(s => s >= deratedMinKVA);
+      if (!recKVA) recKVA = Math.ceil(deratedMinKVA / 50) * 50;
+      if (!(recKVA > 0)) recKVA = stdSizes[0];
 
-      // Step summary table
-      let maxDip = 0;
-      allSteps.forEach((s, i) => {
-        const vDip = (s.startKVA / recKVA) * 100;
-        if (vDip > maxDip) maxDip = vDip;
+      // Fuel from part-load specific consumption curve
+      const genKW = recKVA * 0.8;
+      const avgKW = designKW * num('avgLoadPct', 80, 1, 100) / 100;
+      const loadFrac = genKW > 0 ? avgKW / genKW : 0;
+      const sfc = interpSFC(loadFrac);
+      const lph = sfc * avgKW;
+      const dayTank = lph * num('dayTankHrs', 4, 0);
+      const bulkTank = lph * fuelHrs / 0.9; // 10% unusable / sludge allowance
+
+      const set = (id, v) => document.getElementById(id).textContent = v;
+      set('resTotalKW', cumKW.toFixed(0));
+      set('resTotalKVA', cumKVA.toFixed(0));
+      set('resPeakStep', peakStepKVA.toFixed(0));
+      set('resMinKVA', deratedMinKVA.toFixed(0));
+      set('resRecKVA', recKVA.toFixed(0));
+      set('resFuel', bulkTank.toFixed(0));
+
+      const summaryBody = document.getElementById('summaryBody');
+      summaryBody.innerHTML = '';
+      let mDip = 0;
+      gList.forEach((s, i) => {
+        const d = vDip(s, recKVA * totalDerate, xd);
+        if (d > mDip) mDip = d;
+        const ok = d <= dipLimit;
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${i+1}</td><td>${s.kw.toFixed(0)}</td><td>${s.startKVA.toFixed(0)}</td><td>${s.cumKW.toFixed(0)}</td><td>${s.cumKVA.toFixed(0)}</td><td>${s.stepKVA.toFixed(0)}</td><td style="color:${vDip>30?'#c62828':vDip>20?'#ff9800':'#2e7d32'};font-weight:bold;">${vDip.toFixed(1)}%</td>`;
+        tr.innerHTML = `<td>${i+1}</td><td>${s.kw.toFixed(0)}</td><td>${s.startKVA.toFixed(0)}</td><td>${list[i].cumKW.toFixed(0)}</td><td>${list[i].cumKVA.toFixed(0)}</td><td>${list[i].stepKVA.toFixed(0)}</td><td style="color:${ok?'#2e7d32':'#c62828'};font-weight:bold;">${d.toFixed(1)}%</td><td>${ok?'&#10003; '+classTxt:'&#10007; exceeds'}</td>`;
         summaryBody.appendChild(tr);
       });
 
       document.getElementById('dipNote').innerHTML = `
-        <strong>Voltage Dip Assessment:</strong> Maximum step voltage dip estimated at <strong>${maxDip.toFixed(1)}%</strong> of generator rated kVA.
-        ${maxDip > 30 ? '&#9888; Exceeds 30% &mdash; consider increasing generator size or staggering load steps.' : maxDip > 20 ? '&#9888; Marginal (20&ndash;30%) &mdash; verify with manufacturer data.' : '&#10003; Within acceptable limits (<20%).'}<br>
-        <strong>AS/NZS 3010 cl. 3.8:</strong> Frequency dip should not exceed &plusmn;5% and voltage dip should recover within acceptable limits.
+        <strong>Voltage Dip Assessment (Xd&Prime; method):</strong> Maximum transient dip <strong>${mDip.toFixed(1)}%</strong> on the recommended ${recKVA} kVA set (derated ${(recKVA*totalDerate).toFixed(0)} kVA), with step loads including growth.
+        ${mDip > dipLimit ? `&#9888; Exceeds ${classTxt} limit of ${dipLimit}% &mdash; increase size, use soft-start/VSD or restage loads.` : `&#10003; Within ISO 8528-5 ${classTxt} (&le;${dipLimit}%).`}<br>
+        Dip = 1 &minus; 1/|1 + jXd&Prime;&middot;Y|, Y = running + starting load admittance (pu). Initial subtransient dip without AVR action; verify with manufacturer motor-starting software.<br>
+        <strong>AS/NZS 3010:</strong> Frequency and voltage transients shall suit the connected load &mdash; confirm the clause reference against your copy of the standard.
         ${totalDerate < 1 ? '<br><strong>Derating applied:</strong> ' + ((1-totalDerate)*100).toFixed(1) + '% (altitude + temperature).' : ''}
       `;
 
+      document.getElementById('criteriaBody').innerHTML = crit.map(c =>
+        `<tr${c === governing ? ' style="font-weight:bold;"' : ''}><td>${c[0]}${c === governing ? ' (governs)' : ''}</td><td>${c[1].toFixed(0)}</td><td>${c[2]}</td></tr>`).join('');
+
+      const thdRec = nlKVAd > 0 ? nlKVAd * thdUnit * 100 / (recKVA * totalDerate) : 0;
+      document.getElementById('harmNote').innerHTML = nlKVA > 0
+        ? `<strong>Non-linear loads:</strong> ${nlKVA.toFixed(0)} kVA (${(nlKVA/Math.max(cumKVA,1e-9)*100).toFixed(0)}% of running kVA) of VSD/UPS, ${rect.name}. Estimated voltage THD on ${recKVA} kVA set: <strong>${thdRec.toFixed(1)}%</strong> (limit ${thdLim}%). Typical current spectrum assumed; X<sub>2</sub> &asymp; Xd&Prime;. Linear load and background distortion ignored.`
+        : '<strong>Non-linear loads:</strong> none entered (VSD or UPS load types).';
+
+      document.getElementById('fuelNote').innerHTML = `<strong>Fuel:</strong> average load ${avgKW.toFixed(0)} kW = ${(loadFrac*100).toFixed(0)}% of ${genKW.toFixed(0)} kWe set &rarr; ${sfc.toFixed(3)} L/kWh (interpolated) &rarr; <strong>${lph.toFixed(1)} L/h</strong>.<br>
+        Day tank (${num('dayTankHrs',4,0)} h): <strong>${dayTank.toFixed(0)} L</strong> &nbsp;|&nbsp; Bulk tank (${fuelHrs} h, +10% unusable): <strong>${bulkTank.toFixed(0)} L</strong>. Check AS 1940 for storage/bunding.`;
+
+      document.getElementById('assumpList').innerHTML = [
+        `Derating: 3.5% per 1000 m above 1000 m and 2% per &deg;C above 40 &deg;C (generic, floor 0.3) &rarr; factor ${totalDerate.toFixed(3)}. Use manufacturer data.`,
+        'Auto starting kVA: DOL 6.5&times;, star-delta 2.5&times;, VSD 1.2&times;, UPS 1.5&times; running kVA; static loads no inrush.',
+        `Alternator Xd&Prime; ${xd} pu (typical 0.12&ndash;0.20); motor starting PF ${num('startPF',0.35,0.1,1)}. ISO 8528-5 class ${classTxt} dip limit ${dipLimit}%.`,
+        `Non-linear oversize factor ${nlF.toFixed(2)} (generic for ${rect.name}); voltage THD limit ${thdLim}%.`,
+        `Fuel curve (L/kWh at 25/50/75/100%): ${[25,50,75,100].map(p=>num('sfc'+p,0,0.1,1)).join(' / ')} &mdash; generic diesel values. Gen kWe = kVA &times; 0.8.`,
+        `Growth ${(growth*100).toFixed(0)}%; application: ${document.getElementById('application').selectedOptions[0].text}.`,
+        'Indicative only &mdash; confirm with generator supplier before procurement.'
+      ].map(t => `<li>${t}</li>`).join('');
+
       document.getElementById('resultSection').style.display = 'block';
+      return { peak: peakStepKVA, recKVA, deratedMinKVA };
     }
+
+    // Load step sequencing optimiser: essential first, then largest starting kVA first
+    function optimiseSteps() {
+      const steps = parseSteps();
+      if (steps.length < 2) { OmniToast.show('Add at least two steps', 'warn'); return; }
+      const before = calculate();
+      const sorted = steps.slice().sort((a, b) => (a.ess === b.ess ? 0 : a.ess === 'yes' ? -1 : 1) || b.startKVA - a.startKVA);
+      const tbody = document.getElementById('loadBody');
+      sorted.forEach(s => tbody.appendChild(s.row));
+      renumber();
+      const after = calculate();
+      const note = document.getElementById('optNote');
+      note.style.display = 'block';
+      note.innerHTML = `<strong>Suggested step order applied</strong> (essential loads first, then largest starting kVA first so big motors start on a lightly loaded set).<br>
+        Peak step kVA: ${before.peak.toFixed(0)} &rarr; <strong>${after.peak.toFixed(0)}</strong>; recommended set ${before.recKVA} &rarr; <strong>${after.recKVA} kVA</strong>.<br>
+        <strong>ATS / load-shed staging:</strong> ${sorted.map((s, i) => `Stage ${i+1} @ t+${i*5}s: ${s.desc.replace(/[<>&]/g,'')}`).join('; ')}.
+        <em>5 s spacing is typical &mdash; set to at least the voltage/frequency recovery time from the set's ISO 8528-5 data.</em>`;
+    }
+
+    function saveGenJSON() {
+      const data = { tool: 'gensizing', version: 1, inputs: {}, steps: Array.from(document.querySelectorAll('#loadBody tr')).map(readRow) };
+      INPUT_IDS.forEach(id => data.inputs[id] = document.getElementById(id).value);
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'generator-sizing.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      try { localStorage.setItem('gensizing.last', JSON.stringify(data)); } catch (e) {}
+    }
+
+    function applyData(data) {
+      if (!data || !Array.isArray(data.steps)) throw new Error('Invalid file');
+      Object.entries(data.inputs || {}).forEach(([k, v]) => { if (INPUT_IDS.includes(k)) document.getElementById(k).value = v; });
+      document.getElementById('loadBody').innerHTML = '';
+      stepCount = 0;
+      data.steps.forEach(s => addStep(s));
+      renumber();
+    }
+
+    function loadGenJSON(inp) {
+      const f = inp.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try { applyData(JSON.parse(r.result)); calculate(); OmniToast.show('Load schedule loaded', 'success'); }
+        catch (e) { OmniToast.show('Could not read file: ' + e.message, 'error'); }
+        inp.value = '';
+      };
+      r.readAsText(f);
+    }
+
+    function printGenReport() { calculate(); window.print(); }
 
     // Init with sample steps
     addStep(); addStep(); addStep();

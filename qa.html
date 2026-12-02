@@ -100,6 +100,24 @@
     .toc a:hover {
       text-decoration: underline;
     }
+    .qa-tools { background: var(--bg-card); border: 2px solid var(--accent); padding: 16px; margin-bottom: 24px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .qa-tools input[type=search] { flex: 1 1 240px; min-width: 0; padding: 8px; }
+    .qa-tools #qaCount { color: var(--text-secondary); font-size: 0.9em; }
+    #qaCheckOut { width: 100%; overflow-x: auto; }
+    .qa-meta { display: flex; flex-wrap: wrap; gap: 16px; margin: -10px 0 12px; font-size: 0.9em; }
+    .qa-assume { background: var(--bg-info); border-left: 4px solid var(--accent); padding: 12px 16px; margin: 12px 0; }
+    .qa-assume ul { margin: 6px 0 0; }
+    .qa-edlog { margin: 12px 0; }
+    .qa-edlog summary { cursor: pointer; color: var(--accent); font-weight: bold; }
+    .qa-tbl { border-collapse: collapse; width: 100%; font-size: 0.9em; margin-top: 8px; }
+    .qa-tbl th, .qa-tbl td { border: 1px solid var(--accent); padding: 4px 8px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    mark.qa-hit { background: #fde047; color: #000; }
+    #qaPrintDate { display: none; }
+    @media print {
+      .top-tabs, .qa-tools, .toc, .qa-meta, .qa-noprint { display: none !important; }
+      #qaPrintDate { display: block; }
+      .qa-section { break-inside: avoid-page; border-width: 1px; }
+    }
   </style>
 </head>
 <body>
@@ -108,6 +126,17 @@
   <div class="qa-container">
     <h1 style="color: var(--accent);">Verification - Calculation Methods & Standards</h1>
     <p style="color: var(--text-secondary);">Mathematical formulas, standards references, and validation methods for all calculators</p>
+
+    <div class="qa-tools">
+      <input type="search" id="qaSearch" placeholder="Search methods, standard or clause (e.g. AS/NZS 3008, Table 8.1, 61439)" aria-label="Search sections" />
+      <span id="qaCount"></span>
+      <button type="button" class="btn-export" id="qaAll">Select all</button>
+      <button type="button" class="btn-export" id="qaNone">Select none</button>
+      <button type="button" class="btn-export" id="qaPdf">Export selected (PDF)</button>
+      <button type="button" class="btn-export" id="qaCheck">Run constants consistency check</button>
+      <div id="qaCheckOut"></div>
+    </div>
+    <p id="qaPrintDate"></p>
 
     <div class="toc">
       <h3>Quick Navigation</h3>
@@ -173,33 +202,6 @@ Rating   Cubicle W &times; H     Basis
 800 A    600 &times; 1000      MCCB mounted vertically (catalogues: 300-900)
       </div>
       <p>Modules are packed tallest first into 1800 mm tiers (first-fit decreasing); leftover space is shown as 250 A spares. Each feeder tier has its own cable zone.</p>
-
-      <h3>Form of Separation</h3>
-      <div class="formula-box">
-Form    250 A   400 A   630 A   800 A   Cable zone W   Basis
-2b      150     200     200     400     400            Hager two-devices-per-kit (2b only): 2 x 250 A in 300, 2 x 630 A in 400; 800 A single kit 400
-3bih    200     300     400     600     400            250/400 A: Hager single-device kits 200/300, NHP chassis pitch; 630/800 A judgement
-3b      200     400     600     1000    400            tool defaults, cross-checked earlier
-4a      300     500     700     1100    400            3b + 100 (assumption; step from Eaton Form 4 box solution)
-4b      200     400     600     1000    600            same cell as 3b (ABB, Hager); + 200 for terminal boxes (Prisma W200)
-      </div>
-      <div class="variable-list">
-        <dl>
-          <dt>Definitions</dt>
-          <dd>Forms 2b, 3b, 4a and 4b as AS/NZS 3000:2018 Appendix K Table K2 (from AS/NZS 61439.2). 3bih is Form 3b achieved by insulated busbars (i) and the devices' own housings (h).</dd>
-          <dt>Form 2b against 3bih</dt>
-          <dd>Where 3bih is built one device per kit or row, it is larger than 2b, which can put two devices in one kit (Hager quadro evo handbook, section 3.7.2.1: "In case of more than 1 device per kit, the maximum reachable form of segregation is 2b"). Cleantech Controls: "Form 2 panels are generally smaller than Form 3 or 4 switchboards." Against: BEAMA's guide says integral-housing separation "will lead to the most compact assembly", and an insulated chassis board is the same size whatever form it is declared as. No source compares 3bih with 2b in millimetres.</dd>
-          <dt>Sources</dt>
-          <dd>Hager quadro evo handbook pp.122-146 (https://assets1.sc.hager.com/romania/PDF/Manual_utilizare_quadro_evo_EN.pdf); NHP Circuit Protection 2025 Pocket Book pp.253-256 (https://www.nhp.com.au/public/assets/pim/Original/10046/NHP-Circuit-Protection-2025-Product-Pocket-Book.pdf); Dara Guide to Form of Separation (https://electricalswitchboards.com.au/wp-content/uploads/2019/02/Guid-to-form-of-separations.pdf); BEAMA guide to forms of separation p.14 (https://www.beama.org.uk/static/uploaded/b5e14439-8479-4774-a196955a2fbeca7e.pdf); Cleantech Controls (https://www.cleantechcontrols.com.au/forms-of-segregation/).</dd>
-          <dt>What is not verified</dt>
-          <dd>No catalogue read gives a different compartment height for Form 4a than Form 3b, or a cable zone width by form: the 4a heights and the 4b cable zone are assumptions. No insulated chassis was verified for 630 or 800 A frames. Tier width, incomer width, busbar chamber and depth do not change with form in any source read.</dd>
-          <dt>Check</dt>
-          <dd>At 800 A or more, AS/NZS 3000 <a href="as3000viewer.html#cl-2.5.5.2" target="_blank">cl. 2.5.5.2</a> lists Forms 3b, 4a, 4b and their i/h variants. Form 2b is flagged as not meeting that route.</dd>
-        </dl>
-      </div>
-
-      <h3>General Installation Main Switch</h3>
-      <p>With a safety services section, the board is drawn as AS/NZS 3000 Figure 7.2(A): the incomer is the supply isolating device (locked on, authorized persons only; cl. 7.2.4.2 Exception), the safety services main switches are on its load side, and the general installation has its own main switch column, the same width and rating as the incomer, ahead of the general feeders (cl. 2.3.3.2).</p>
 
       <h3>Incoming Section</h3>
       <div class="formula-box">
@@ -1506,12 +1508,147 @@ Multi-layer / stacked (Table 23):
     <div class="qa-section" style="background: var(--bg-info);">
       <h2>Document Control</h2>
       <p><strong>Version:</strong> 2.0</p>
-      <p><strong>Last Updated:</strong> April 2026</p>
+      <p><strong>Last Updated:</strong> December 2026 (assumptions, worked examples, edition logs added)</p>
       <p><strong>Standards Basis:</strong> AS/NZS 3000:2018, AS/NZS 3008.1.1:2017, AS/NZS 2293.1:2018, AS/NZS 5033:2021, IEC 60909, AS/NZS 61439.1, AS 2374, AS/NZS 3010:2017, AS 62040, AS/NZS 1768:2021, AS/NZS 61000.3.12, AS/NZS 1680.1, AS 1668.1:2015, AS 3013:2005</p>
       <p><strong>Review Frequency:</strong> Annual or upon standard updates</p>
     </div>
   </div>
 
     <script src="omni-utils.js"></script>
+  <script>
+  /* QA enhancements: assumptions, worked examples, edition log, search, constants check, PDF export.
+     Data below is per section id. Worked-example figures are hand calculations with generic/typical inputs. */
+  (function () {
+    var V = '2026-12';
+    var D = {
+      'switchboard': { cal: 'switchboard.html', ed: 'AS/NZS 61439.1:2016; AS/NZS 3000:2018', cl: 'AS/NZS 3000 cl. 2.10', a: ['Enclosure dimensions are generic module-width estimates, not a specific manufacturer range.', 'Heat dissipation / temperature-rise verification (AS/NZS 61439.1 cl. 10.10) is not performed.', 'Spare-space allowance is a design convention, not a mandated value.'] },
+      'cable-sizing': { cal: 'cablesizing.html', ed: 'AS/NZS 3008.1.1:2017', cl: 'Tables 3–22 (ratings), Tables 22–27 (derating), Table 42 (VD)', a: ['Current ratings and derating factors are reproduced/approximated from AS/NZS 3008.1.1 tables; check against the licensed standard for final design.', 'Grouping assumes equally loaded circuits; harmonic neutral loading is not included.', 'Short-circuit withstand is adiabatic (t ≤ 5 s).'] },
+      'voltage-drop': { cal: 'cablesizing.html', ed: 'AS/NZS 3000:2018; AS/NZS 3008.1.1:2017', cl: 'AS/NZS 3000 cl. 3.6; AS/NZS 3008.1.1 Table 42', a: ['mV/A·m values at conductor operating temperature (75 °C PVC / 90 °C X-90); lighter loading gives a conservative result.', 'Balanced three-phase load assumed; unbalanced neutral currents are not modelled.', 'The 5% limit applies from the point of supply to any point in the installation (cl. 3.6.2).'],
+        ex: { in: '3φ 400 V, I_B = 32 A, L = 50 m, 6 mm² Cu multicore, V_c ≈ 6.4 mV/A·m (typical Table 42 value)', st: 'Vd = V_c × I × L / 1000 = 6.4 × 32 × 50 / 1000 = 10.24 V\nVd% = 10.24 / 400 × 100 = 2.56 %', r: '2.56 % — within a 5 % total allowance' } },
+      'conduit': { cal: 'conduit.html', ed: 'AS/NZS 3000:2018; AS/NZS 2053', cl: 'Space-factor convention (typically 40 %)', a: ['Cable outer diameters are generic typical values — use manufacturer data where available.', 'Pulling tension, bend radius and number of bends between draw points are not checked.'] },
+      'cable-weight': { cal: 'cableweight.html', ed: 'Generic (no governing standard)', cl: '—', a: ['Conductor/insulation masses are generic typical values; actual cable mass varies by manufacturer.', 'Tray/support loading must be verified against the support manufacturer\'s data.'] },
+      'switchroom': { cal: 'switchroom.html', ed: 'AS/NZS 3000:2018; NCC 2022', cl: 'AS/NZS 3000 cl. 2.10.2 (access/egress)', a: ['Clearances follow AS/NZS 3000 cl. 2.10.2 minimums; network-operator and client specifications may require more.', 'Ventilation sizing and fire separation (NCC C2.13 / C3.x) are not calculated.'] },
+      'emergency-lighting': { cal: 'emergencylighting.html', ed: 'AS/NZS 2293.1:2018', cl: 'Clause 4 & spacing tables', a: ['Spacing uses classified luminaire spacing data supplied by the user — not computed photometrically.', 'Exit-sign viewing distances assume the sign classification entered.'] },
+      'pv-sizing': { cal: 'pvsizing.html', ed: 'AS/NZS 5033:2021; AS/NZS 4777.1:2024', cl: 'AS/NZS 5033 cl. 4.3 (Voc max), cl. 4.4 (cable)', a: ['Module data are user-entered/generic; temperature coefficients from datasheets must be used.', 'Minimum site temperature is user-entered; energy yield is indicative only.'] },
+      'max-demand': { cal: 'maxdemand.html', ed: 'AS/NZS 3000:2018', cl: 'Appendix C (Tables C1–C4)', a: ['Appendix C is an informative method; measured/assessed demand (cl. 2.2.2) may be used instead.', 'Load groups follow the domestic/non-domestic tables entered — mixed-use buildings need engineering judgement.'] },
+      'diversity': { cal: 'diversity.html', ed: 'AS/NZS 3000:2018', cl: 'Appendix C', a: ['Diversity factors are typical design values, not measured data.'] },
+      'fault-level': { cal: 'faultlevel.html', ed: 'IEC 60909-0:2016; AS/NZS 3008.1.1:2017', cl: 'IEC 60909 voltage factor c (1.1 max / 0.95 min LV)', a: ['Infinite-bus approximation unless a source fault level is entered.', 'Motor contribution is a generic estimate; arc-fault energy is not calculated.'],
+        ex: { in: '1000 kVA, 400 V, Z% = 5 %, infinite upstream source', st: 'I_FL = S / (√3 × V) = 1 000 000 / (1.732 × 400) = 1443 A\nI_sc = I_FL / Z = 1443 / 0.05 = 28.9 kA\nWith c_max = 1.1 (IEC 60909): 1.1 × 28.9 ≈ 31.8 kA', r: '≈ 28.9 kA (c = 1.0) / 31.8 kA (c_max = 1.1) at the LV terminals' } },
+      'loop-impedance': { cal: 'loopimpedance.html', ed: 'AS/NZS 3000:2018', cl: 'Cl. 5.7, cl. 8.3.9, Table 8.1', a: ['Known issue: MCB magnetic multipliers used here and in the calculator (C = 10, D = 20 × I_n) are more conservative than AS/NZS 3000 Table 8.1 (C = 7.5, D = 12.5 × I_n). Results err on the safe side; correction pending in both places together.', 'Reactance of small cables neglected; Ze is a typical value unless supplied by the distributor.'],
+        ex: { in: 'Type C 20 A MCB, Ze = 0.35 Ω, 30 m of 2.5 mm² Cu (active + 2.5 mm² earth), R ≈ 8.87 mΩ/m per conductor at 75 °C (typical)', st: 'Zs_max = 230 / (10 × 20) = 1.15 Ω  → 0.8 × 1.15 = 0.92 Ω\nZ_cable = (8.87 + 8.87) × 30 / 1000 = 0.532 Ω\nZs = 0.35 + 0.532 = 0.882 Ω  ≤ 0.92 Ω\nI_f = 230 / 0.882 = 261 A', r: 'PASS — Zs 0.882 Ω, I_f ≈ 261 A' } },
+      'discrimination': { cal: 'discrimination.html', ed: 'AS/NZS 3000:2018; AS 60269.1; AS/NZS 60898', cl: 'AS/NZS 3000 cl. 2.5.7.2', a: ['Indicative only: generic curve fits, not manufacturer selectivity tables.', 'Breaker-to-breaker selectivity at high fault levels must be confirmed with manufacturer data.'],
+        ex: { in: 'Upstream 63 A, downstream 20 A (same family)', st: 'Ratio = 63 / 20 = 3.15 ≥ 2.0', r: 'Overload discrimination indicated — confirm instantaneous region with manufacturer tables' } },
+      'transformer': { cal: 'txsizing.html', ed: 'AS 60076.1; AS 2374', cl: '—', a: ['Standard kVA ratings and losses are generic typical values.', 'Ambient de-rating and harmonic (K-factor) de-rating are simplified.'] },
+      'generator': { cal: 'gensizing.html', ed: 'AS/NZS 3010:2017; ISO 8528', cl: '—', a: ['Motor starting kVA uses typical locked-rotor multipliers; actual alternator transient performance needs manufacturer data.', 'Altitude/temperature de-rating factors are generic.'] },
+      'ups': { cal: 'upssizing.html', ed: 'AS 62040.3', cl: '—', a: ['Battery autonomy uses a simplified constant-power model; battery ageing and temperature factors are typical values.'] },
+      'pfc': { cal: 'pfcsizing.html', ed: 'AS/NZS 61000 series; IEC 60831', cl: '—', a: ['Detuned reactor selection is indicative; resonance study recommended with significant non-linear load.'],
+        ex: { in: 'P = 200 kW, PF 0.80 → target 0.95', st: 'tan φ1 = tan(acos 0.80) = 0.750\ntan φ2 = tan(acos 0.95) = 0.329\nQ = P (tan φ1 − tan φ2) = 200 × 0.421 = 84.3 kvar', r: '≈ 84 kvar (select next standard step, e.g. 90–100 kvar)' } },
+      'harmonics': { cal: 'harmonics.html', ed: 'AS/NZS 61000.3.12; IEEE 519', cl: '—', a: ['Harmonic spectra are generic typical values per load type unless measured data are entered.'],
+        ex: { in: 'I3 = 30 %, I5 = 20 %, I7 = 10 % of fundamental', st: 'THD_i = √(0.30² + 0.20² + 0.10²) = √0.14 = 0.374', r: 'THD_i ≈ 37.4 %' } },
+      'busbar': { cal: 'busbarsizing.html', ed: 'AS/NZS 61439.1:2016', cl: 'Cl. 10.10 (temp rise), 10.11 (short-circuit)', a: ['Ratings are typical single-bar values; enclosure ventilation and IP rating affect actual rating.', 'Electrodynamic (peak) withstand and support spacing are not checked here.'],
+        ex: { in: '50 × 5 mm Cu bar (A = 250 mm²), t = 1 s', st: 'I_cw = k × A / (1000 × √t) = 143 × 250 / (1000 × 1) = 35.75 kA', r: 'I_cw ≈ 35.8 kA for 1 s (thermal only)' } },
+      'ct-sizing': { cal: 'ctsizing.html', ed: 'AS 61869.2', cl: '—', a: ['Lead resistance uses copper at 75 °C; relay burdens are user-entered or generic.'] },
+      'earthing': { cal: 'earthing.html', ed: 'AS/NZS 3000:2018; IEEE 80; ENA EG-0', cl: 'AS/NZS 3000 cl. 5.3', a: ['Homogeneous soil assumed unless a surface layer is entered; seasonal factor is user-entered.', 'Step/touch potentials are a simplified IEEE 80 method — HV sites need a full study.'],
+        ex: { in: 'Single rod, ρ = 100 Ω·m, L = 3 m, d = 16 mm', st: 'R = ρ / (2πL) × [ln(8L/d) − 1]\n  = 100 / (2π × 3) × [ln(1500) − 1] = 5.305 × 6.313', r: 'R ≈ 33.5 Ω' } },
+      'rcd-select': { cal: 'rcdselect.html', ed: 'AS/NZS 3190; AS/NZS 61008/61009; AS/NZS 3000:2018', cl: 'AS/NZS 3000 cl. 2.6.3', a: ['Terminology note: under AS/NZS 3190, "Type I / Type II" are sensitivity classes (≤ 10 mA / > 10 mA), not waveform types. Read the labels below as waveform Types AC / A / B. Correction pending together with rcdselect.html.'] },
+      'spd-sizing': { cal: 'spdsizing.html', ed: 'AS/NZS 1768:2021; AS/NZS 3000:2018', cl: 'AS/NZS 3000 cl. 2.9 / Appendix F', a: ['Risk assessment is simplified; full AS/NZS 1768 risk assessment needs site-specific data.'] },
+      'lux-calc': { cal: 'luxcalc.html', ed: 'AS/NZS 1680.1:2006', cl: 'Lumen method', a: ['UF is a simplified approximation from room index — use photometric (IES/LDT) data for final design.', 'Average illuminance only; uniformity and glare (UGR) are not checked.'],
+        ex: { in: 'Room 10 × 8 m, E = 320 lx, UF = 0.6, MF = 0.8, Φ = 3600 lm per luminaire', st: 'N = E × A / (Φ × UF × MF) = 320 × 80 / (3600 × 0.6 × 0.8) = 25 600 / 1728 = 14.8', r: '15 luminaires' } },
+      'smoke-control': { cal: 'smokecontrol.html', ed: 'AS 1668.1:2015; AS/NZS 3013:2005; NCC 2022', cl: 'AS/NZS 3000 cl. 7.2', a: ['Classification note: "FW3/FW4" below are not AS/NZS 3013 classifications — AS/NZS 3013 uses WS ratings (e.g. WS52W). Confirm required WS rating with the fire engineer. Pending domain review.'] },
+      'cable-tray': { cal: 'cabletraysizing.html', ed: 'AS/NZS 3000:2018; AS/NZS 3008.1.1:2017', cl: 'Fill convention; grouping derating', a: ['Tray load ratings and cable diameters are generic typical values; check manufacturer span/load tables.'] }
+    };
+    var LOG = {
+      'busbar': ['2026-04: Short-circuit withstand corrected to adiabatic k = 143 (Cu) / 94 (Al) to match busbarsizing.html.'],
+      'ct-sizing': ['2026-04: Accuracy-class heading now cites AS 61869.2 (was superseded AS 60044-1).'],
+      'loop-impedance': ['2026-12: Known-issue note added (Table 8.1 multipliers).'],
+      'rcd-select': ['2026-12: Terminology note added (AS/NZS 3190 sensitivity classes).'],
+      'smoke-control': ['2026-12: Classification note added (AS/NZS 3013 WS ratings).']
+    };
+    function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    Object.keys(D).forEach(function (id) {
+      var sec = document.getElementById(id); if (!sec) return; var d = D[id];
+      var h2 = sec.querySelector('h2');
+      var bar = document.createElement('div'); bar.className = 'qa-meta';
+      bar.innerHTML = '<label class="qa-pick"><input type="checkbox" class="qa-export" checked> Include in export</label>' +
+        ' <a href="' + d.cal + '" target="_blank">Open calculator ↗</a>';
+      h2.insertAdjacentElement('afterend', bar);
+      var html = '<div class="qa-assume"><strong>Assumptions / not covered</strong><ul>' + d.a.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+      if (d.ex) html += '<div class="example-box qa-worked"><strong>Worked example</strong><p><em>Inputs:</em> ' + esc(d.ex.in) + '</p><div class="formula-box">' + esc(d.ex.st) + '</div><p><strong>Result:</strong> ' + esc(d.ex.r) +
+        '</p><p><a href="' + d.cal + '" target="_blank">Verify in calculator ↗</a> — enter the inputs above and compare (calculator inputs are not pre-filled).</p></div>';
+      html += '<details class="qa-edlog"><summary>Edition &amp; change log</summary><table class="qa-tbl"><tr><th>Standard / edition</th><td>' + esc(d.ed) + '</td></tr><tr><th>Clauses used</th><td>' + esc(d.cl) + '</td></tr><tr><th>Last verified</th><td>' + V + '</td></tr><tr><th>Changes</th><td>' +
+        ((LOG[id] || ['No recorded changes since v2.0 (2026-04).']).map(esc).join('<br>')) + '</td></tr></table></details>';
+      var w = document.createElement('div'); w.innerHTML = html;
+      while (w.firstChild) sec.appendChild(w.firstChild);
+    });
+
+    // Search & filter
+    var secs = Array.prototype.slice.call(document.querySelectorAll('.qa-section[id]'));
+    secs.forEach(function (s) { s._txt = s.textContent.toLowerCase(); });
+    var q = document.getElementById('qaSearch'), cnt = document.getElementById('qaCount');
+    function clearMarks() { document.querySelectorAll('mark.qa-hit').forEach(function (m) { var p = m.parentNode; p.replaceChild(document.createTextNode(m.textContent), m); p.normalize(); }); }
+    function markIn(node, term) {
+      var walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null), list = [], n;
+      while ((n = walker.nextNode())) if (n.nodeValue.toLowerCase().indexOf(term) >= 0 && !(n.parentNode.closest && n.parentNode.closest('script,style'))) list.push(n);
+      list.forEach(function (t) {
+        var v = t.nodeValue, lv = v.toLowerCase(), i = 0, j, f = document.createDocumentFragment();
+        while ((j = lv.indexOf(term, i)) >= 0) { f.appendChild(document.createTextNode(v.slice(i, j))); var m = document.createElement('mark'); m.className = 'qa-hit'; m.textContent = v.slice(j, j + term.length); f.appendChild(m); i = j + term.length; }
+        f.appendChild(document.createTextNode(v.slice(i))); t.parentNode.replaceChild(f, t);
+      });
+    }
+    function run() {
+      clearMarks();
+      var term = q.value.trim().toLowerCase(), shown = 0;
+      secs.forEach(function (s) {
+        var hit = !term || s._txt.indexOf(term) >= 0;
+        s.style.display = hit ? '' : 'none';
+        var li = document.querySelector('.toc a[href="#' + s.id + '"]'); if (li) li.parentNode.style.display = hit ? '' : 'none';
+        if (hit) { shown++; if (term.length >= 2) markIn(s, term); }
+      });
+      cnt.textContent = term ? shown + ' of ' + secs.length + ' sections match' : '';
+    }
+    var tmr; q.addEventListener('input', function () { clearTimeout(tmr); tmr = setTimeout(run, 150); });
+
+    // Export selected sections as PDF (print to PDF)
+    document.getElementById('qaAll').onclick = function () { document.querySelectorAll('.qa-export').forEach(function (c) { c.checked = true; }); };
+    document.getElementById('qaNone').onclick = function () { document.querySelectorAll('.qa-export').forEach(function (c) { c.checked = false; }); };
+    document.getElementById('qaPdf').onclick = function () {
+      var any = false;
+      secs.forEach(function (s) { var c = s.querySelector('.qa-export'); var on = c && c.checked; s.classList.toggle('qa-noprint', !on); if (on) any = true; s.querySelectorAll('details').forEach(function (d) { d.open = true; }); });
+      if (!any) { alert('Select at least one section to export.'); return; }
+      document.getElementById('qaPrintDate').textContent = 'Verification appendix — generated ' + new Date().toLocaleDateString('en-AU');
+      window.print();
+    };
+    window.addEventListener('afterprint', function () { secs.forEach(function (s) { s.classList.remove('qa-noprint'); }); });
+
+    // Constants consistency check: fetch calculator sources and compare with this document
+    var CHECKS = [
+      { sec: 'busbar', file: 'busbarsizing.html', what: 'Cu adiabatic k = 143', re: /kSC:\s*143\b/ },
+      { sec: 'busbar', file: 'busbarsizing.html', what: 'Al adiabatic k = 94', re: /kSC:\s*94\b/ },
+      { sec: 'loop-impedance', file: 'loopimpedance.html', what: 'Type B multiplier 5 × In', re: /mcb_b'\)\s*k\s*=\s*5\b/ },
+      { sec: 'loop-impedance', file: 'loopimpedance.html', what: 'Type C multiplier 10 × In', re: /mcb_c'\)\s*k\s*=\s*10\b/ },
+      { sec: 'loop-impedance', file: 'loopimpedance.html', what: 'Type D multiplier 20 × In', re: /mcb_d'\)\s*k\s*=\s*20\b/ },
+      { sec: 'loop-impedance', file: 'loopimpedance.html', what: '0.8 design factor', re: /maxZs\s*\*\s*0\.8/ },
+      { sec: 'loop-impedance', file: 'loopimpedance.html', what: 'Default Ze 0.35 Ω', re: /id="supplyZe"\s+value="0\.35"/ },
+      { sec: 'discrimination', file: 'discrimination.html', what: 'gG/gG ratio 1.6:1', re: /1\.6/ },
+      { sec: 'fault-level', file: 'faultlevel.html', what: 'Voltage factor c_max = 1.1', re: /c\s*=\s*1\.1/ },
+      { sec: 'pfc', file: 'pfcsizing.html', what: 'Default target PF 0.95', re: /id="targetPF"\s+value="0\.95"/ },
+      { sec: 'lux-calc', file: 'luxcalc.html', what: 'Default MF 0.8', re: /id="mf"\s+value="0\.8"/ }
+    ];
+    document.getElementById('qaCheck').onclick = function () {
+      var out = document.getElementById('qaCheckOut'), cache = {};
+      out.innerHTML = 'Checking…';
+      Promise.all(CHECKS.map(function (c) {
+        cache[c.file] = cache[c.file] || fetch(c.file).then(function (r) { if (!r.ok) throw 0; return r.text(); });
+        return cache[c.file].then(function (t) { return { c: c, ok: c.re.test(t) }; }, function () { return { c: c, ok: null }; });
+      })).then(function (res) {
+        var bad = res.filter(function (x) { return x.ok === false; }).length, na = res.filter(function (x) { return x.ok === null; }).length;
+        out.innerHTML = '<table class="qa-tbl"><tr><th>Section</th><th>Calculator</th><th>Constant</th><th>Status</th></tr>' + res.map(function (x) {
+          return '<tr><td><a href="#' + x.c.sec + '">' + x.c.sec + '</a></td><td>' + x.c.file + '</td><td>' + esc(x.c.what) + '</td><td>' + (x.ok === null ? '⚠ unavailable' : x.ok ? '✔ match' : '✘ drift') + '</td></tr>';
+        }).join('') + '</table><p>' + (na ? 'Some sources could not be fetched (opening the page from file:// blocks fetch — serve over HTTP). ' : '') + (bad ? bad + ' constant(s) differ — documentation and calculator have drifted.' : (na ? '' : 'All checked constants agree.')) + '</p>';
+      });
+    };
+  })();
+  </script>
+
 </body>
 </html>

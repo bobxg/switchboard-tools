@@ -16,22 +16,38 @@
     <div class="calc-section">
       <h2>Room Data</h2>
       <div class="input-row three">
-        <div class="input-group">
+        <div class="input-group" style="min-width:0;">
           <label for="roomL">Room Length (m)</label>
           <input type="number" id="roomL" value="10" min="1" step="0.1" />
         </div>
-        <div class="input-group">
+        <div class="input-group" style="min-width:0;">
           <label for="roomW">Room Width (m)</label>
           <input type="number" id="roomW" value="8" min="1" step="0.1" />
         </div>
-        <div class="input-group">
-          <label for="roomH">Mounting Height above WP (m)</label>
-          <input type="number" id="roomH" value="2.5" min="0.5" step="0.1" />
-          <span style="font-size:0.8em;color:var(--text-secondary);">Luminaire height minus work plane height (typically 0.75 m)</span>
+        <div class="input-group" style="min-width:0;">
+          <label for="ceilH">Ceiling Height (m)</label>
+          <input type="number" id="ceilH" value="2.7" min="1" step="0.1" />
         </div>
       </div>
       <div class="input-row three">
-        <div class="input-group">
+        <div class="input-group" style="min-width:0;">
+          <label for="wpH">Working Plane Height (m)</label>
+          <input type="number" id="wpH" value="0.7" min="0" step="0.05" />
+          <span style="font-size:0.8em;color:var(--text-secondary);">Desk 0.7&ndash;0.85 m; floor (0) for corridors/car parks</span>
+        </div>
+        <div class="input-group" style="min-width:0;">
+          <label for="suspL">Suspension / Drop Length (m)</label>
+          <input type="number" id="suspL" value="0" min="0" step="0.05" />
+          <span style="font-size:0.8em;color:var(--text-secondary);">0 for recessed / surface mount</span>
+        </div>
+        <div class="input-group" style="min-width:0;">
+          <label>Mounting Height above WP, Hm (m)</label>
+          <div id="hmOut" style="padding:8px 0;font-weight:600;">&mdash;</div>
+          <span style="font-size:0.8em;color:var(--text-secondary);">Hm = ceiling &minus; suspension &minus; working plane</span>
+        </div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group" style="min-width:0;">
           <label for="refCeiling">Ceiling Reflectance (%)</label>
           <select id="refCeiling">
             <option value="0.80">80% &mdash; White</option>
@@ -40,7 +56,7 @@
             <option value="0.30">30% &mdash; Dark</option>
           </select>
         </div>
-        <div class="input-group">
+        <div class="input-group" style="min-width:0;">
           <label for="refWall">Wall Reflectance (%)</label>
           <select id="refWall">
             <option value="0.70">70% &mdash; White walls</option>
@@ -49,7 +65,7 @@
             <option value="0.10">10% &mdash; Dark walls</option>
           </select>
         </div>
-        <div class="input-group">
+        <div class="input-group" style="min-width:0;">
           <label for="refFloor">Floor Reflectance (%)</label>
           <select id="refFloor">
             <option value="0.30">30% &mdash; Light floor</option>
@@ -63,47 +79,117 @@
     <div class="calc-section">
       <h2>Target & Luminaire Data</h2>
       <div class="input-row three">
-        <div class="input-group">
+        <div class="input-group" style="min-width:0;">
           <label for="targetLux">Target Maintained Illuminance (lux)</label>
-          <select id="targetLux">
-            <option value="80">80 &mdash; Corridors, stairs</option>
-            <option value="160">160 &mdash; Foyers, lobbies</option>
-            <option value="240">240 &mdash; General retail</option>
-            <option value="320" selected>320 &mdash; General office</option>
-            <option value="400">400 &mdash; Detailed office work</option>
-            <option value="500">500 &mdash; Fine work / laboratories</option>
-            <option value="600">600 &mdash; Detailed inspection</option>
+          <select id="targetLux" onchange="onPreset()" style="max-width:100%;min-width:0;">
+            <optgroup label="Circulation / general">
+              <option value="40">40 &mdash; Car park general (AS/NZS 1158.3.1 / 2890.1 indicative)</option>
+              <option value="80">80 &mdash; Corridors, stairs, toilets (occasional)</option>
+              <option value="160">160 &mdash; Foyers, lobbies, change rooms</option>
+            </optgroup>
+            <optgroup label="Offices / education (AS/NZS 1680.2.2, .2.3)">
+              <option value="240">240 &mdash; Meeting / interviewing, canteens</option>
+              <option value="320" selected>320 &mdash; General office, classrooms, screen-based tasks</option>
+              <option value="400">400 &mdash; Drawing boards, detailed office work</option>
+            </optgroup>
+            <optgroup label="Retail / industrial (AS/NZS 1680.2.4)">
+              <option value="240">240 &mdash; General retail, rough industrial tasks</option>
+              <option value="400">400 &mdash; Moderately difficult industrial / workshops</option>
+              <option value="600">600 &mdash; Difficult tasks, fine assembly</option>
+              <option value="800">800 &mdash; Very difficult tasks, detailed inspection</option>
+            </optgroup>
+            <optgroup label="Health / labs (AS/NZS 1680.2.5)">
+              <option value="500">500 &mdash; Laboratories, examination areas</option>
+            </optgroup>
             <option value="custom">Custom&#8230;</option>
           </select>
+          <span style="font-size:0.8em;color:var(--text-secondary);">Typical AS/NZS 1680 recommended maintained illuminance (task categories per AS/NZS 1680.1 Table 3.1). Confirm against the applicable Part 2 standard.</span>
         </div>
-        <div class="input-group">
+        <div class="input-group" style="min-width:0;">
           <label for="customLux">Custom Lux (if selected)</label>
-          <input type="number" id="customLux" value="320" min="1" />
+          <input type="number" id="customLux" value="320" min="1" oninput="document.getElementById('targetLux').value='custom'" />
+          <span style="font-size:0.8em;color:var(--text-secondary);">Filled by the preset; typing here overrides it (switches to Custom)</span>
         </div>
-        <div class="input-group">
+        <div class="input-group" style="min-width:0;">
           <label for="luminaireOutput">Luminaire Output (lumens)</label>
           <input type="number" id="luminaireOutput" value="3600" min="100" step="100" />
           <span style="font-size:0.8em;color:var(--text-secondary);">Total luminous flux per luminaire</span>
         </div>
       </div>
       <div class="input-row three">
-        <div class="input-group">
+        <div class="input-group" style="min-width:0;">
           <label for="luminaireW">Luminaire Power (W)</label>
           <input type="number" id="luminaireW" value="30" min="1" step="1" />
         </div>
-        <div class="input-group">
+        <div class="input-group" style="min-width:0;">
           <label for="mf">Maintenance Factor (MF / LLF)</label>
           <input type="number" id="mf" value="0.8" min="0.4" max="1.0" step="0.05" />
           <span style="font-size:0.8em;color:var(--text-secondary);">Typically 0.8 for LED in clean environment</span>
         </div>
-        <div class="input-group">
+        <div class="input-group" style="min-width:0;">
           <label for="maxSHR">Max Spacing-to-Height Ratio (SHR)</label>
           <input type="number" id="maxSHR" value="1.5" min="0.5" max="3.0" step="0.1" />
           <span style="font-size:0.8em;color:var(--text-secondary);">From luminaire datasheet; typically 1.2&ndash;1.5</span>
         </div>
       </div>
+    </div>
+
+    <div class="calc-section">
+      <h2>NCC Section J6 Illumination Power Density</h2>
+      <div class="input-row three">
+        <div class="input-group" style="min-width:0;">
+          <label for="j6Space">Space Type</label>
+          <select id="j6Space" onchange="onJ6()" style="max-width:100%;min-width:0;">
+            <option value="4.5" selected>Office &mdash; artificially lit to &ge;200 lx (4.5)</option>
+            <option value="2.5">Office &mdash; artificially lit to &lt;200 lx (2.5)</option>
+            <option value="5">Corridors (5)</option>
+            <option value="2">Carpark &mdash; general (2)</option>
+            <option value="8">Auditorium, church, public hall (8)</option>
+            <option value="5">Board room / conference room (5)</option>
+            <option value="4.5">Classroom / tutorial room (4.5)</option>
+            <option value="6">Laboratory &mdash; artificially lit to &ge;400 lx (6)</option>
+            <option value="14">Retail space incl. museum / gallery selling objects (14)</option>
+            <option value="3">Toilet, locker room, staff change room (3)</option>
+            <option value="1.5">Storage with shelving no higher than 75% of the height of the aisle lighting (1.5)</option>
+            <option value="custom">Custom limit&#8230;</option>
+          </select>
+          <span style="font-size:0.8em;color:var(--text-secondary);">Indicative maximum W/m&sup2; from NCC 2022 Vol 1 Spec 40 / J6D3 (Table J6D3a, formerly Table J6.2a). Verify against the edition in force; enter any adjustment factor (controls, small rooms) at right.</span>
+        </div>
+        <div class="input-group" style="min-width:0;">
+          <label for="j6Limit">Applicable IPD Limit (W/m&sup2;)</label>
+          <input type="number" id="j6Limit" value="4.5" min="0.1" step="0.1" />
+        </div>
+        <div class="input-group" style="min-width:0;">
+          <label for="j6Adj">Room Aspect / Control Adjustment Factor</label>
+          <input type="number" id="j6Adj" value="1" min="0.1" max="3" step="0.05" />
+          <span style="font-size:0.8em;color:var(--text-secondary);">Per NCC adjustment tables; 1.0 if none. Actual W is multiplied by this factor before comparing with the limit.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="calc-section">
+      <h2>Utilisation Factor Source</h2>
+      <div class="input-row">
+        <div class="input-group" style="min-width:0;">
+          <label for="ufMode">UF Method</label>
+          <select id="ufMode" style="max-width:100%;min-width:0;" onchange="document.getElementById('ufTableWrap').style.display=this.value==='table'?'block':'none'">
+            <option value="generic" selected>Generic approximation (recessed LED troffer, indicative only)</option>
+            <option value="table">Manufacturer UF table (k vs UF, pasted)</option>
+          </select>
+        </div>
+      </div>
+      <div id="ufTableWrap" style="display:none;">
+        <div class="input-group" style="min-width:0;">
+          <label for="ufTable">UF Table for selected reflectances &mdash; one &ldquo;k, UF&rdquo; pair per line</label>
+          <textarea id="ufTable" rows="6" style="width:100%;box-sizing:border-box;font-family:monospace;" placeholder="0.60, 0.42&#10;0.80, 0.50&#10;1.00, 0.55&#10;1.25, 0.60&#10;1.50, 0.63&#10;2.00, 0.68&#10;2.50, 0.71&#10;3.00, 0.73&#10;4.00, 0.76&#10;5.00, 0.78"></textarea>
+          <span style="font-size:0.8em;color:var(--text-secondary);">Copy the column matching your ceiling/wall/floor reflectances from the luminaire datasheet (CIBSE TM5 / CIE 52 format). Values are linearly interpolated in k and clamped at table ends. Saved locally in this browser. LDT/IES photometric file parsing is not supported.</span>
+        </div>
+        <button class="btn-export" onclick="saveUFTable()">Save UF Table</button>
+      </div>
+      <div style="margin-top:12px;">
       <button class="calc-button" onclick="calculate()">Calculate</button>
       <button class="btn-export" onclick="exportLuxResult()">Export Lux Result as CSV</button>
+      </div>
     </div>
 
     <div id="resultSection" style="display:none;">
@@ -145,19 +231,93 @@
         </div>
       </div>
       <div id="layoutNote" class="info-box" style="margin-top:16px;"></div>
+      <div id="j6Box" style="margin-top:16px;"></div>
+      <div class="calc-section" style="margin-top:16px;">
+        <h2>Layout Plan &amp; Uniformity Estimate</h2>
+        <div id="layoutSvg" style="max-width:100%;overflow:hidden;"></div>
+        <div id="uniformNote" class="info-box" style="margin-top:12px;"></div>
+      </div>
     </div>
   </div>
 
   <script>
-    // Simplified UF lookup based on room index and reflectances
-    // Real UF tables vary by luminaire type; this uses generic recessed LED troffer
-    function getUF(k, rc, rw, rf) {
-      // Approximate UF formula: UF = 0.45 + 0.35&times;(1 - e^(-k)) + 0.1&times;rc + 0.08&times;rw + 0.02&times;rf
+    // Generic empirical UF approximation (NOT from a photometric table).
+    // UF = clamp(0.30 + 0.40(1 - e^(-0.8k)) + 0.12rc + 0.10rw + 0.03rf, 0.25, 0.95)
+    function getUFGeneric(k, rc, rw, rf) {
       const base = 0.30 + 0.40 * (1 - Math.exp(-0.8 * k));
       const reflContrib = 0.12 * rc + 0.10 * rw + 0.03 * rf;
       return Math.min(0.95, Math.max(0.25, base + reflContrib));
     }
+    function parseUFTable(txt) {
+      const pts = [];
+      (txt || '').split(/\r?\n/).forEach(line => {
+        const m = line.trim().split(/[\s,;\t]+/).map(parseFloat);
+        if (m.length >= 2 && isFinite(m[0]) && isFinite(m[1]) && m[0] > 0 && m[1] > 0 && m[1] <= 1.5) pts.push([m[0], m[1]]);
+      });
+      return pts.sort((x, y) => x[0] - y[0]);
+    }
+    function interpUF(pts, k) {
+      if (k <= pts[0][0]) return pts[0][1];
+      if (k >= pts[pts.length - 1][0]) return pts[pts.length - 1][1];
+      for (let i = 1; i < pts.length; i++) {
+        if (k <= pts[i][0]) { const [k0, u0] = pts[i - 1], [k1, u1] = pts[i]; return u0 + (u1 - u0) * (k - k0) / (k1 - k0); }
+      }
+    }
+    function saveUFTable() {
+      const pts = parseUFTable(document.getElementById('ufTable').value);
+      if (pts.length < 2) { OmniToast.show('Enter at least 2 valid "k, UF" lines', 'warn'); return; }
+      try { localStorage.setItem('luxcalc_uftable', document.getElementById('ufTable').value); } catch (e) {}
+      OmniToast.show('UF table saved (' + pts.length + ' points)', 'success');
+    }
+    function onPreset() {
+      const v = document.getElementById('targetLux').value;
+      if (v !== 'custom') document.getElementById('customLux').value = v;
+    }
+    function onJ6() {
+      const v = document.getElementById('j6Space').value;
+      if (v !== 'custom') document.getElementById('j6Limit').value = v;
+    }
+    function updateHm() {
+      const hm = parseFloat(document.getElementById('ceilH').value) - parseFloat(document.getElementById('suspL').value || 0) - parseFloat(document.getElementById('wpH').value || 0);
+      document.getElementById('hmOut').textContent = isFinite(hm) ? hm.toFixed(2) + ' m' : '\u2014';
+      return hm;
+    }
+    ['ceilH', 'wpH', 'suspL'].forEach(id => document.getElementById(id).addEventListener('input', updateHm));
+    updateHm();
+    try { const t = localStorage.getItem('luxcalc_uftable'); if (t) document.getElementById('ufTable').value = t; } catch (e) {}
 
+    // Direct-component point illuminance grid, Lambertian luminaire I(θ) = (Φ/π)cosθ
+    // E = I(θ)cosθ/d² = (Φ/π)·Hm²/d⁴. Indicative uniformity Uo = Emin/Eavg (AS/NZS 1680.1 cl. 3.2.3 / Table 3.1 typ. ≥0.5-0.7).
+    function uniformity(L, W, Hm, cols, rows, lum) {
+      const pts = [], sx = L / cols, sy = W / rows;
+      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) pts.push([sx * (i + 0.5), sy * (j + 0.5)]);
+      const n = 20, I0 = lum / Math.PI; let min = Infinity, sum = 0;
+      // calculation grid inset 0.5 m from walls (task area)
+      const m = Math.min(0.5, L / 4, W / 4);
+      for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
+        const x = m + (L - 2 * m) * (a + 0.5) / n, y = m + (W - 2 * m) * (b + 0.5) / n;
+        let E = 0;
+        pts.forEach(p => { const d2 = (x - p[0]) ** 2 + (y - p[1]) ** 2 + Hm * Hm; E += I0 * Hm * Hm / (d2 * d2); });
+        min = Math.min(min, E); sum += E;
+      }
+      return min / (sum / (n * n));
+    }
+    function drawLayout(L, W, cols, rows) {
+      const vw = 360, pad = 30, sc = Math.min((vw - 2 * pad) / L, 260 / W);
+      const w = L * sc, h = W * sc, sx = L / cols, sy = W / rows;
+      let g = `<svg viewBox="0 0 ${w + 2 * pad} ${h + 2 * pad}" style="width:100%;max-width:560px;height:auto;" role="img" aria-label="Luminaire layout plan">`;
+      g += `<rect x="${pad}" y="${pad}" width="${w}" height="${h}" fill="none" stroke="currentColor" stroke-width="1.5"/>`;
+      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+        const cx = pad + sx * (i + 0.5) * sc, cy = pad + sy * (j + 0.5) * sc;
+        g += `<rect x="${cx - 6}" y="${cy - 6}" width="12" height="12" fill="#f59e0b" stroke="currentColor" stroke-width="0.8"/>`;
+      }
+      g += `<text x="${pad + w / 2}" y="${pad - 10}" text-anchor="middle" font-size="11" fill="currentColor">${L} m</text>`;
+      g += `<text x="${pad - 8}" y="${pad + h / 2}" text-anchor="middle" font-size="11" fill="currentColor" transform="rotate(-90 ${pad - 8} ${pad + h / 2})">${W} m</text>`;
+      g += `<text x="${pad + (sx / 4) * sc}" y="${pad + h + 16}" text-anchor="middle" font-size="9" fill="currentColor">${(sx / 2).toFixed(2)}</text>`;
+      if (cols > 1) g += `<text x="${pad + sx * sc}" y="${pad + h + 16}" text-anchor="middle" font-size="9" fill="currentColor">${sx.toFixed(2)}</text>`;
+      g += '</svg>';
+      return g;
+    }
 
     function exportLuxResult() {
       var rb = document.getElementById('resLux');
@@ -170,13 +330,15 @@
         ['Total Power (W)', document.getElementById('resTotalW').textContent],
         ['W/m2', document.getElementById('resWm2').textContent],
         ['System Efficacy (lm/W)', document.getElementById('resEff').textContent],
-        ['Max Spacing (m)', document.getElementById('resSpacing').textContent]
+        ['Max Spacing (m)', document.getElementById('resSpacing').textContent],
+        ['Mounting Height above WP Hm', document.getElementById('hmOut').textContent],
+        ['NCC J6 Check', document.getElementById('j6Box').textContent.trim()]
       ], 'lux-calculation');
     }
     function calculate() {
       const L = parseFloat(document.getElementById('roomL').value);
       const W = parseFloat(document.getElementById('roomW').value);
-      const H = parseFloat(document.getElementById('roomH').value);
+      const H = updateHm(); // Hm, mounting height above working plane
       const rc = parseFloat(document.getElementById('refCeiling').value);
       const rw = parseFloat(document.getElementById('refWall').value);
       const rf = parseFloat(document.getElementById('refFloor').value);
@@ -187,17 +349,22 @@
       const MF = parseFloat(document.getElementById('mf').value);
       const maxSHR = parseFloat(document.getElementById('maxSHR').value);
       const area = L * W;
+      if (!(isFinite(H) && H > 0)) { OmniToast.show('Mounting height above working plane must be > 0', 'warn'); return; }
+      const ufMode = document.getElementById('ufMode').value;
+      let ufPts = null;
+      if (ufMode === 'table') { ufPts = parseUFTable(document.getElementById('ufTable').value); if (ufPts.length < 2) { OmniToast.show('UF table needs at least 2 valid "k, UF" lines', 'warn'); return; } }
+      const j6Lim = parseFloat(document.getElementById('j6Limit').value), j6Adj = parseFloat(document.getElementById('j6Adj').value) || 1;
       if (![L, W, H, targetLux, lumens, watts, MF, maxSHR].every(v => isFinite(v) && v > 0) || MF > 1 ||
           ![rc, rw, rf].every(v => isFinite(v) && v >= 0 && v <= 1)) {
         if (window.OmniToast) OmniToast.show('Enter positive values (MF 0-1, reflectances 0-1)', 'warn'); else alert('Enter positive values');
         return;
       }
 
-      // Room Index (k) = L&times;W / (H &times; (L+W))
+      // Room Index k = L·W / (Hm·(L+W)), Hm = mounting height above working plane (AS/NZS 1680 lumen method)
       const k = (L * W) / (H * (L + W));
-      const UF = getUF(k, rc, rw, rf);
+      const UF = ufPts ? interpUF(ufPts, k) : getUFGeneric(k, rc, rw, rf);
 
-      // Number of luminaires: N = (E &times; A) / (n &times; UF &times; MF)
+      // Number of luminaires: N = (E × A) / (Φ × UF × MF)
       const Ncalc = (targetLux * area) / (lumens * UF * MF);
       const N = Math.ceil(Ncalc);
 
@@ -212,8 +379,6 @@
       const cols = Math.ceil(L / maxSpacing);
       const rows = Math.ceil(W / maxSpacing);
       const gridN = cols * rows;
-      const gridSpacingL = L / cols;
-      const gridSpacingW = W / rows;
 
       document.getElementById('resRI').textContent = k.toFixed(2);
       document.getElementById('resUF').textContent = UF.toFixed(3);
@@ -225,13 +390,30 @@
       document.getElementById('resSpacing').textContent = maxSpacing.toFixed(2);
 
       const finalN = Math.max(N, gridN);
+      // Grid that holds finalN with aspect ~ L:W and spacing ≤ max
+      let cols2 = cols, rows2 = rows;
+      while (cols2 * rows2 < finalN) { if (L / cols2 >= W / rows2) cols2++; else rows2++; }
       document.getElementById('layoutNote').innerHTML = `
-        <strong>Layout Suggestion:</strong> ${cols} columns &times; ${rows} rows = ${gridN} luminaires. 
-        Spacing: ${gridSpacingL.toFixed(2)} m (L) &times; ${gridSpacingW.toFixed(2)} m (W). 
-        Max spacing for SHR ${maxSHR}: ${maxSpacing.toFixed(2)} m.<br>
-        <strong>NCC Section J6 check:</strong> ${((finalN*watts)/area).toFixed(1)} W/m&sup2; &mdash; compare against NCC illumination power density limits for the space type.
-        <br><em>Refer to AS/NZS 1680.1 cl. 3.2 for maintained illuminance requirements.</em>
+        <strong>Layout Suggestion:</strong> ${cols2} columns &times; ${rows2} rows = ${cols2 * rows2} luminaires (minimum by spacing: ${gridN}; by lumen method: ${N}). 
+        Spacing: ${(L / cols2).toFixed(2)} m (L) &times; ${(W / rows2).toFixed(2)} m (W). 
+        Max spacing for SHR ${maxSHR} &times; Hm ${H.toFixed(2)} m: ${maxSpacing.toFixed(2)} m. UF source: ${ufPts ? 'manufacturer table (interpolated)' : 'generic approximation'}.<br>
+<em>Refer to AS/NZS 1680.1 cl. 3.2 for maintained illuminance requirements.</em>
       `;
+      // NCC J6 check: IPD = W_total × adjustment factor / A
+      const ipd = finalN * watts * j6Adj / area;
+      const j6 = document.getElementById('j6Box');
+      if (isFinite(j6Lim) && j6Lim > 0) {
+        const ok = ipd <= j6Lim;
+        j6.className = ok ? 'pass-box' : 'fail-box';
+        j6.innerHTML = `<strong>NCC J6 IPD ${ok ? 'PASS' : 'FAIL'}:</strong> ${ipd.toFixed(2)} W/m&sup2; ${ok ? '&le;' : '&gt;'} limit ${j6Lim} W/m&sup2;` +
+          (j6Adj !== 1 ? ` (actual W &times; ${j6Adj})` : '') + `. Indicative check only &mdash; confirm space classification and adjustment factors against NCC Section J6 in force.`;
+      } else { j6.className = 'warn-box'; j6.innerHTML = 'Enter an NCC J6 IPD limit to check compliance.'; }
+
+      document.getElementById('layoutSvg').innerHTML = drawLayout(L, W, cols2, rows2);
+      const Uo = uniformity(L, W, H, cols2, rows2, lumens);
+      document.getElementById('uniformNote').innerHTML = `Grid ${cols2} &times; ${rows2} (${cols2 * rows2} luminaires), spacing ${(L / cols2).toFixed(2)} m &times; ${(W / rows2).toFixed(2)} m, half-spacing to walls (${(L / cols2 / 2).toFixed(2)} / ${(W / rows2 / 2).toFixed(2)} m).<br>
+        <strong>Estimated uniformity Uo = Emin/Eavg &asymp; ${Uo.toFixed(2)}</strong> ${Uo >= 0.6 ? '(typically acceptable)' : '<span style="color:var(--text-fail)">(low &mdash; consider closer spacing)</span>'}.<br>
+        <em>Direct component only, Lambertian (cosine) luminaires, task area 0.5 m in from walls; inter-reflections ignored so real Uo is usually higher. Indicative &mdash; verify with DIALux/Relux and photometric data.</em>`;
       document.getElementById('resultSection').style.display = 'block';
     }
   </script>

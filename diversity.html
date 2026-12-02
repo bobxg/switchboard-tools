@@ -19,10 +19,12 @@
         .load-table th, .load-table td { border: 1px solid var(--border-light); padding: 10px; text-align: left; }
         .load-table th { background: var(--accent); color: white; font-weight: bold; }
         .load-table tr:nth-child(even) { background: var(--bg-table-stripe); }
+        .load-table select { padding: 6px; background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border-input); }
         .load-table input { width: 80px; padding: 6px 8px; border: 1px solid var(--border-input); font-size: 0.95em; text-align: right; background: var(--bg-input); color: var(--text-primary); }
         @media print {
           .top-tabs, .calc-button, .sub-tabs { display: none !important; }
           .tab-panel { display: block !important; }
+          .btn-export, details, #panel-lookup, #panel-ref { display: none !important; }
         }
   </style>
 </head>
@@ -56,10 +58,6 @@
               <option value="va_method">VA per m&sup2; Method (Table C3)</option>
             </select>
           </div>
-          <div class="input-group">
-            <label for="voltage">Supply Voltage (V)</label>
-            <input type="number" id="voltage" value="230" />
-          </div>
         </div>
         <div id="factorDisplay"></div>
       </div>
@@ -67,29 +65,147 @@
 
     <div id="panel-calc" class="tab-panel">
       <div class="calc-section">
-        <h2>Diversified Demand Quick Calculator</h2>
+        <h2>Maximum Demand Calculator</h2>
         <div class="info-box">
-          Enter the connected loads and number of units/instances. The tool applies AS/NZS 3000 <a href="as3000viewer.html#cl-C1" target="_blank">Appendix C</a> diversity factors automatically.
+          Choose a method. The <strong>per-group Table C1</strong> method assesses each load group separately using the AS/NZS 3000:2018 <a href="as3000viewer.html#cl-C1" target="_blank">Table C1</a> rules (Col 2 single domestic; Cols 3&ndash;5 blocks of 2&ndash;5, 6&ndash;20, 21+ living units, per phase). The rule values are pre-filled as a summary of Table C1 &mdash; check them against your copy of the Standard and override where required.
         </div>
-        <div class="input-row">
+        <div class="input-row three">
           <div class="input-group">
             <label for="calcType">Calculation Type</label>
             <select id="calcType" onchange="updateCalcForm()">
-              <option value="multi_dwelling">Multiple Dwelling Units (Table C1 Cols 3&ndash;5)</option>
-              <option value="mixed_load">Mixed Load with Manual Diversity</option>
+              <option value="c1_groups">Per-group Table C1 (dwellings)</option>
+              <option value="mixed_load">Mixed building load schedule</option>
+              <option value="multi_dwelling">Quick estimate (averaged factors)</option>
             </select>
           </div>
           <div class="input-group">
-            <label for="numUnits">Number of Dwelling Units</label>
-            <input type="number" id="numUnits" value="20" min="1" />
+            <label for="phases">Supply</label>
+            <select id="phases">
+              <option value="3">3-phase 4-wire</option>
+              <option value="1">Single phase</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label for="calcVoltage">Phase-neutral voltage U<sub>0</sub> (V)</label>
+            <input type="number" id="calcVoltage" value="230" min="1" />
           </div>
         </div>
-        <div id="multiDwellingCalc">
+
+        <!-- Per-group C1 -->
+        <div id="c1GroupsCalc">
           <div class="input-row three">
+            <div class="input-group">
+              <label for="c1Units">Number of identical living units</label>
+              <input type="number" id="c1Units" value="24" min="1" step="1" />
+              <span style="font-size:0.8em;color:var(--text-secondary);">1 = single domestic (Col 2). Units are spread evenly across phases.</span>
+            </div>
+          </div>
+          <h3>Connected load per unit</h3>
+          <div style="overflow-x:auto;">
+          <table class="load-table" id="c1InputTable">
+            <thead><tr><th>Load group (Table C1)</th><th>Per unit</th><th>Unit</th></tr></thead>
+            <tbody>
+              <tr><td>A &mdash; Lighting points</td><td><input type="number" id="g_light" value="20" min="0"></td><td>points</td></tr>
+              <tr><td>B(i) &mdash; Socket-outlets &le;10 A</td><td><input type="number" id="g_so" value="24" min="0"></td><td>outlets</td></tr>
+              <tr><td>B(ii) &mdash; 15 A socket-outlets</td><td><input type="number" id="g_so15" value="0" min="0"></td><td>outlets</td></tr>
+              <tr><td>C &mdash; Cooking appliances</td><td><input type="number" id="g_cook" value="35" min="0" step="0.1"></td><td>A connected</td></tr>
+              <tr><td>D &mdash; A/C, space heating</td><td><input type="number" id="g_ac" value="15" min="0" step="0.1"></td><td>A connected</td></tr>
+              <tr><td>E &mdash; Storage water heater</td><td><input type="number" id="g_hw" value="0" min="0" step="0.1"></td><td>A connected</td></tr>
+              <tr><td>F &mdash; Other fixed (spa/pool, etc.)</td><td><input type="number" id="g_other" value="0" min="0" step="0.1"></td><td>A connected</td></tr>
+            </tbody>
+          </table>
+          </div>
+          <details style="margin:8px 0;">
+            <summary>Table C1 rule values used (editable)</summary>
+            <div style="overflow-x:auto;">
+            <table class="load-table" id="c1RuleTable">
+              <thead><tr><th>Group</th><th>Col 2 (single)</th><th>Col 3 (2&ndash;5 units)</th><th>Col 4 (6&ndash;20)</th><th>Col 5 (21+)</th></tr></thead>
+              <tbody></tbody>
+            </table>
+            </div>
+            <p style="font-size:0.85em;color:var(--text-secondary);">Per-phase basis. "N" = units on the phase. Values are a summary of AS/NZS 3000:2018 Table C1; confirm against the Standard.</p>
+          </details>
+          <h3>EV charging &amp; on-site generation allowance</h3>
+          <div class="input-row three">
+            <div class="input-group">
+              <label for="evCount">EV chargers (total)</label>
+              <input type="number" id="evCount" value="0" min="0" step="1" />
+            </div>
+            <div class="input-group">
+              <label for="evRating">Charger rating (A per phase)</label>
+              <input type="number" id="evRating" value="32" min="0" step="1" />
+              <span style="font-size:0.8em;color:var(--text-secondary);">Typical 7.4 kW 1-ph = 32 A; 11 kW 3-ph = 16 A/ph</span>
+            </div>
+            <div class="input-group">
+              <label for="evPhases">Charger type</label>
+              <select id="evPhases"><option value="1">Single phase (spread)</option><option value="3">Three phase</option></select>
+            </div>
+          </div>
+          <div class="input-row three">
+            <div class="input-group">
+              <label for="evDlm">Dynamic load management</label>
+              <select id="evDlm" onchange="document.getElementById('evDlmWrap').style.display=this.value==='1'?'':'none'">
+                <option value="0">No &mdash; full rating (100%)</option>
+                <option value="1">Yes &mdash; limited to DLM setpoint</option>
+              </select>
+            </div>
+            <div class="input-group" id="evDlmWrap" style="display:none;">
+              <label for="evDlmLimit">DLM setpoint for EV (A per phase)</label>
+              <input type="number" id="evDlmLimit" value="63" min="0" step="1" />
+            </div>
+            <div class="input-group">
+              <label for="evDiv">EV diversity factor (no DLM)</label>
+              <input type="number" id="evDiv" value="1.0" min="0" max="1" step="0.05" />
+              <span style="font-size:0.8em;color:var(--text-secondary);">AS/NZS 3000 Table C1 gives no EV diversity &mdash; use 1.0 unless the network allows less.</span>
+            </div>
+          </div>
+          <div class="input-row three">
+            <div class="input-group">
+              <label for="c1Common">Common area / central services (A per phase)</label>
+              <input type="number" id="c1Common" value="0" min="0" step="1" />
+              <span style="font-size:0.8em;color:var(--text-secondary);">Assess separately (e.g. mixed schedule) &mdash; added at 100%.</span>
+            </div>
+            <div class="input-group">
+              <label for="genOffset">Solar/battery offset (A per phase)</label>
+              <input type="number" id="genOffset" value="0" min="0" step="1" />
+              <span style="font-size:0.8em;color:var(--text-secondary);">Only if the network operator accepts it (most do not for MD &mdash; default 0).</span>
+            </div>
+          </div>
+          <button class="calc-button" onclick="calcC1Groups()">Calculate Maximum Demand</button>
+          <button class="btn-export" onclick="exportReportCSV()">Export CSV</button>
+          <button class="btn-export" onclick="printReport()">Print / PDF Report</button>
+          <div id="c1Result" style="display:none;"></div>
+        </div>
+
+        <!-- Mixed -->
+        <div id="mixedCalc" style="display:none;">
+          <p style="font-size:0.9em;">Add rows for each part of the building. Each row has its own diversity; the totals are summed in kVA. Area loads use VA/m&sup2; (Table C3-style typical values &mdash; override with your design figures). Motors use the full-load current of the largest plus diversity on the rest (C7/C8 approach).</p>
+          <div style="overflow-x:auto;">
+          <table class="load-table" id="mixedTable">
+            <thead><tr><th>Description</th><th>Type</th><th>Qty / Area</th><th>VA/m&sup2; or kVA each</th><th>Diversity</th><th>kVA</th><th></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          </div>
+          <button class="btn-export" onclick="addMixedRow()">+ Add row</button>
+          <button class="btn-export" onclick="addMixedRow({desc:'Dwellings (from C1 tab)',type:'dwell',qty:1,val:0,div:1})">+ Dwellings from C1 result</button>
+          <br>
+          <button class="calc-button" onclick="calcMixed()">Calculate Total</button>
+          <button class="btn-export" onclick="exportReportCSV()">Export CSV</button>
+          <button class="btn-export" onclick="printReport()">Print / PDF Report</button>
+          <div id="mixedResult" style="display:none;"></div>
+        </div>
+
+        <!-- Legacy quick -->
+        <div id="multiDwellingCalc" style="display:none;">
+          <div class="diversity-ref"><strong>Quick estimate only:</strong> applies an averaged interpolation factor to a single per-unit load. It is not the Table C1 method &mdash; use the per-group calculator for design.</div>
+          <div class="input-row three">
+            <div class="input-group">
+              <label for="numUnits">Number of Dwelling Units</label>
+              <input type="number" id="numUnits" value="20" min="1" />
+            </div>
             <div class="input-group">
               <label for="loadPerUnit">Load per Unit (A per phase)</label>
               <input type="number" id="loadPerUnit" value="40" min="1" step="1" />
-              <span style="font-size:0.8em;color:var(--text-secondary);">Single dwelling max demand from Table C1 Col 2</span>
             </div>
             <div class="input-group">
               <label for="commonArea">Common Area Load (A)</label>
@@ -284,7 +400,6 @@
       `;
     }
 
-    function updateCalcForm() { /* Future: toggle between multi-dwelling and mixed */ }
 
     // Build C1 reference table on load
     (function() {
@@ -296,6 +411,210 @@
         body.appendChild(tr);
       });
     })();
+
+
+    // ===== Per-group Table C1 calculator =====
+    // Rule per column: value per phase = a + b*N + p% * (N * connected per unit). N = living units on the phase.
+    // Col 2 lighting / socket-outlets use the point-count rules. Summary of AS/NZS 3000:2018 Table C1 - user editable.
+    const C1_GROUPS = [
+      { id:'light', name:'A Lighting', col2:'3 A for 1-20 points + 2 A per extra 20 (or part)', cols:[{a:6,b:0,p:0},{a:5,b:0.25,p:0},{a:0,b:0.5,p:0}] },
+      { id:'so',    name:'B(i) Socket-outlets <=10 A', col2:'10 A for 1-20 + 5 A per extra 20 (or part)', cols:[{a:10,b:5,p:0},{a:15,b:3.75,p:0},{a:50,b:1.9,p:0}] },
+      { id:'so15',  name:'B(ii) 15 A socket-outlets', col2:'10 A', cols:[{a:10,b:5,p:0},{a:15,b:3.75,p:0},{a:50,b:1.9,p:0}] },
+      { id:'cook',  name:'C Cooking', col2p:50, cols:[{a:15,b:0,p:0},{a:0,b:2.8,p:0},{a:0,b:2.8,p:0}] },
+      { id:'ac',    name:'D A/C & heating', col2p:75, cols:[{a:0,b:0,p:75},{a:0,b:0,p:75},{a:0,b:0,p:75}] },
+      { id:'hw',    name:'E Storage water heater', col2p:100, cols:[{a:0,b:6,p:0},{a:0,b:6,p:0},{a:100,b:0.8,p:0}] },
+      { id:'other', name:'F Other fixed (spa/pool)', col2p:75, cols:[{a:0,b:0,p:75},{a:0,b:0,p:75},{a:0,b:0,p:75}] }
+    ];
+    const C1_COL_NAMES = ['Col 2 (single domestic)','Col 3 (2-5 units)','Col 4 (6-20 units)','Col 5 (21+ units)'];
+    function esc(t){ return String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+    function num(id, def){ const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : (def === undefined ? NaN : def); }
+
+    function buildRuleTable(){
+      const body = document.querySelector('#c1RuleTable tbody');
+      body.innerHTML = C1_GROUPS.map((g,gi) => {
+        const c2 = g.col2 ? esc(g.col2) : `<input type="number" id="r_${gi}_2p" value="${g.col2p}" step="1"> %`;
+        const cols = g.cols.map((r,ci) => `<input type="number" id="r_${gi}_${ci}_a" value="${r.a}" step="0.05" title="Fixed A"> A + <input type="number" id="r_${gi}_${ci}_b" value="${r.b}" step="0.05" title="A per unit"> A&times;N + <input type="number" id="r_${gi}_${ci}_p" value="${r.p}" step="1" title="% of connected"> %`).join('</td><td style="white-space:nowrap;">');
+        return `<tr><td>${esc(g.name)}</td><td>${c2}</td><td style="white-space:nowrap;">${cols}</td></tr>`;
+      }).join('');
+    }
+    function pts(n, first, extra){ return n <= 0 ? 0 : first + extra * Math.ceil(Math.max(0, n - 20) / 20); }
+
+    let lastC1 = null, lastMixed = null, lastReport = null;
+
+    function c1Compute(){
+      const n = parseInt(document.getElementById('c1Units').value, 10);
+      const phases = parseInt(document.getElementById('phases').value, 10);
+      const U0 = num('calcVoltage');
+      if (!Number.isFinite(n) || n < 1 || !Number.isFinite(U0) || U0 <= 0) return { error: 'Enter at least 1 unit and a voltage &gt; 0 V.' };
+      const conn = { light:num('g_light',0), so:num('g_so',0), so15:num('g_so15',0), cook:num('g_cook',0), ac:num('g_ac',0), hw:num('g_hw',0), other:num('g_other',0) };
+      if (Object.values(conn).some(v => v < 0)) return { error: 'Connected loads must be non-negative.' };
+      const N = Math.ceil(n / phases);           // units on the most heavily loaded phase
+      const col = N <= 1 ? 0 : N <= 5 ? 1 : N <= 20 ? 2 : 3;
+      const rows = [];
+      let dwell = 0;
+      C1_GROUPS.forEach((g, gi) => {
+        const c = conn[g.id];
+        if (!c) return;
+        let a, ruleTxt;
+        if (col === 0) {
+          if (g.id === 'light') { a = pts(c, 3, 2); ruleTxt = g.col2; }
+          else if (g.id === 'so') { a = pts(c, 10, 5); ruleTxt = g.col2; }
+          else if (g.id === 'so15') { a = 10; ruleTxt = g.col2; }
+          else { const p = num(`r_${gi}_2p`, g.col2p); a = c * p / 100; ruleTxt = `${p}% of ${c} A`; }
+          a *= N; // N = 1
+        } else {
+          const ra = num(`r_${gi}_${col-1}_a`,0), rb = num(`r_${gi}_${col-1}_b`,0), rp = num(`r_${gi}_${col-1}_p`,0);
+          const connTotal = (g.id === 'light' || g.id === 'so' || g.id === 'so15') ? 0 : c * N;
+          a = ra + rb * N + rp / 100 * connTotal;
+          ruleTxt = `${ra} A + ${rb} A &times; ${N}` + (rp ? ` + ${rp}% &times; ${connTotal.toFixed(1)} A` : '');
+        }
+        dwell += a;
+        rows.push([g.name, g.id === 'light' || g.id === 'so' || g.id === 'so15' ? `${c} pts` : `${c} A`, ruleTxt, a]);
+      });
+      const common = num('c1Common', 0);
+      // EV
+      const evN = Math.max(0, Math.floor(num('evCount',0))), evI = num('evRating',0), evPh = parseInt(document.getElementById('evPhases').value,10);
+      const dlm = document.getElementById('evDlm').value === '1', evDiv = num('evDiv',1);
+      const evPerPhase = evPh === 3 || phases === 1 ? evN : Math.ceil(evN / phases);
+      let ev = evPerPhase * evI * (dlm ? 1 : evDiv), evNote = `${evPerPhase} charger(s)/phase &times; ${evI} A` + (dlm ? '' : ` &times; ${evDiv}`);
+      if (dlm) { const lim = num('evDlmLimit',0); if (ev > lim) { ev = lim; evNote += ` &rarr; capped by DLM at ${lim} A`; } }
+      const offset = num('genOffset',0);
+      const total = Math.max(0, dwell + common + ev - offset);
+      const kVA = phases * U0 * total / 1000;
+      return { n, N, phases, U0, col, rows, dwell, common, ev, evNote, offset, total, kVA };
+    }
+
+    const STD_CB = [16,20,25,32,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3200,4000];
+    function nextCB(I){ return STD_CB.find(r => r >= I) || null; }
+
+    function calcC1Groups(){
+      const r = c1Compute();
+      const div = document.getElementById('c1Result');
+      div.style.display = 'block';
+      if (r.error) { div.innerHTML = `<div class="info-box">${r.error}</div>`; return; }
+      lastC1 = r;
+      const cb = nextCB(r.total);
+      const VLL = r.phases === 3 ? r.U0 * Math.sqrt(3) : r.U0;
+      let html = `<div class="result-box"><h3>Maximum Demand &mdash; ${r.n} unit(s), ${r.phases === 3 ? '3-phase' : 'single phase'}</h3>
+        <div class="result-grid">
+          <div class="result-item"><div class="result-label">Units on max phase (N)</div><div class="result-value">${r.N}</div></div>
+          <div class="result-item"><div class="result-label">Table C1 column</div><div class="result-value">${C1_COL_NAMES[r.col].split(' (')[0]}</div></div>
+          <div class="result-item"><div class="result-label">Max demand per phase (A)</div><div class="result-value">${r.total.toFixed(1)}</div></div>
+          <div class="result-item"><div class="result-label">Total demand (kVA)</div><div class="result-value">${r.kVA.toFixed(1)}</div></div>
+        </div></div>
+        <div style="overflow-x:auto;"><table class="load-table"><thead><tr><th>Group</th><th>Connected / unit</th><th>Rule (${C1_COL_NAMES[r.col]})</th><th>A / phase</th></tr></thead><tbody>
+        ${r.rows.map(x => `<tr><td>${esc(x[0])}</td><td>${x[1]}</td><td>${x[2]}</td><td>${x[3].toFixed(1)}</td></tr>`).join('')}
+        <tr><td colspan="3"><strong>Dwelling subtotal</strong></td><td><strong>${r.dwell.toFixed(1)}</strong></td></tr>
+        ${r.common ? `<tr><td colspan="3">Common area / central services (100%)</td><td>${r.common.toFixed(1)}</td></tr>` : ''}
+        ${r.ev ? `<tr><td>EV charging</td><td colspan="2">${r.evNote}</td><td>${r.ev.toFixed(1)}</td></tr>` : ''}
+        ${r.offset ? `<tr><td colspan="3">Solar/battery offset (network approval required)</td><td>&minus;${r.offset.toFixed(1)}</td></tr>` : ''}
+        <tr><td colspan="3"><strong>Maximum demand per phase</strong></td><td><strong>${r.total.toFixed(1)}</strong></td></tr>
+        </tbody></table></div>
+        <div class="info-box" style="margin-top:12px;"><strong>Consumer mains:</strong> S = ${r.phases} &times; ${r.U0} V &times; ${r.total.toFixed(1)} A = <strong>${r.kVA.toFixed(1)} kVA</strong>${r.phases === 3 ? ` (equivalently &radic;3 &times; ${VLL.toFixed(0)} V &times; I)` : ''}.
+        Minimum main switch / protective device: <strong>${cb ? cb + ' A' : '&gt; 4000 A'}</strong> (next standard rating &ge; I<sub>B</sub>). Size consumer mains for I<sub>B</sub> = ${r.total.toFixed(1)} A per AS/NZS 3008.1.1 &mdash; <a href="cablesizing.html" target="_blank">Cable Sizing</a>.
+        <br>Units are assumed spread evenly across phases (round-robin); the most heavily loaded phase carries ${r.N} unit(s). ${r.n === 1 && r.phases === 3 ? 'Single dwelling on 3-phase: all load conservatively taken on one phase &mdash; balance by actual circuit allocation.' : ''}</div>`;
+      div.innerHTML = html;
+      lastReport = {
+        title: 'Maximum demand - AS/NZS 3000:2018 Appendix C, Table C1 (per load group)',
+        inputs: [['Living units', r.n], ['Supply', r.phases === 3 ? '3-phase' : '1-phase'], ['U0 (V)', r.U0], ['Units on max phase N', r.N], ['Table C1 column', C1_COL_NAMES[r.col]]],
+        headers: ['Item','Connected','Rule','A per phase'],
+        rows: r.rows.map(x => [x[0], x[1], strip(x[2]), x[3].toFixed(1)])
+          .concat([['Dwelling subtotal','','',r.dwell.toFixed(1)],['Common/central services','','100%',r.common.toFixed(1)],['EV charging','',strip(r.evNote),r.ev.toFixed(1)],['Solar/battery offset','','',(-r.offset).toFixed(1)],['Max demand per phase','','',r.total.toFixed(1)],['Total kVA','','',r.kVA.toFixed(1)],['Min protective device (A)','','',cb || '>4000']])
+      };
+      saveState();
+    }
+    function strip(h){ const d = document.createElement('div'); d.innerHTML = h; return d.textContent; }
+
+    // ===== Mixed building schedule =====
+    const MIX_TYPES = { area:'Floor area (VA/m²)', motor:'Motors (kVA each)', fixed:'Fixed load (kVA each)', dwell:'Dwellings (C1 result)' };
+    function addMixedRow(r){
+      r = r || { desc:'Office floor', type:'area', qty:500, val:40, div:0.8 };
+      const tb = document.querySelector('#mixedTable tbody');
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><input type="text" class="m-desc" style="width:140px;text-align:left;" value="${esc(r.desc)}"></td>
+        <td><select class="m-type">${Object.entries(MIX_TYPES).map(([k,v]) => `<option value="${k}"${k===r.type?' selected':''}>${v}</option>`).join('')}</select></td>
+        <td><input type="number" class="m-qty" value="${r.qty}" min="0"></td>
+        <td><input type="number" class="m-val" value="${r.val}" min="0" step="0.1"></td>
+        <td><input type="number" class="m-div" value="${r.div}" min="0" max="1" step="0.05"></td>
+        <td class="m-kva">&ndash;</td>
+        <td><button class="btn-export" onclick="this.closest('tr').remove(); saveState();" aria-label="Remove row">&times;</button></td>`;
+      tb.appendChild(tr);
+    }
+    function calcMixed(){
+      const phases = parseInt(document.getElementById('phases').value, 10), U0 = num('calcVoltage');
+      const div = document.getElementById('mixedResult');
+      div.style.display = 'block';
+      if (!(U0 > 0)) { div.innerHTML = '<div class="info-box">Enter a voltage &gt; 0 V.</div>'; return; }
+      const rows = []; let total = 0, warn = '';
+      document.querySelectorAll('#mixedTable tbody tr').forEach(tr => {
+        const desc = tr.querySelector('.m-desc').value, type = tr.querySelector('.m-type').value;
+        const q = parseFloat(tr.querySelector('.m-qty').value) || 0, v = parseFloat(tr.querySelector('.m-val').value) || 0;
+        const d = Math.min(1, Math.max(0, parseFloat(tr.querySelector('.m-div').value) || 0));
+        let kva = 0, basis = '';
+        if (type === 'area') { kva = q * v / 1000 * d; basis = `${q} m² × ${v} VA/m² × ${d}`; }
+        else if (type === 'fixed') { kva = q * v * d; basis = `${q} × ${v} kVA × ${d}`; }
+        else if (type === 'motor') { const n = Math.floor(q); kva = n > 0 ? v + (n - 1) * v * d : 0; basis = `largest ${v} kVA @100% + ${Math.max(0,n-1)} × ${v} kVA × ${d}`; }
+        else if (type === 'dwell') {
+          if (!lastC1) warn = 'Run the per-group Table C1 calculation first to use its result for dwelling rows.';
+          const k = lastC1 ? lastC1.kVA : 0; kva = k * d; basis = `C1 result ${k.toFixed(1)} kVA × ${d}`;
+        }
+        tr.querySelector('.m-kva').textContent = kva.toFixed(1);
+        total += kva; rows.push([desc, MIX_TYPES[type], basis, kva.toFixed(1)]);
+      });
+      const I = total * 1000 / (phases * U0), cb = nextCB(I);
+      lastMixed = { total, I };
+      div.innerHTML = `${warn ? `<div class="info-box">${warn}</div>` : ''}<div class="result-box"><h3>Mixed Building Maximum Demand</h3><div class="result-grid">
+        <div class="result-item"><div class="result-label">Total demand (kVA)</div><div class="result-value">${total.toFixed(1)}</div></div>
+        <div class="result-item"><div class="result-label">Current per phase (A)</div><div class="result-value">${I.toFixed(1)}</div></div>
+        <div class="result-item"><div class="result-label">Min main switch (A)</div><div class="result-value">${cb || '&gt;4000'}</div></div></div></div>
+        <div class="info-box" style="margin-top:12px;">I = S / (${phases === 3 ? '3 × U<sub>0</sub>' : 'U<sub>0</sub>'}) = ${(total*1000).toFixed(0)} VA / ${phases * U0} V, assuming balanced phases. Area-based VA/m² values are typical design figures, not Standard values &mdash; confirm with your design data. Size mains per AS/NZS 3008.1.1 &mdash; <a href="cablesizing.html" target="_blank">Cable Sizing</a>.</div>`;
+      lastReport = { title:'Maximum demand - mixed building load schedule (AS/NZS 3000 Appendix C)', inputs:[['Supply', phases===3?'3-phase':'1-phase'],['U0 (V)',U0]], headers:['Description','Type','Basis','kVA'],
+        rows: rows.map(r => r.map(String)).concat([['Total','','',total.toFixed(1)],['Current per phase (A)','','',I.toFixed(1)],['Min main switch (A)','','',String(cb || '>4000')]]) };
+      saveState();
+    }
+
+    // ===== Report / export =====
+    function exportReportCSV(){
+      if (!lastReport) { OmniToast.show('Calculate first', 'warn'); return; }
+      const rows = [['Report', lastReport.title, '', ''], ['Date', new Date().toISOString().slice(0,10), '', '']]
+        .concat(lastReport.inputs.map(i => [i[0], String(i[1]), '', ''])).concat([lastReport.headers]).concat(lastReport.rows);
+      OmniExport.toCSV(['Field','Value','',''], rows, 'max-demand');
+    }
+    function printReport(){
+      if (!lastReport) { OmniToast.show('Calculate first', 'warn'); return; }
+      window.print();
+    }
+
+    // ===== Save / restore (localStorage) =====
+    const STORE_KEY = 'omni-diversity-v1';
+    function saveState(){
+      try {
+        const ids = ['calcType','phases','calcVoltage','c1Units','g_light','g_so','g_so15','g_cook','g_ac','g_hw','g_other','c1Common','evCount','evRating','evPhases','evDlm','evDlmLimit','evDiv','genOffset'];
+        const st = { v: {}, mixed: [] };
+        ids.forEach(id => st.v[id] = document.getElementById(id).value);
+        document.querySelectorAll('#mixedTable tbody tr').forEach(tr => st.mixed.push({ desc: tr.querySelector('.m-desc').value, type: tr.querySelector('.m-type').value, qty: tr.querySelector('.m-qty').value, val: tr.querySelector('.m-val').value, div: tr.querySelector('.m-div').value }));
+        localStorage.setItem(STORE_KEY, JSON.stringify(st));
+      } catch (e) {}
+    }
+    function loadState(){
+      let st = null;
+      try { st = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) {}
+      if (st && st.v) Object.entries(st.v).forEach(([k,v]) => { const el = document.getElementById(k); if (el) el.value = v; });
+      if (st && Array.isArray(st.mixed) && st.mixed.length) st.mixed.forEach(addMixedRow);
+      else { addMixedRow(); addMixedRow({desc:'Retail tenancy',type:'area',qty:300,val:50,div:0.9}); addMixedRow({desc:'Lift & pump motors',type:'motor',qty:4,val:15,div:0.7}); addMixedRow({desc:'Car park lighting',type:'area',qty:2000,val:5,div:1}); }
+      document.getElementById('evDlmWrap').style.display = document.getElementById('evDlm').value === '1' ? '' : 'none';
+    }
+
+    function updateCalcForm(){
+      const t = document.getElementById('calcType').value;
+      document.getElementById('c1GroupsCalc').style.display = t === 'c1_groups' ? '' : 'none';
+      document.getElementById('mixedCalc').style.display = t === 'mixed_load' ? '' : 'none';
+      document.getElementById('multiDwellingCalc').style.display = t === 'multi_dwelling' ? '' : 'none';
+    }
+    buildRuleTable();
+    loadState();
+    updateCalcForm();
+    document.addEventListener('change', e => { if (e.target.closest('#c1GroupsCalc, #mixedCalc') || ['calcType','phases','calcVoltage'].includes(e.target.id)) saveState(); });
 
     // Show initial factors
     showFactors();

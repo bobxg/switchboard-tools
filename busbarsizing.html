@@ -5,31 +5,110 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Busbar Sizing - OMNI</title>
   <link rel="stylesheet" href="style.css" />
+  <style>
+    .bb-sub { margin: 18px 0 8px; font-size: 1rem; color: var(--text-heading3); }
+    .bb-hint { font-size: 0.8rem; color: var(--text-secondary); margin-top: 3px; }
+    .input-row > .input-group { min-width: 0; }
+    .input-group select, .input-group input { max-width: 100%; min-width: 0; }
+    #calcSheet { display: none; }
+    #calcSheet table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 11px; }
+    #calcSheet th, #calcSheet td { border: 1px solid #999; padding: 3px 6px; text-align: left; vertical-align: top; }
+    #calcSheet h2 { font-size: 16px; margin: 0 0 4px; }
+    #calcSheet h3 { font-size: 13px; margin: 10px 0 4px; }
+    .bb-ok { color: #166534; font-weight: bold; }
+    .bb-ng { color: #b91c1c; font-weight: bold; }
+    @media print {
+      body.bb-printing > *:not(#calcSheet) { display: none !important; }
+      body.bb-printing #calcSheet { display: block !important; color: #000; background: #fff; }
+    }
+  </style>
 </head>
 <body>
   <div class="top-tabs"></div>
   <div class="main-content">
     <h1>Busbar Sizing Calculator</h1>
-    <p>Size copper busbars per <strong>AS/NZS 61439</strong> (supersedes IEC 60439). Calculates current capacity, temperature rise, and short-circuit withstand.</p>
+    <p>Size copper or aluminium busbars for LV assemblies per <strong>AS/NZS 61439</strong> (supersedes IEC 60439). Calculates current capacity with installation derating, temperature rise, short-circuit thermal and electrodynamic withstand (IEC 60865-1), neutral/PE sizing, voltage drop and power loss.</p>
 
     <div class="calc-section">
       <h2>Busbar Parameters</h2>
-      <div class="info-box"><strong>AS/NZS 61439.1:</strong> Low-voltage switchgear and controlgear assemblies. Busbars must be rated for continuous current, short-time withstand current, and temperature rise limits.</div>
+      <div class="info-box"><strong>AS/NZS 61439.1:</strong> Low-voltage switchgear and controlgear assemblies. Busbars must be rated for continuous current, short-time withstand current, peak withstand current and temperature rise limits.</div>
       <div class="input-row three">
-        <div class="input-group"><label for="designCurrent">Design Current (A)</label><input type="number" id="designCurrent" value="1600" min="100" /></div>
-        <div class="input-group"><label for="faultCurrent">Prospective Fault Current (kA)</label><input type="number" id="faultCurrent" value="36" min="1" step="0.5" /></div>
+        <div class="input-group"><label for="designCurrent">Design Current (A)</label><input type="number" id="designCurrent" value="1600" min="1" /></div>
+        <div class="input-group"><label for="faultCurrent">Prospective Fault Current Ik (kA rms)</label><input type="number" id="faultCurrent" value="36" min="1" step="0.5" /></div>
         <div class="input-group"><label for="faultDuration">Fault Duration (s)</label>
           <select id="faultDuration"><option value="0.1">0.1 s</option><option value="0.3">0.3 s</option><option value="0.5">0.5 s</option><option value="1" selected>1.0 s</option><option value="3">3.0 s</option></select></div>
       </div>
       <div class="input-row three">
         <div class="input-group"><label for="barMaterial">Material</label>
-          <select id="barMaterial"><option value="copper" selected>Copper (ETP Cu)</option><option value="aluminium">Aluminium (EC grade)</option></select></div>
-        <div class="input-group"><label for="ambientTemp">Ambient Temperature (&deg;C)</label><input type="number" id="ambientTemp" value="40" min="20" max="55" /></div>
+          <select id="barMaterial"><option value="copper" selected>Copper, bare (ETP Cu)</option><option value="tinned">Copper, tin-plated</option><option value="aluminium">Aluminium (EC grade)</option></select></div>
+        <div class="input-group"><label for="ambientTemp">Ambient Temperature (&deg;C)</label><input type="number" id="ambientTemp" value="40" min="20" max="55" /><div class="bb-hint">20&ndash;55 &deg;C (air inside the enclosure)</div></div>
         <div class="input-group"><label for="maxTemp">Max Operating Temperature (&deg;C)</label>
           <select id="maxTemp"><option value="70">70&deg;C (standard)</option><option value="90">90&deg;C (silver-plated joints)</option><option value="105">105&deg;C (insulated bars)</option></select></div>
       </div>
+
+      <h3 class="bb-sub">Bar selection</h3>
+      <div class="input-row three">
+        <div class="input-group"><label for="selMode">Selection</label>
+          <select id="selMode"><option value="auto" selected>Auto (standard table)</option><option value="custom">Custom bar size</option></select></div>
+        <div class="input-group"><label for="custW">Custom width (mm)</label><input type="number" id="custW" value="100" min="5" /></div>
+        <div class="input-group"><label for="custT">Custom thickness (mm)</label><input type="number" id="custT" value="10" min="1" step="0.5" /></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="custN">Custom bars per phase</label><select id="custN"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
+        <div class="input-group"><label for="barGap">Gap between parallel bars (mm)</label><input type="number" id="barGap" value="10" min="1" /><div class="bb-hint">Typically = bar thickness</div></div>
+        <div class="input-group"><label for="proxOverride">Proximity factor override</label><input type="number" id="proxOverride" placeholder="auto" min="0.3" max="1" step="0.01" /><div class="bb-hint">Blank = generic 0.85 / 0.78 / 0.72 (gap &asymp; t)</div></div>
+      </div>
+
+      <h3 class="bb-sub">Enclosure &amp; installation derating</h3>
+      <div class="input-row three">
+        <div class="input-group"><label for="encl">Enclosure / ventilation</label>
+          <select id="encl"><option value="1.0">Open / free air (1.00)</option><option value="0.9" selected>Ventilated enclosure, IP2X–IP3X (0.90)</option><option value="0.8">Non-ventilated, IP4X (0.80)</option><option value="0.7">Sealed IP54 and above (0.70)</option></select></div>
+        <div class="input-group"><label for="orient">Bar orientation</label>
+          <select id="orient"><option value="1.0" selected>On edge, vertical/edgewise (1.00)</option><option value="0.85">Flat / horizontal (0.85)</option></select></div>
+        <div class="input-group"><label for="finish">Surface finish</label>
+          <select id="finish"><option value="1.0" selected>Bare / plated (1.00)</option><option value="1.12">Painted, matt dark (1.12)</option></select></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="skinApply">AC skin effect (50 Hz)</label>
+          <select id="skinApply"><option value="no" selected>Table already AC rated &ndash; info only</option><option value="yes">Apply 1/&radic;(Rac/Rdc) to rating</option></select></div>
+        <div class="input-group"><label for="userFactor">Additional user factor</label><input type="number" id="userFactor" value="1.0" min="0.3" max="1.5" step="0.01" /></div>
+        <div class="input-group"><label for="harm3">3rd-harmonic content (% of fundamental)</label><input type="number" id="harm3" value="15" min="0" max="100" /></div>
+      </div>
+      <div class="bb-hint">Derating factors are generic/typical values in the style of DIN 43671 / IEC TR 60890 practice, not manufacturer data. Override with the switchboard manufacturer's verified (type-tested) data where available.</div>
+
+      <h3 class="bb-sub">Electrodynamic check (IEC 60865-1)</h3>
+      <div class="input-row three">
+        <div class="input-group"><label for="xr">X/R ratio at fault point</label><input type="number" id="xr" placeholder="auto (AS/NZS 61439.1 Table 7)" min="0.1" step="0.1" /></div>
+        <div class="input-group"><label for="phaseSpacing">Phase centre spacing a (mm)</label><input type="number" id="phaseSpacing" value="100" min="10" /></div>
+        <div class="input-group"><label for="arrange">Phase arrangement</label>
+          <select id="arrange"><option value="flat" selected>Flat faces facing (force across thickness)</option><option value="edge">Edges facing, bars in one plane (force across width)</option></select></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="supSpan">Proposed support span l (mm)</label><input type="number" id="supSpan" value="400" min="50" /></div>
+        <div class="input-group"><label for="beam">Support type</label>
+          <select id="beam"><option value="0.73" selected>Continuous, &ge;3 supports (&beta;=0.73)</option><option value="1.0">Single span, simply supported (&beta;=1.0)</option><option value="0.5">Single span, both ends fixed (&beta;=0.5)</option></select></div>
+        <div class="input-group"><label for="rp02">Yield stress Rp0.2 (MPa)</label><input type="number" id="rp02" placeholder="auto: Cu 200 / Al 80" min="10" /><div class="bb-hint">Typical half-hard values &ndash; check supplier cert.</div></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="insRating">Support insulator rating (N, optional)</label><input type="number" id="insRating" placeholder="e.g. 8000" min="0" /></div>
+      </div>
+
+      <h3 class="bb-sub">Voltage drop, losses &amp; earthing</h3>
+      <div class="input-row three">
+        <div class="input-group"><label for="busLen">Bus length (m)</label><input type="number" id="busLen" value="3" min="0.1" step="0.1" /></div>
+        <div class="input-group"><label for="pf">Power factor cos&phi;</label><input type="number" id="pf" value="0.9" min="0.1" max="1" step="0.01" /></div>
+        <div class="input-group"><label for="voltage">Line voltage (V)</label><input type="number" id="voltage" value="400" min="100" /></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="efCurrent">Earth fault current (kA)</label><input type="number" id="efCurrent" placeholder="= Ik" min="0.1" step="0.1" /></div>
+        <div class="input-group"><label for="efTime">Earth fault clearing time (s)</label><input type="number" id="efTime" placeholder="= fault duration" min="0.01" step="0.01" /></div>
+        <div class="input-group"><label for="peCond">PE bar condition (k factor)</label>
+          <select id="peCond"><option value="normal" selected>Bare, normal conditions (Cu 159 / Al 105)</option><option value="restricted">Bare, visible &amp; restricted area (Cu 228 / Al 125)</option><option value="fire">Bare, fire risk (Cu 138 / Al 91)</option></select></div>
+      </div>
+
       <button class="calc-button" onclick="calculate()">Size Busbar</button>
       <button class="btn-export" onclick="exportBusbarResult()">Export Busbar Result as CSV</button>
+      <button class="btn-export" onclick="printCalcSheet()">Print Calc Sheet</button>
     </div>
 
     <div id="resultSection" style="display:none;">
@@ -38,19 +117,24 @@
         <div class="result-grid">
           <div class="result-item"><div class="result-label">Busbar Size</div><div class="result-value" id="resSize">&mdash;</div></div>
           <div class="result-item"><div class="result-label">Bars per Phase</div><div class="result-value" id="resBarsPerPhase">&mdash;</div></div>
-          <div class="result-item"><div class="result-label">Continuous Rating</div><div class="result-value" id="resRating">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Derated Continuous Rating</div><div class="result-value" id="resRating">&mdash;</div></div>
           <div class="result-item"><div class="result-label">Temp Rise (&#916;T est.)</div><div class="result-value" id="resTempRise">&mdash;</div></div>
           <div class="result-item"><div class="result-label">SC Withstand (kA @ fault duration)</div><div class="result-value" id="resSC">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Peak current ip</div><div class="result-value" id="resIpk">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Max support span</div><div class="result-value" id="resSpan">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Neutral / PE bar</div><div class="result-value" id="resNPE">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Voltage drop</div><div class="result-value" id="resVD">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Power loss (3 phases)</div><div class="result-value" id="resLoss">&mdash;</div></div>
         </div>
       </div>
       <div id="notes"></div>
     </div>
 
     <div class="calc-section">
-      <h2>Standard Copper Busbar Current Ratings</h2>
-      <div class="info-box">Ratings based on a single vertical bar, 40&deg;C ambient, 70&deg;C max temperature (30&deg;C rise), natural convection. For multiple bars per phase, apply derating factor for proximity (~0.85 for 2 bars, ~0.78 for 3 bars).</div>
+      <h2 id="tableTitle">Standard Copper Busbar Current Ratings</h2>
+      <div class="info-box" id="tableInfo">Base ratings for a single vertical bar, 40&deg;C ambient, 30&deg;C rise, natural convection, bare (typical DIN 43671-style values). Aluminium values are derived as copper &times; &radic;(&rho;Cu/&rho;Al) &asymp; 0.78. Columns at right apply your current temperature and installation derating.</div>
       <div style="overflow-x:auto;"><table class="ref-table" id="ratingTable">
-        <thead><tr><th>Width &times; Thickness (mm)</th><th>Cross Section (mm&sup2;)</th><th>Rating @ 30&deg;C Rise (A)</th><th>SC Withstand (kA/1s)</th><th>Weight (kg/m)</th></tr></thead>
+        <thead><tr><th>Width &times; Thickness (mm)</th><th>Cross Section (mm&sup2;)</th><th>Base Rating (A)</th><th>Derated Rating (A)</th><th>SC Withstand (kA/1s)</th><th>Weight (kg/m)</th></tr></thead>
         <tbody></tbody>
       </table></div>
     </div>
@@ -60,18 +144,21 @@
       <div class="info-box">
         <strong>Busbar design considerations per AS/NZS 61439:</strong>
         <ul>
-          <li><strong>Temperature rise:</strong> Max 70&deg;C for tin-plated joints, 90&deg;C for silver-plated joints, 105&deg;C for insulated bars (above 40&deg;C ambient)</li>
-          <li><strong>Short-circuit:</strong> Busbar must withstand Icw (rated short-time withstand current) for rated duration. thermal (adiabatic) k &asymp; 143 A&middot;&#8730;s/mm&sup2; copper, 94 A&middot;&#8730;s/mm&sup2; aluminium (I = k&middot;A/&#8730;t)</li>
-          <li><strong>Electrodynamic forces:</strong> For fault currents >25 kA, verify busbar support spacing for electromagnetic forces: F = 0.2 &times; Ipk&sup2; &times; L / d (N/m)</li>
-          <li><strong>Voltage drop:</strong> Busbar voltage drop = I &times; (R&times;cos &#966; + X&times;sin &#966;) &times; L. Typically negligible for short bus lengths</li>
-          <li><strong>Earth bar:</strong> Size earth busbar for at least 50% of phase busbar cross-section (AS/NZS 3000)</li>
-          <li><strong>Neutral bar:</strong> Full-size neutral for harmonic-rich loads (3rd harmonic). Can be 50% of phase for linear balanced loads</li>
+          <li><strong>Temperature rise:</strong> Max 70&deg;C for tin-plated joints, 90&deg;C for silver-plated joints, 105&deg;C for insulated bars (above 40&deg;C ambient). Rating scales as (&Delta;T/30)<sup>0.61</sup> (DIN 43671 practice).</li>
+          <li><strong>Short-circuit (thermal):</strong> I = k&middot;A/&#8730;t, adiabatic k &asymp; 143 A&middot;&#8730;s/mm&sup2; copper, 94 A&middot;&#8730;s/mm&sup2; aluminium.</li>
+          <li><strong>Electrodynamic forces (IEC 60865-1):</strong> ip = &kappa;&middot;&#8730;2&middot;Ik with &kappa; = 1.02 + 0.98e<sup>&minus;3R/X</sup> (IEC 60909-0), or n-factor of AS/NZS 61439.1 Table 7. Force on centre phase F&prime; = (&mu;0/2&pi;)&middot;(&#8730;3/2)&middot;ip&sup2;/a; bending stress &sigma; = &beta;&middot;F&prime;&middot;l&sup2;/(8Z) &le; q&middot;Rp0.2 with q = 1.5 (rectangular section). Effective spacing taken as centre spacing (no k12 correction) &ndash; verify with type-tested data.</li>
+          <li><strong>Voltage drop:</strong> &Delta;V = &#8730;3&middot;I&middot;L&middot;(Rac&middot;cos &#966; + X&middot;sin &#966;). Rac uses IEC 60287-1-1 skin-effect approximation (conservative for flat bars); X from GMD/GMR of the bar group.</li>
+          <li><strong>PE bar:</strong> Larger of the adiabatic size S = I&#8730;t/k (AS/NZS 3000 cl. 5.3.3 / IEC 60364-5-54) and AS/NZS 61439.1 cl. 8.4.3.2.2 Table 5 proportion of phase size.</li>
+          <li><strong>Neutral bar:</strong> Triplen current I<sub>N</sub>/I<sub>ph</sub> = 3h<sub>3</sub>/&#8730;(1+h<sub>3</sub>&sup2;). Not less than 50% of phase (AS/NZS 61439.1 cl. 8.6.1) and full size where triplen harmonics are significant (AS/NZS 3000 cl. 3.5.2).</li>
         </ul>
       </div>
     </div>
   </div>
+
+  <div id="calcSheet"></div>
+
   <script>
-    // Standard copper busbar sizes [width mm, thickness mm, rating A @ 30&deg;C rise single bar vertical]
+    // Standard copper busbar sizes [width mm, thickness mm, rating A @ 30°C rise single bar vertical, bare]
     const copperBars = [
       { w: 15, t: 3, rating: 80 },
       { w: 20, t: 3, rating: 115 },
@@ -95,109 +182,247 @@
       { w: 200, t: 10, rating: 1830 },
     ];
 
-    const aluminiumFactor = 0.6; // Aluminium rating &#8776; 60% of copper
+    const MAT = {
+      copper:    { name: 'bare copper',   rho20: 1.724e-8, alpha: 0.00393, dens: 8.89, kSC: 143, kPE: { normal: 159, restricted: 228, fire: 138 }, rp: 200, base: 1.0 },
+      tinned:    { name: 'tinned copper', rho20: 1.724e-8, alpha: 0.00393, dens: 8.89, kSC: 143, kPE: { normal: 159, restricted: 228, fire: 138 }, rp: 200, base: 1.0 },
+      aluminium: { name: 'aluminium',     rho20: 2.826e-8, alpha: 0.00403, dens: 2.70, kSC: 94,  kPE: { normal: 105, restricted: 125, fire: 91 },  rp: 80,  base: Math.sqrt(1.724 / 2.826) },
+    };
+    const PROX = [1.0, 0.85, 0.78, 0.72];
+    let lastCalc = null;
 
     function barArea(bar) { return bar.w * bar.t; }
     function scWithstand(area_mm2, material, duration) {
-      // Copper: 13 A/mm&sup2;/&#8730;s (from IEC 61439 / IEEE)
-      // Aluminium: 8.5 A/mm&sup2;/&#8730;s
-      const k = material === 'copper' ? 143 : 94; // A.s^0.5/mm2 adiabatic, bare bar ~70->~250C
-      return (k * area_mm2) / (Math.sqrt(duration) * 1000); // kA
+      return (MAT[material].kSC * area_mm2) / (Math.sqrt(duration) * 1000); // kA
     }
+    // Custom bars: I = K·A^0.5·p^0.39 (Melsom-Booth form), K fitted to the copper table
+    const fitK = (function () {
+      let s = 0;
+      copperBars.forEach(b => { s += Math.log(b.rating / (Math.sqrt(b.w * b.t) * Math.pow(2 * (b.w + b.t), 0.39))); });
+      return Math.exp(s / copperBars.length);
+    })();
+    function customBaseRating(w, t) { return fitK * Math.sqrt(w * t) * Math.pow(2 * (w + t), 0.39); }
 
+    function rdcPerM(area_mm2, mat, temp) { return MAT[mat].rho20 * (1 + MAT[mat].alpha * (temp - 20)) / (area_mm2 * 1e-6); }
+    function skinYs(rdc) { const x2 = 8 * Math.PI * 50 * 1e-7 / rdc; const x4 = x2 * x2; return x4 / (192 + 0.8 * x4); }
+    function v(id) { return document.getElementById(id).value; }
+    function num(id) { return parseFloat(v(id)); }
+
+
+    function clearResults() {
+      document.getElementById('resultSection').style.display = 'none';
+      document.getElementById('notes').innerHTML = '';
+      document.getElementById('resSize').textContent = '—';
+      lastCalc = null;
+    }
+    function fail(msg) { clearResults(); OmniToast.show(msg, 'warn'); }
 
     function exportBusbarResult() {
-      var rb = document.getElementById('resSize');
-      if (!rb || rb.textContent === '\u2014') { OmniToast.show('Calculate first', 'warn'); return; }
-      OmniExport.toCSV(['Parameter','Value'],[
-        ['Busbar Size', document.getElementById('resSize').textContent],
-        ['Bars per Phase', document.getElementById('resBarsPerPhase').textContent],
-        ['Rating (A)', document.getElementById('resRating').textContent],
-        ['Temp Rise (C)', document.getElementById('resTempRise').textContent],
-        ['SC Withstand (kA @ ' + document.getElementById('faultDuration').value + ' s)', document.getElementById('resSC').textContent]
-      ], 'busbar-sizing');
+      if (!lastCalc) { OmniToast.show('Calculate first', 'warn'); return; }
+      OmniExport.toCSV(['Parameter', 'Value'], lastCalc.rows, 'busbar-sizing');
     }
+
     function calculate() {
-      const designA = parseFloat(document.getElementById('designCurrent').value);
-      const faultKA = parseFloat(document.getElementById('faultCurrent').value);
-      const faultDur = parseFloat(document.getElementById('faultDuration').value);
-      const material = document.getElementById('barMaterial').value;
-      const ambTemp = parseFloat(document.getElementById('ambientTemp').value);
-      const maxTemp = parseFloat(document.getElementById('maxTemp').value);
+      const designA = num('designCurrent');
+      const faultKA = num('faultCurrent');
+      const faultDur = num('faultDuration');
+      const material = v('barMaterial');
+      const M = MAT[material];
+      const ambTemp = num('ambientTemp');
+      const maxTemp = num('maxTemp');
 
-      if (!(designA > 0) || !(faultKA > 0) || !isFinite(ambTemp)) { OmniToast.show('Enter a positive design current, fault current and an ambient temperature', 'warn'); return; }
-      if (ambTemp >= maxTemp) { OmniToast.show('Ambient temperature must be below max operating temperature', 'warn'); return; }
+      if (!(designA > 0) || !(faultKA > 0) || !isFinite(ambTemp)) return fail('Enter a positive design current, fault current and an ambient temperature');
+      if (ambTemp < 20 || ambTemp > 55) return fail('Ambient temperature must be between 20 and 55 °C');
+      if (ambTemp >= maxTemp) return fail('Ambient temperature must be below max operating temperature');
+      const userF = num('userFactor');
+      if (!(userF > 0)) return fail('Additional user factor must be positive');
+      const proxO = v('proxOverride') === '' ? null : num('proxOverride');
+      if (proxO !== null && !(proxO > 0 && proxO <= 1)) return fail('Proximity factor override must be between 0 and 1');
+      const mode = v('selMode');
+      const cW = num('custW'), cT = num('custT'), cN = parseInt(v('custN'), 10);
+      if (mode === 'custom' && !(cW > 0 && cT > 0)) return fail('Enter a positive custom bar width and thickness');
+      const gap = num('barGap');
+      if (!(gap > 0)) return fail('Gap between parallel bars must be positive');
+
       const tempRiseAllowed = maxTemp - ambTemp;
-      const matFactor = material === 'copper' ? 1.0 : aluminiumFactor;
-      // Temp rise correction: rating &#8733; &#8730;(&#916;T_actual / &#916;T_ref)
-      const tempFactor = Math.sqrt(tempRiseAllowed / 30);
+      const tempFactor = Math.pow(tempRiseAllowed / 30, 0.61);
+      const enclF = num('encl'), orientF = num('orient'), finishF = num('finish');
+      const skinApply = v('skinApply') === 'yes';
+      const instF = enclF * orientF * finishF * userF;
+      const prox = n => n === 1 ? 1.0 : (proxO !== null ? proxO : PROX[n - 1]);
+      const opT = maxTemp; // design at limit temperature for Rac
+      const skinF = bar => skinApply ? 1 / Math.sqrt(1 + skinYs(rdcPerM(barArea(bar), material, opT))) : 1;
+      const baseRating = bar => (bar.custom ? customBaseRating(bar.w, bar.t) : bar.rating) * M.base;
+      const unitRating = bar => baseRating(bar) * tempFactor * instF * skinF(bar);
+      const cfgRating = (bar, n) => unitRating(bar) * n * prox(n);
 
-      // Try single bar first, then 2 bars, then 3
-      let selectedBar = null;
-      let numBars = 1;
-      let totalRating = 0;
-
-      for (let n = 1; n <= 4; n++) {
-        const proxFactor = n === 1 ? 1.0 : n === 2 ? 0.85 : n === 3 ? 0.78 : 0.72;
-        for (const bar of copperBars) {
-          const rating = bar.rating * matFactor * tempFactor * n * proxFactor;
-          const sc = scWithstand(barArea(bar) * n, material, faultDur);
-          if (rating >= designA && sc >= faultKA) {
-            selectedBar = bar;
-            numBars = n;
-            totalRating = rating;
-            break;
+      let selectedBar = null, numBars = 1, totalRating = 0, noFit = false;
+      if (mode === 'custom') {
+        selectedBar = { w: cW, t: cT, custom: true };
+        numBars = cN;
+        totalRating = cfgRating(selectedBar, numBars);
+      } else {
+        for (let n = 1; n <= 4 && !selectedBar; n++) {
+          for (const bar of copperBars) {
+            if (cfgRating(bar, n) >= designA && scWithstand(barArea(bar) * n, material, faultDur) >= faultKA) {
+              selectedBar = bar; numBars = n; totalRating = cfgRating(bar, n); break;
+            }
           }
         }
-        if (selectedBar) break;
-      }
-
-      if (!selectedBar) {
-        selectedBar = copperBars[copperBars.length - 1];
-        numBars = 4;
-        totalRating = selectedBar.rating * matFactor * tempFactor * numBars * 0.72;
+        if (!selectedBar) {
+          noFit = true;
+          selectedBar = copperBars[copperBars.length - 1]; numBars = 4;
+          totalRating = cfgRating(selectedBar, 4);
+        }
       }
 
       const area = barArea(selectedBar) * numBars;
       const sc = scWithstand(area, material, faultDur);
-      const tempRise = tempRiseAllowed * Math.pow(designA / totalRating, 2);
+      const ratingOK = totalRating >= designA;
+      const tempRise = tempRiseAllowed * Math.pow(designA / totalRating, 1 / 0.61);
+      const barLabel = (numBars > 1 ? numBars + '× ' : '') + selectedBar.w + '×' + selectedBar.t + ' mm';
 
-      const barLabel = numBars > 1 ? `${numBars}&times; ${selectedBar.w}&times;${selectedBar.t}` : `${selectedBar.w}&times;${selectedBar.t}`;
+      // ---- Electrodynamic (IEC 60865-1 / IEC 60909-0) ----
+      const xrIn = v('xr') === '' ? null : num('xr');
+      let kappa, kappaSrc;
+      if (xrIn !== null && xrIn > 0) { kappa = 1.02 + 0.98 * Math.exp(-3 / xrIn); kappaSrc = 'κ = 1.02 + 0.98e^(−3R/X), X/R = ' + xrIn + ' (IEC 60909-0 eq. 55)'; }
+      else {
+        const nf = faultKA <= 5 ? 1.5 : faultKA <= 10 ? 1.7 : faultKA <= 20 ? 2.0 : faultKA <= 50 ? 2.1 : 2.2;
+        kappa = nf / Math.SQRT2; kappaSrc = 'n = ' + nf + ' per AS/NZS 61439.1 Table 7';
+      }
+      const ip = kappa * Math.SQRT2 * faultKA * 1000; // A
+      const a = num('phaseSpacing') / 1000, span = num('supSpan') / 1000, beta = num('beam');
+      if (!(a > 0) || !(span > 0)) return fail('Enter positive phase spacing and support span');
+      const rp = v('rp02') === '' ? M.rp : num('rp02');
+      if (!(rp > 0)) return fail('Yield stress must be positive');
+      const Fp = 2e-7 * (Math.sqrt(3) / 2) * ip * ip / a; // N/m on centre conductor
+      const wM = selectedBar.w / 1000, tM = selectedBar.t / 1000;
+      const Z1 = v('arrange') === 'flat' ? wM * tM * tM / 6 : tM * wM * wM / 6; // m^3
+      const Z = Z1 * numBars; // conservative: sub-conductors bend independently
+      const sigma = beta * Fp * span * span / (8 * Z) / 1e6; // MPa
+      const sigAllow = 1.5 * rp;
+      const spanMax = Math.sqrt(8 * Z * sigAllow * 1e6 / (beta * Fp)); // m
+      const alphaSup = beta === 0.73 ? 1.1 : 0.5;
+      const Fsup = alphaSup * Fp * span; // N (Vf·Vr = 1 conservative)
+      const insR = v('insRating') === '' ? null : num('insRating');
+      const stressOK = sigma <= sigAllow;
 
-      document.getElementById('resSize').textContent = barLabel.replace(/&times;/g, '\u00D7') + ' mm';
+      // ---- Neutral & PE ----
+      const h3 = Math.max(0, num('harm3') || 0) / 100;
+      const inRatio = 3 * h3 / Math.sqrt(1 + h3 * h3);
+      const inReq = designA * Math.max(0.5, inRatio);
+      const nRule = inRatio > 0.5 ? (inRatio > 1 ? 'oversized neutral (triplen I_N > I_ph)' : 'triplen current governs') : '50% minimum (AS/NZS 61439.1 cl. 8.6.1)';
+      const pickBar = (Ireq, maxN) => {
+        for (let n = 1; n <= maxN; n++) for (const bar of copperBars) { if (cfgRating(bar, n) >= Ireq) return { bar, n, A: barArea(bar) * n }; }
+        return null;
+      };
+      let nBar = h3 >= 0.15 || inRatio >= 1 ? null : pickBar(inReq, numBars);
+      if (h3 >= 0.15 && inRatio < 1) nBar = { bar: selectedBar, n: numBars, A: area, full: true };
+      if (!nBar) nBar = pickBar(inReq, 4);
+      const efKA = v('efCurrent') === '' ? faultKA : num('efCurrent');
+      const efT = v('efTime') === '' ? faultDur : num('efTime');
+      if (!(efKA > 0) || !(efT > 0)) return fail('Earth fault current and time must be positive');
+      const kPE = M.kPE[v('peCond')];
+      const peAdiab = efKA * 1000 * Math.sqrt(efT) / kPE;
+      const S = area;
+      const peTable = S <= 16 ? S : S <= 35 ? 16 : S <= 400 ? S / 2 : S <= 800 ? 200 : S / 4;
+      const peReq = Math.max(peAdiab, peTable);
+      let peBar = null;
+      for (const bar of copperBars) if (barArea(bar) >= peReq) { peBar = bar; break; }
+
+      // ---- VD & losses ----
+      const L = num('busLen'), pf = num('pf'), U = num('voltage');
+      if (!(L > 0) || !(pf > 0 && pf <= 1) || !(U > 0)) return fail('Enter positive bus length, voltage and power factor 0–1');
+      const opTemp = ambTemp + Math.min(tempRise, tempRiseAllowed * 3);
+      const rdc1 = rdcPerM(barArea(selectedBar), material, opTemp);
+      const ys = skinYs(rdc1);
+      const rac = rdc1 * (1 + ys) / (numBars * prox(numBars)); // proximity crowding reflected as extra resistance
+      const bundleT = numBars * selectedBar.t + (numBars - 1) * gap;
+      const gmr = 0.2235 * (selectedBar.w + bundleT) / 1000;
+      const gmd = a * Math.cbrt(2);
+      const X = 2 * Math.PI * 50 * 2e-7 * Math.log(gmd / gmr);
+      const sinp = Math.sqrt(1 - pf * pf);
+      const vd = Math.sqrt(3) * designA * L * (rac * pf + X * sinp);
+      const vdPct = vd / U * 100;
+      const lossPerM = 3 * designA * designA * rac;
+
+      // ---- Output ----
+      document.getElementById('resSize').textContent = noFit ? 'No standard fit' : barLabel;
       document.getElementById('resBarsPerPhase').textContent = numBars;
       document.getElementById('resRating').textContent = Math.round(totalRating) + ' A';
-      document.getElementById('resTempRise').textContent = tempRise.toFixed(0) + '\u00B0C';
+      document.getElementById('resTempRise').textContent = ratingOK ? tempRise.toFixed(0) + '°C' : '> ' + tempRiseAllowed + '°C limit';
       document.getElementById('resSC').textContent = sc.toFixed(1) + ' kA';
+      document.getElementById('resIpk').textContent = (ip / 1000).toFixed(1) + ' kA';
+      document.getElementById('resSpan').textContent = Math.round(spanMax * 1000) + ' mm';
+      document.getElementById('resNPE').textContent = 'N ' + (nBar ? Math.round(nBar.A) : '?') + ' / PE ' + Math.ceil(peReq) + ' mm²';
+      document.getElementById('resVD').textContent = vd.toFixed(2) + ' V (' + vdPct.toFixed(2) + '%)';
+      document.getElementById('resLoss').textContent = lossPerM.toFixed(0) + ' W/m · ' + (lossPerM * L).toFixed(0) + ' W';
 
       let notes = '';
-      if (totalRating >= designA) {
-        notes += `<div class="pass-box"><strong>&#10003; Current capacity OK.</strong> Selected ${barLabel} mm ${material} &mdash; rated ${Math.round(totalRating)} A &#8805; design ${designA} A (${(designA/totalRating*100).toFixed(0)}% utilisation).</div>`;
-      } else {
-        notes += `<div class="fail-box"><strong>&#9888; Underrated.</strong> Maximum available configuration only provides ${Math.round(totalRating)} A. Consider parallel busbars or larger enclosure.</div>`;
-      }
-      if (sc >= faultKA) {
-        notes += `<div class="pass-box"><strong>&#10003; Short-circuit withstand OK.</strong> ${sc.toFixed(1)} kA for ${faultDur}s &#8805; prospective ${faultKA} kA.</div>`;
-      } else {
-        notes += `<div class="fail-box"><strong>&#9888; Insufficient SC withstand.</strong> ${sc.toFixed(1)} kA < ${faultKA} kA for ${faultDur}s. Increase busbar cross-section or reduce fault clearance time.</div>`;
-      }
-      notes += `<div class="info-box"><strong>Earth bus:</strong> Minimum ${Math.round(area*0.5)} mm&sup2; (50% of phase). <strong>Neutral bus:</strong> ${Math.round(area)} mm&sup2; (full size recommended for harmonic loads).</div>`;
-
+      if (noFit) notes += `<div class="fail-box"><strong>&#9888; No standard configuration fits.</strong> Even 4&times; 200&times;10 mm ${M.name} gives only ${Math.round(totalRating)} A / ${sc.toFixed(1)} kA after derating. Use a custom section, busway (tested busbar trunking system), reduce enclosure derating (ventilation) or split the load.</div>`;
+      else if (ratingOK) notes += `<div class="pass-box"><strong>&#10003; Current capacity OK.</strong> ${barLabel} ${M.name} &mdash; derated ${Math.round(totalRating)} A &#8805; design ${designA} A (${(designA / totalRating * 100).toFixed(0)}% utilisation).</div>`;
+      else notes += `<div class="fail-box"><strong>&#9888; Underrated.</strong> ${barLabel} provides only ${Math.round(totalRating)} A after derating (design ${designA} A).</div>`;
+      notes += `<div class="info-box"><strong>Derating applied:</strong> temperature (${tempRiseAllowed}/30)<sup>0.61</sup> = ${tempFactor.toFixed(3)} &middot; enclosure ${enclF.toFixed(2)} &middot; orientation ${orientF.toFixed(2)} &middot; finish ${finishF.toFixed(2)} &middot; user ${userF.toFixed(2)} &middot; proximity ${prox(numBars).toFixed(2)}${skinApply ? ' &middot; skin ' + skinF(selectedBar).toFixed(3) : ''}${material === 'aluminium' ? ' &middot; Al/Cu ' + M.base.toFixed(3) : ''}${selectedBar.custom ? '. Custom bar base rating ' + Math.round(customBaseRating(cW, cT) * M.base) + ' A from I = ' + fitK.toFixed(2) + '&middot;A<sup>0.5</sup>&middot;p<sup>0.39</sup> fitted to the copper table' : ''}. AC skin effect at 50 Hz: Rac/Rdc &asymp; ${(1 + ys).toFixed(3)} per bar.</div>`;
+      notes += sc >= faultKA
+        ? `<div class="pass-box"><strong>&#10003; Short-circuit thermal withstand OK.</strong> ${sc.toFixed(1)} kA for ${faultDur}s &#8805; prospective ${faultKA} kA.</div>`
+        : `<div class="fail-box"><strong>&#9888; Insufficient SC thermal withstand.</strong> ${sc.toFixed(1)} kA &lt; ${faultKA} kA for ${faultDur}s. Increase cross-section or reduce clearance time.</div>`;
+      notes += `<div class="${stressOK ? 'pass-box' : 'fail-box'}"><strong>${stressOK ? '&#10003; Electrodynamic stress OK' : '&#9888; Bending stress exceeded'}.</strong> ip = ${(ip / 1000).toFixed(1)} kA (${kappaSrc}, &kappa; = ${kappa.toFixed(2)}). F&prime; = ${(Fp / 1000).toFixed(2)} kN/m on the centre phase at a = ${num('phaseSpacing')} mm. &sigma;<sub>m</sub> = ${sigma.toFixed(0)} MPa at l = ${num('supSpan')} mm vs 1.5&middot;Rp0.2 = ${sigAllow.toFixed(0)} MPa. <strong>Max support span ${Math.round(spanMax * 1000)} mm.</strong> Support force &asymp; ${(Fsup / 1000).toFixed(2)} kN (&alpha; = ${alphaSup})${insR !== null ? (Fsup <= insR ? ' &le; insulator rating ' + insR + ' N &#10003;' : ' &gt; insulator rating ' + insR + ' N &#9888;') : ''}.</div>`;
+      notes += `<div class="info-box"><strong>Neutral bar:</strong> h<sub>3</sub> = ${(h3 * 100).toFixed(0)}% &rarr; I<sub>N</sub>/I<sub>ph</sub> = ${inRatio.toFixed(2)}; required &ge; ${Math.round(inReq)} A (${nRule}${h3 >= 0.15 ? '; full-size neutral recommended for h<sub>3</sub> &ge; 15%' : ''}). Suggested ${nBar ? (nBar.n > 1 ? nBar.n + '&times; ' : '') + nBar.bar.w + '&times;' + nBar.bar.t + ' mm (' + Math.round(nBar.A) + ' mm&sup2;)' : 'custom section required'}.<br><strong>PE bar:</strong> adiabatic S = ${(efKA * 1000).toFixed(0)}&middot;&#8730;${efT}/${kPE} = ${peAdiab.toFixed(0)} mm&sup2;; 61439.1 Table 5 min ${peTable.toFixed(0)} mm&sup2; &rarr; required ${Math.ceil(peReq)} mm&sup2; &rarr; ${peBar ? peBar.w + '&times;' + peBar.t + ' mm' : 'parallel bars required'}.</div>`;
+      notes += `<div class="${vdPct <= 1 ? 'pass-box' : 'warn-box'}"><strong>Voltage drop &amp; losses:</strong> Rac = ${(rac * 1e6).toFixed(2)} &mu;&Omega;/m per phase at ${opTemp.toFixed(0)}&deg;C, X &asymp; ${(X * 1e6).toFixed(1)} &mu;&Omega;/m. &Delta;V = ${vd.toFixed(2)} V (${vdPct.toFixed(2)}%) over ${L} m. Loss ${lossPerM.toFixed(0)} W/m, ${(lossPerM * L).toFixed(0)} W total &mdash; include in the switchboard heat-dissipation check (AS/NZS 61439.1 cl. 10.10, IEC TR 60890).</div>`;
       document.getElementById('notes').innerHTML = notes;
       document.getElementById('resultSection').style.display = 'block';
 
-      // Populate reference table
-      const tbody = document.querySelector('#ratingTable tbody');
+      // Reference table
+      const isAl = material === 'aluminium';
+      document.getElementById('tableTitle').textContent = 'Standard ' + (isAl ? 'Aluminium' : material === 'tinned' ? 'Tinned Copper' : 'Copper') + ' Busbar Current Ratings';
       let html = '';
       copperBars.forEach(bar => {
-        const a = barArea(bar);
-        const r = Math.round(bar.rating * matFactor * tempFactor);
-        const s = scWithstand(a, material, 1);
-        const wt = (a * (material === 'copper' ? 8.96 : 2.7) / 1000).toFixed(2);
-        const sel = (bar === selectedBar) ? ' style="background:var(--bg-info);font-weight:bold;"' : '';
-        html += `<tr${sel}><td>${bar.w} &times; ${bar.t}</td><td>${a}</td><td>${r}</td><td>${s.toFixed(1)}</td><td>${wt}</td></tr>`;
+        const ar = barArea(bar);
+        const sel = (bar === selectedBar && !noFit) ? ' style="background:var(--bg-info);font-weight:bold;"' : '';
+        html += `<tr${sel}><td>${bar.w} &times; ${bar.t}</td><td>${ar}</td><td>${Math.round(baseRating(bar))}</td><td>${Math.round(unitRating(bar))}</td><td>${scWithstand(ar, material, 1).toFixed(1)}</td><td>${(ar * M.dens / 1000).toFixed(2)}</td></tr>`;
       });
-      tbody.innerHTML = html;
+      document.querySelector('#ratingTable tbody').innerHTML = html;
+
+      const inputs = [
+        ['Design current', designA + ' A'], ['Prospective fault current Ik', faultKA + ' kA'], ['Fault duration', faultDur + ' s'],
+        ['Material', M.name], ['Ambient / max temperature', ambTemp + ' / ' + maxTemp + ' °C'],
+        ['Selection', mode === 'custom' ? 'Custom ' + cN + '× ' + cW + '×' + cT + ' mm' : 'Auto'],
+        ['Enclosure / orientation / finish / user', [enclF, orientF, finishF, userF].map(x => x.toFixed(2)).join(' / ')],
+        ['Proximity factor', prox(numBars).toFixed(2)], ['Phase spacing / support span', num('phaseSpacing') + ' / ' + num('supSpan') + ' mm'],
+        ['Rp0.2 / beta', rp + ' MPa / ' + beta], ['3rd harmonic', (h3 * 100).toFixed(0) + ' %'],
+        ['Earth fault', efKA + ' kA, ' + efT + ' s, k = ' + kPE], ['Bus length / pf / voltage', L + ' m / ' + pf + ' / ' + U + ' V'],
+      ];
+      const results = [
+        ['Busbar size', noFit ? 'No standard fit' : barLabel, 'AS/NZS 61439.1 cl. 10.10', ratingOK && !noFit],
+        ['Derated rating', Math.round(totalRating) + ' A vs ' + designA + ' A', 'DIN 43671-style derating', ratingOK],
+        ['Temperature rise', ratingOK ? tempRise.toFixed(0) + ' °C (limit ' + tempRiseAllowed + ')' : 'exceeds limit', 'AS/NZS 61439.1 Table 6', ratingOK],
+        ['SC thermal withstand', sc.toFixed(1) + ' kA / ' + faultDur + ' s vs ' + faultKA + ' kA', 'AS/NZS 61439.1 cl. 10.11; adiabatic k', sc >= faultKA],
+        ['Peak current ip', (ip / 1000).toFixed(1) + ' kA (κ ' + kappa.toFixed(2) + ')', 'IEC 60909-0; AS/NZS 61439.1 Table 7', null],
+        ['Bending stress', sigma.toFixed(0) + ' MPa vs ' + sigAllow.toFixed(0) + ' MPa', 'IEC 60865-1 cl. 5.4', stressOK],
+        ['Max support span', Math.round(spanMax * 1000) + ' mm', 'IEC 60865-1', stressOK],
+        ['Support force', (insR !== null ? Math.round(Fsup) + ' N vs ' + insR + ' N' : (Fsup / 1000).toFixed(2) + ' kN'), 'IEC 60865-1 cl. 5.4.4', insR !== null ? Fsup <= insR : null],
+        ['Neutral', nBar ? Math.round(nBar.A) + ' mm² (≥ ' + Math.round(inReq) + ' A)' : 'custom', 'AS/NZS 61439.1 cl. 8.6.1; AS/NZS 3000 cl. 3.5.2', !!nBar],
+        ['PE', Math.ceil(peReq) + ' mm²' + (peBar ? ' (' + peBar.w + '×' + peBar.t + ')' : ''), 'AS/NZS 3000 cl. 5.3.3; AS/NZS 61439.1 Table 5', !!peBar],
+        ['Voltage drop', vd.toFixed(2) + ' V (' + vdPct.toFixed(2) + ' %)', 'AS/NZS 3000 cl. 3.6', null],
+        ['Power loss', lossPerM.toFixed(0) + ' W/m, ' + (lossPerM * L).toFixed(0) + ' W', 'IEC TR 60890', null],
+      ];
+      lastCalc = { inputs, results, rows: inputs.concat(results.map(r => [r[0], r[1] + (r[3] === null ? '' : r[3] ? ' PASS' : ' FAIL')])) };
+    }
+
+    function esc(s) { return String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+    function printCalcSheet() {
+      if (!lastCalc) { OmniToast.show('Calculate first', 'warn'); return; }
+      const d = new Date().toLocaleString('en-AU');
+      let h = `<h2>Busbar Sizing Calculation Sheet</h2><div>Generated ${esc(d)} &mdash; OMNI switchboard tools</div><h3>Inputs</h3><table>`;
+      lastCalc.inputs.forEach(r => { h += `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`; });
+      h += `</table><h3>Results</h3><table><tr><th>Check</th><th>Value</th><th>Reference</th><th>Status</th></tr>`;
+      lastCalc.results.forEach(r => { h += `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${r[3] === null ? 'Info' : r[3] ? '<span class="bb-ok">PASS</span>' : '<span class="bb-ng">FAIL</span>'}</td></tr>`; });
+      h += `</table><h3>Assumptions</h3><ul><li>Base ratings are typical DIN 43671-style values (single bar, on edge, 30 K rise, 40 &deg;C ambient); aluminium derived via &radic;(&rho;Cu/&rho;Al). Derating factors are generic and must be confirmed against the assembly manufacturer's type-tested data (AS/NZS 61439.1 cl. 10.10).</li><li>Electrodynamic check uses centre spacing as effective spacing, V&sigma;&middot;Vr = 1, sub-conductors bending independently.</li><li>Voltage drop uses IEC 60287-1-1 skin effect approximation and GMD/GMR reactance; neutral current not included.</li></ul><p>Checked by: ____________________ &nbsp; Date: __________</p>`;
+      document.getElementById('calcSheet').innerHTML = h;
+      document.body.classList.add('bb-printing');
+      const done = () => { document.body.classList.remove('bb-printing'); window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done);
+      window.print();
+      setTimeout(done, 1000);
     }
   </script>
   <script src="omni-utils.js"></script></body>

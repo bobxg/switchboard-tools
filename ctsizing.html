@@ -16,24 +16,91 @@
       <h2>Metering CT Parameters</h2>
       <div class="info-box"><strong>AS 1284.1:</strong> Electricity metering &mdash; Requirements for pattern approval of metering installations. NMI (National Measurement Institute) approved CTs required for revenue metering (>100A installations).</div>
       <div class="input-row three">
+        <div class="input-group"><label for="dnspPreset">Distributor Rules Preset</label>
+          <select id="dnspPreset" onchange="applyPreset()">
+            <option value="generic">Generic (no preset)</option>
+            <option value="ausgrid">Ausgrid (NSW)</option>
+            <option value="endeavour">Endeavour Energy (NSW)</option>
+            <option value="essential">Essential Energy (NSW)</option>
+            <option value="energex">Energex / Ergon (QLD)</option>
+            <option value="citipower">CitiPower / Powercor (VIC)</option>
+            <option value="ausnet">AusNet / Jemena / United (VIC)</option>
+            <option value="sapn">SA Power Networks (SA)</option>
+            <option value="wp">Western Power (WA)</option>
+          </select><small id="presetSrc" style="color:var(--text-secondary);"></small></div>
+        <div class="input-group"><label for="reqClass">Required Metering Class</label>
+          <select id="reqClass">
+            <option value="0.2S">0.2S</option>
+            <option value="0.5S" selected>0.5S</option>
+            <option value="0.5">0.5</option>
+            <option value="1">1</option>
+          </select></div>
+        <div class="input-group"><label for="minCable">Min. CT Cable (mm&sup2;)</label><input type="number" id="minCable" value="2.5" min="1" max="10" step="0.5" /></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="extRange">S-class Extended Range (% of In)</label>
+          <select id="extRange">
+            <option value="120" selected>120 % (standard)</option>
+            <option value="150">150 %</option>
+            <option value="200">200 %</option>
+          </select></div>
+        <div class="input-group"><label for="sizeBasis">Size CT Primary To</label>
+          <select id="sizeBasis">
+            <option value="rating" selected>Circuit rating (CT primary &ge; rating)</option>
+            <option value="demand">Max demand (use extended range)</option>
+          </select></div>
+        <div class="input-group"><label for="testBlock">Test Block / Link Required</label>
+          <select id="testBlock"><option value="yes" selected>Yes</option><option value="no">No</option></select></div>
+      </div>
+      <div class="input-row three">
         <div class="input-group"><label for="supplyA">Circuit/Incomer Rating (A)</label><input type="number" id="supplyA" value="400" min="10" /></div>
         <div class="input-group"><label for="expectedLoad">Expected Max Load (%)</label><input type="number" id="expectedLoad" value="80" min="10" max="100" /></div>
         <div class="input-group"><label for="meteringType">Metering Purpose</label>
-          <select id="meteringType">
+          <select id="meteringType" onchange="toggleProtection()">
             <option value="revenue">Revenue / Utility (NMI)</option>
             <option value="submeter">Sub-metering / BMS</option>
             <option value="protection">Protection relay</option>
           </select></div>
       </div>
       <div class="input-row three">
-        <div class="input-group"><label for="meterBurden">Meter Burden (VA)</label><input type="number" id="meterBurden" value="5" min="1" max="30" step="0.5" /><small style="color:var(--text-secondary);">Typical: 2.5-5 VA (electronic), 10-15 VA (electromechanical)</small></div>
-        <div class="input-group"><label for="cableLength">CT to Meter Cable Length (m)</label><input type="number" id="cableLength" value="15" min="1" max="200" /></div>
+        <div class="input-group"><label for="meterBurden">Meter / Relay Burden (VA)</label><input type="number" id="meterBurden" value="5" min="0.1" max="30" step="0.5" /><small style="color:var(--text-secondary);">Typical: 0.5-2 VA (electronic), 10-15 VA (electromechanical)</small></div>
+        <div class="input-group"><label for="cableLength">CT to Meter Cable Length (m)</label><input type="number" id="cableLength" value="15" min="1" max="500" /></div>
         <div class="input-group"><label for="cableSize">CT Secondary Cable (mm&sup2;)</label>
           <select id="cableSize">
             <option value="2.5" selected>2.5 mm&sup2;</option>
             <option value="4">4 mm&sup2;</option>
             <option value="6">6 mm&sup2;</option>
+            <option value="10">10 mm&sup2;</option>
           </select></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="secA">CT Secondary (A)</label>
+          <select id="secA"><option value="5" selected>5 A</option><option value="1">1 A</option></select></div>
+        <div class="input-group"><label for="condTemp">Conductor Operating Temp (&deg;C)</label><input type="number" id="condTemp" value="75" min="0" max="120" /><small style="color:var(--text-secondary);">R corrected from 20 &deg;C, &alpha; = 0.00393/&deg;C (Cu)</small></div>
+        <div class="input-group"><label for="rct">CT Winding Resistance Rct (&Omega;)</label><input type="number" id="rct" placeholder="auto (typical)" min="0" step="0.01" /><small style="color:var(--text-secondary);">Blank = generic typical (5 A: 0.2 &Omega;, 1 A: 3 &Omega;). Use test cert value.</small></div>
+      </div>
+      <div id="protSection" style="display:none;">
+        <h3>Protection CT &mdash; ALF / Knee-Point (AS 61869.2 / IEC 61869-2)</h3>
+        <div class="input-row three">
+          <div class="input-group"><label for="faultkA">Max Through-Fault Current (kA)</label><input type="number" id="faultkA" value="25" min="0.1" step="0.1" /></div>
+          <div class="input-group"><label for="protClass">Rated Protection Class</label>
+            <select id="protClass">
+              <option value="5P10">5P10</option>
+              <option value="5P20" selected>5P20</option>
+              <option value="5P30">5P30</option>
+              <option value="10P10">10P10</option>
+              <option value="10P20">10P20</option>
+            </select></div>
+          <div class="input-group"><label for="protRatedVA">CT Rated Burden (VA)</label>
+            <select id="protRatedVA"><option>2.5</option><option>5</option><option>10</option><option selected>15</option><option>20</option><option>30</option></select></div>
+        </div>
+        <div class="input-row three">
+          <div class="input-group"><label for="ksf">Relay Vk Factor K</label><input type="number" id="ksf" value="2" min="0.5" max="10" step="0.1" /><small style="color:var(--text-secondary);">Vk &ge; K&middot;If&middot;Rtot. Relay-specific; see relay manual</small></div>
+          <div class="input-group"><label for="ctPrimaryOverride">CT Primary Override (A)</label><input type="number" id="ctPrimaryOverride" placeholder="auto" min="1" /></div>
+        </div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="ctTagM">CT Tag / Location (for schedule)</label><input type="text" id="ctTagM" placeholder="e.g. MSB incomer" /></div>
       </div>
       <button class="calc-button" onclick="calculate()">Size CT</button>
       <button class="btn-export" onclick="exportCTResult()">Export CT Result as CSV</button>
@@ -51,12 +118,27 @@
           <div class="result-item"><div class="result-label">CT at Design Load</div><div class="result-value" id="resLoadPct">&mdash;</div></div>
         </div>
       </div>
+      <div id="cmpBox"></div>
+      <div id="protBox"></div>
       <div id="notes"></div>
+      <button class="calc-button" onclick="addToSchedule()">Add to CT Schedule</button>
+    </div>
+
+    <div class="calc-section" id="scheduleSection">
+      <h2>CT Schedule (multiple metering points)</h2>
+      <p style="color:var(--text-secondary);">Size each metering point above, then add it here. Saved in this browser (localStorage).</p>
+      <div class="table-scroll"><table class="ref-table" id="schedTable">
+        <thead><tr><th>Tag</th><th>Purpose</th><th>Rating (A)</th><th>Ratio</th><th>Class</th><th>Rated VA</th><th>Cable</th><th>Total VA</th><th>Load %</th><th></th></tr></thead>
+        <tbody id="schedBody"></tbody>
+      </table></div>
+      <button class="btn-export" onclick="exportSchedule()">Export Schedule CSV</button>
+      <button class="btn-export" onclick="printSchedule()">Print / PDF Schedule</button>
+      <button class="btn-export" onclick="clearSchedule()">Clear Schedule</button>
     </div>
 
     <div class="calc-section">
       <h2>Standard CT Ratios</h2>
-      <table class="ref-table">
+      <div class="table-scroll"><table class="ref-table">
         <thead><tr><th>Primary (A)</th><th>Secondary (A)</th><th>Typical Application</th><th>Notes</th></tr></thead>
         <tbody>
           <tr><td>50/5</td><td>5</td><td>Small sub-metering</td><td>Split-core or window CT</td></tr>
@@ -75,13 +157,16 @@
           <tr><td>2000/5</td><td>5</td><td>2000A incomer</td><td></td></tr>
           <tr><td>2500/5</td><td>5</td><td>2500A busbar</td><td>Major distribution</td></tr>
           <tr><td>3000/5</td><td>5</td><td>3000A busbar</td><td></td></tr>
+          <tr><td>4000/5</td><td>5</td><td>4000A busbar</td><td>Also available x/1</td></tr>
+          <tr><td>5000/5</td><td>5</td><td>5000A busbar</td><td></td></tr>
+          <tr><td>6000/5</td><td>5</td><td>6000A busbar</td><td></td></tr>
         </tbody>
-      </table>
+      </table></div>
     </div>
 
     <div class="calc-section">
       <h2>CT Accuracy Classes</h2>
-      <table class="ref-table">
+      <div class="table-scroll"><table class="ref-table">
         <thead><tr><th>Class</th><th>Accuracy at Rated</th><th>Accuracy at 10%</th><th>Application</th><th>Standard</th></tr></thead>
         <tbody>
           <tr><td><strong>Class 0.2s</strong></td><td>&plusmn;0.2%</td><td>&plusmn;0.75%</td><td>Revenue metering (NMI) &mdash; high accuracy</td><td>AS 61869.2</td></tr>
@@ -91,26 +176,73 @@
           <tr><td><strong>Class 3</strong></td><td>&plusmn;3.0%</td><td>&mdash;</td><td>Indication only</td><td>AS 61869.2</td></tr>
           <tr><td><strong>5P / 10P</strong></td><td>&plusmn;1% / &plusmn;3%</td><td>&mdash;</td><td>Protection CTs (5% / 10% composite error at ALF &times; In)</td><td>AS 61869.2</td></tr>
         </tbody>
-      </table>
+      </table></div>
       <div class="warn-box"><strong>NMI Revenue Metering (>100A supply):</strong> Must use <strong>Class 0.5s or better</strong> CTs that are NMI-approved (pattern approved). CT ratio must be selected so current at typical load is between 10% and 120% of CT primary rating. The distributor (e.g., Ausgrid, Citipower, Energex) will specify exact CT requirements.</div>
     </div>
   </div>
   <script>
-    const stdPrimaries = [50, 75, 100, 150, 200, 250, 300, 400, 500, 600, 800, 1000, 1200, 1500, 2000, 2500, 3000];
+    const stdPrimaries = [50, 75, 100, 150, 200, 250, 300, 400, 500, 600, 800, 1000, 1200, 1500, 2000, 2500, 3000, 4000, 5000, 6000];
+    const stdBurdens = [2.5, 5, 10, 15, 20, 30];
+    const RHO20 = 0.0178, ALPHA_CU = 0.00393; // Cu, ohm.mm2/m at 20 C; temp coefficient
+    const SCHED_KEY = 'omni-ct-schedule';
 
+    // Distributor presets: GENERIC TYPICAL values only, user-editable. Always confirm against the current
+    // edition of the named service & installation rules / metrology procedures.
+    const dnspPresets = {
+      generic:   { cls: '0.5S', minCable: 2.5, ext: 120, tb: 'yes', src: '' },
+      ausgrid:   { cls: '0.5S', minCable: 4,   ext: 120, tb: 'yes', src: 'Ausgrid ES1 / NSW Service & Installation Rules' },
+      endeavour: { cls: '0.5S', minCable: 4,   ext: 120, tb: 'yes', src: 'NSW Service & Installation Rules' },
+      essential: { cls: '0.5S', minCable: 4,   ext: 120, tb: 'yes', src: 'NSW Service & Installation Rules' },
+      energex:   { cls: '0.5S', minCable: 4,   ext: 120, tb: 'yes', src: 'Queensland Electricity Connection Manual (QECM)' },
+      citipower: { cls: '0.5S', minCable: 4,   ext: 120, tb: 'yes', src: 'Victorian Service & Installation Rules (VSIR)' },
+      ausnet:    { cls: '0.5S', minCable: 4,   ext: 120, tb: 'yes', src: 'Victorian Service & Installation Rules (VSIR)' },
+      sapn:      { cls: '0.5S', minCable: 4,   ext: 120, tb: 'yes', src: 'SA Power Networks Service & Installation Rules (TS-100 series)' },
+      wp:        { cls: '0.5S', minCable: 4,   ext: 120, tb: 'yes', src: 'WA Electrical Requirements / Western Power metering requirements' }
+    };
+
+    function applyPreset() {
+      const p = dnspPresets[document.getElementById('dnspPreset').value] || dnspPresets.generic;
+      document.getElementById('reqClass').value = p.cls;
+      document.getElementById('minCable').value = p.minCable;
+      document.getElementById('extRange').value = String(p.ext);
+      document.getElementById('testBlock').value = p.tb;
+      document.getElementById('presetSrc').textContent = p.src ? 'Typical values, not official. Confirm against: ' + p.src : '';
+    }
+    function toggleProtection() {
+      document.getElementById('protSection').style.display =
+        document.getElementById('meteringType').value === 'protection' ? 'block' : 'none';
+    }
+    const rhoAt = T => RHO20 * (1 + ALPHA_CU * (T - 20));
+    const pickBurden = va => stdBurdens.find(b => b >= va) || stdBurdens[stdBurdens.length - 1];
+    const typRct = isn => isn === 1 ? 3 : 0.2;
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    // Burden on a given secondary rating. Meter burden is taken as VA at its rated current (same Isn).
+    function burdenFor(isn, meterVA, len, size, T) {
+      const rLead = 2 * len * rhoAt(T) / size;   // loop resistance (go + return)
+      const cableVA = isn * isn * rLead;
+      const total = meterVA + cableVA;
+      return { rLead, cableVA, total, rated: pickBurden(total) };
+    }
+
+    let lastResult = null;
 
     function exportCTResult() {
-      var rb = document.getElementById('resRatio');
-      if (!rb || rb.textContent === '\u2014') { OmniToast.show('Calculate first', 'warn'); return; }
-      OmniExport.toCSV(['Parameter','Value'],[
-        ['CT Ratio', document.getElementById('resRatio').textContent],
-        ['Accuracy Class', document.getElementById('resClass').textContent],
-        ['CT Burden (VA)', document.getElementById('resBurden').textContent],
-        ['Cable Burden (VA)', document.getElementById('resCableBurden').textContent],
-        ['Total Burden (VA)', document.getElementById('resTotalBurden').textContent],
-        ['Load at Design (%)', document.getElementById('resLoadPct').textContent]
-      ], 'ct-sizing');
+      if (!lastResult) { OmniToast.show('Calculate first', 'warn'); return; }
+      const r = lastResult;
+      const rows = [
+        ['CT Ratio', r.ratio], ['Accuracy Class', r.cls], ['CT Rated Burden (VA)', r.rated],
+        ['Conductor temp (C)', r.T], ['Lead loop resistance (ohm)', r.rLead.toFixed(3)],
+        ['Cable Burden (VA)', r.cableVA.toFixed(2)], ['Total Burden (VA)', r.total.toFixed(2)],
+        ['Load at Design (%)', r.loadPct.toFixed(0)], ['Rct (ohm)', r.rct]
+      ];
+      if (r.prot) {
+        rows.push(['Effective ALF', r.prot.alfEff.toFixed(1)], ['Required ALF (If/Ipn)', r.prot.alfReq.toFixed(1)],
+          ['Required knee-point Vk (V)', r.prot.vkReq.toFixed(0)], ['Rated class E_al (V)', r.prot.eal.toFixed(0)]);
+      }
+      OmniExport.toCSV(['Parameter', 'Value'], rows, 'ct-sizing');
     }
+
     function calculate() {
       const supplyA = parseFloat(document.getElementById('supplyA').value);
       const loadPct = parseFloat(document.getElementById('expectedLoad').value) / 100;
@@ -118,74 +250,131 @@
       const meterBurden = parseFloat(document.getElementById('meterBurden').value);
       const cableLen = parseFloat(document.getElementById('cableLength').value);
       const cableSize = parseFloat(document.getElementById('cableSize').value);
+      const isn = parseFloat(document.getElementById('secA').value);
+      const T = parseFloat(document.getElementById('condTemp').value);
+      const rctIn = document.getElementById('rct').value.trim();
+      const rct = rctIn === '' ? typRct(isn) : parseFloat(rctIn);
+      const ext = parseFloat(document.getElementById('extRange').value);
+      const basis = document.getElementById('sizeBasis').value;
+      const reqClass = document.getElementById('reqClass').value;
+      const minCable = parseFloat(document.getElementById('minCable').value);
 
-      if (!(supplyA > 0) || !(loadPct > 0) || loadPct > 1.5 || !(meterBurden >= 0) || !(cableLen >= 0)) {
-        OmniToast.show('Enter positive values: supply current, load 1-150 %, meter burden and cable length', 'warn');
+      if (!(supplyA > 0) || !(loadPct > 0) || loadPct > 1.5 || !(meterBurden >= 0) || !(cableLen >= 0) || !isFinite(T) || !(rct >= 0)) {
+        OmniToast.show('Enter positive values: supply current, load 1-150 %, meter burden, cable length, temperature and Rct', 'warn');
         return;
       }
       const expectedA = supplyA * loadPct;
+      const isS = meteringType === 'revenue' && /S$/.test(reqClass);
+      const upper = isS ? ext : 120; // % of In over which accuracy is maintained
+      const lower = isS ? 5 : 10;    // practical lower loading target (S-class specified from 1 %, keep margin)
 
-      // Select CT ratio &mdash; primary should be &#8805; supply rating, and expected load should be &#8805; 10% of primary
-      let selectedPrimary = stdPrimaries[stdPrimaries.length - 1];
-      for (const p of stdPrimaries) {
-        if (p >= supplyA && (expectedA / p) >= 0.1) {
-          selectedPrimary = p;
-          break;
+      let selectedPrimary;
+      const ovr = parseFloat(document.getElementById('ctPrimaryOverride').value);
+      if (meteringType === 'protection' && ovr > 0) {
+        selectedPrimary = ovr;
+      } else if (basis === 'demand' && isS) {
+        // Size to max demand using the extended current rating (IEC 61869-2 cl. 5.6.201.3 / 5.5.201)
+        selectedPrimary = stdPrimaries.find(p => p * ext / 100 >= expectedA && expectedA / p * 100 >= lower) || stdPrimaries[stdPrimaries.length - 1];
+      } else {
+        selectedPrimary = stdPrimaries.find(p => p >= supplyA && expectedA / p >= 0.1);
+        if (!selectedPrimary) {
+          const fit = stdPrimaries.filter(p => p >= supplyA);
+          selectedPrimary = fit.length ? fit[0] : stdPrimaries[stdPrimaries.length - 1];
         }
       }
-      // If expected load < 10% of selected primary, try smaller
-      if (expectedA / selectedPrimary < 0.1) {
-        for (let i = stdPrimaries.length - 1; i >= 0; i--) {
-          if (expectedA / stdPrimaries[i] >= 0.1) {
-            selectedPrimary = stdPrimaries[i];
-            break;
-          }
-        }
-      }
+      const beyondRange = supplyA > stdPrimaries[stdPrimaries.length - 1];
 
-      const ratio = `${selectedPrimary}/5`;
-      const loadOnCT = (expectedA / selectedPrimary * 100);
+      const ratio = `${selectedPrimary}/${isn}`;
+      const loadOnCT = expectedA / selectedPrimary * 100;
 
-      // Accuracy class
-      let accClass = 'Class 1';
-      if (meteringType === 'revenue') accClass = 'Class 0.5s';
+      let accClass;
+      if (meteringType === 'revenue') accClass = 'Class ' + reqClass;
       else if (meteringType === 'submeter') accClass = 'Class 0.5';
-      else accClass = '5P20';
+      else accClass = document.getElementById('protClass').value;
 
-      // Cable burden: P = I&sup2;R, R = &#961;L/A (both ways), &#961; copper = 0.0178 &#937;&middot;mm&sup2;/m
-      // Secondary current at rated = 5A
-      const cableR = 2 * cableLen * 0.0178 / cableSize; // both ways
-      const cableBurden = 5 * 5 * cableR; // I&sup2;R at 5A secondary
-      const totalBurden = meterBurden + cableBurden;
-
-      // Typical CT burden ratings: 5, 10, 15, 20, 30 VA
-      const stdBurdens = [5, 10, 15, 20, 30];
-      let minCTBurden = stdBurdens[0];
-      for (const b of stdBurdens) {
-        if (b >= totalBurden) { minCTBurden = b; break; }
-        minCTBurden = b;
-      }
+      const b = burdenFor(isn, meterBurden, cableLen, cableSize, T);
+      const minCTBurden = meteringType === 'protection' ? parseFloat(document.getElementById('protRatedVA').value) : b.rated;
 
       document.getElementById('resRatio').textContent = ratio;
       document.getElementById('resClass').textContent = accClass;
       document.getElementById('resBurden').textContent = minCTBurden + ' VA';
-      document.getElementById('resCableBurden').textContent = cableBurden.toFixed(1) + ' VA';
-      document.getElementById('resTotalBurden').textContent = totalBurden.toFixed(1) + ' VA';
+      document.getElementById('resCableBurden').textContent = b.cableVA.toFixed(2) + ' VA';
+      document.getElementById('resTotalBurden').textContent = b.total.toFixed(2) + ' VA';
       document.getElementById('resLoadPct').textContent = loadOnCT.toFixed(0) + '%';
 
+      // 1 A vs 5 A comparison
+      const b5 = burdenFor(5, meterBurden, cableLen, cableSize, T), b1 = burdenFor(1, meterBurden, cableLen, cableSize, T);
+      const row = (lbl, f) => `<tr><td>${lbl}</td><td>${f(b5, 5)}</td><td>${f(b1, 1)}</td></tr>`;
+      document.getElementById('cmpBox').innerHTML = `<div class="calc-section"><h3>1 A vs 5 A Secondary Comparison</h3>
+        <div class="table-scroll"><table class="ref-table"><thead><tr><th>Parameter</th><th>5 A secondary</th><th>1 A secondary</th></tr></thead><tbody>
+        ${row('Ratio', (x, s) => selectedPrimary + '/' + s)}
+        ${row('Lead loop R @ ' + T + ' &deg;C (&Omega;)', x => x.rLead.toFixed(3))}
+        ${row('Cable burden (VA) = I&sup2;R', x => x.cableVA.toFixed(2))}
+        ${row('Total burden (VA)', x => x.total.toFixed(2))}
+        ${row('Min. standard rated burden (VA)', x => x.rated)}
+        ${row('Typical Rct (&Omega;, generic)', (x, s) => typRct(s))}
+        </tbody></table></div>
+        <small style="color:var(--text-secondary);">Cable burden scales with I&sup2;: a 1 A secondary has 1/25 of the 5 A lead burden. Meter burden assumed equal at either rating &mdash; confirm the meter has a matching 1 A input.</small></div>`;
+
       let notes = '';
-      if (loadOnCT < 10) {
-        notes += `<div class="fail-box"><strong>&#9888; Low CT loading:</strong> Expected load is only ${loadOnCT.toFixed(0)}% of CT primary. Accuracy degrades below 10% loading. Consider a lower CT ratio.</div>`;
-      } else if (loadOnCT > 120) {
-        notes += `<div class="fail-box"><strong>&#9888; CT overloaded:</strong> Expected load exceeds 120% of CT primary. Select higher ratio or verify load calculation.</div>`;
+      if (beyondRange) {
+        notes += `<div class="fail-box"><strong>&#9888; Rating above ${stdPrimaries[stdPrimaries.length - 1]} A:</strong> no standard ratio in this tool. Use a custom/HV-style CT or consult the distributor.</div>`;
+      }
+      if (loadOnCT < lower) {
+        notes += `<div class="fail-box"><strong>&#9888; Low CT loading:</strong> Expected load is only ${loadOnCT.toFixed(0)}% of CT primary. Accuracy degrades at low loading. Consider a lower CT ratio${isS ? '' : ' or an S-class CT'}.</div>`;
+      } else if (loadOnCT > upper) {
+        notes += `<div class="fail-box"><strong>&#9888; CT overloaded:</strong> Expected load exceeds ${upper}% of CT primary. Select higher ratio or verify load calculation.</div>`;
       } else {
-        notes += `<div class="pass-box"><strong>&#10003; CT loading satisfactory.</strong> Expected ${loadOnCT.toFixed(0)}% of rated &mdash; within optimal 10-120% operating range.</div>`;
+        notes += `<div class="pass-box"><strong>&#10003; CT loading satisfactory.</strong> Expected ${loadOnCT.toFixed(0)}% of rated &mdash; within ${lower}-${upper}% operating range${isS ? ' (S-class, extended rating ' + ext + '%)' : ''}.</div>`;
       }
 
-      if (totalBurden > minCTBurden) {
-        notes += `<div class="warn-box"><strong>Burden Warning:</strong> Total connected burden (${totalBurden.toFixed(1)} VA) exceeds CT rated burden (${minCTBurden} VA). Increase CT burden rating or use larger secondary cable to reduce cable burden.</div>`;
+      if (meteringType !== 'protection') {
+        if (b.total > minCTBurden) {
+          notes += `<div class="warn-box"><strong>Burden Warning:</strong> Total connected burden (${b.total.toFixed(2)} VA) exceeds largest standard rated burden (${minCTBurden} VA). Use a larger cable, shorter run or 1 A secondary.</div>`;
+        } else {
+          notes += `<div class="info-box"><strong>Burden OK:</strong> Total burden ${b.total.toFixed(2)} VA &#8804; CT rated burden ${minCTBurden} VA. Margin: ${(minCTBurden - b.total).toFixed(2)} VA. Lead resistance at ${T} &deg;C (&rho; = ${rhoAt(T).toFixed(4)} &Omega;&middot;mm&sup2;/m).</div>`;
+        }
+        if (b.total < 0.25 * minCTBurden) {
+          notes += `<div class="warn-box"><strong>Under-burden:</strong> Connected burden ${b.total.toFixed(2)} VA is below 25% of rated (${(0.25 * minCTBurden).toFixed(2)} VA). Metering-class accuracy is only guaranteed from 25-100% of rated burden (AS 61869.2 / IEC 61869-2 cl. 5.6.201) unless the CT is specified with the extended 1 VA lower burden limit. Specify a lower rated burden.</div>`;
+        }
+        notes += `<div class="info-box"><strong>CT winding loss:</strong> Rct = ${rct} &Omega; adds ${(isn * isn * rct).toFixed(2)} VA internal loss (not part of rated burden, but adds to CT secondary EMF).${rctIn === '' ? ' Generic typical value &mdash; use test certificate.' : ''}</div>`;
+      }
+
+      if (cableSize < minCable) {
+        notes += `<div class="fail-box"><strong>Cable below preset minimum:</strong> ${cableSize} mm&sup2; selected, ${minCable} mm&sup2; required by selected rules preset.</div>`;
+      }
+
+      let prot = null;
+      if (meteringType === 'protection') {
+        const If = parseFloat(document.getElementById('faultkA').value) * 1000;
+        const pc = document.getElementById('protClass').value;
+        const alfN = parseFloat(pc.split('P')[1]);
+        const K = parseFloat(document.getElementById('ksf').value);
+        if (!(If > 0) || !(K > 0)) { OmniToast.show('Enter fault current and K factor', 'warn'); return; }
+        const rbRated = minCTBurden / (isn * isn);
+        const rRelay = meterBurden / (isn * isn);
+        const rbAct = rRelay + b.rLead;
+        const alfEff = alfN * (rct + rbRated) / (rct + rbAct);
+        const alfReq = If / selectedPrimary;
+        const ifSec = If / selectedPrimary * isn;
+        const vkReq = K * ifSec * (rct + rbAct);
+        const eal = alfN * isn * (rct + rbRated);
+        prot = { alfEff, alfReq, vkReq, eal };
+        const ok = alfEff >= alfReq;
+        document.getElementById('protBox').innerHTML = `<div class="result-box"><h3>Protection CT Check</h3><div class="result-grid">
+          <div class="result-item"><div class="result-label">Rated ALF</div><div class="result-value">${alfN}</div></div>
+          <div class="result-item"><div class="result-label">Effective ALF</div><div class="result-value">${alfEff.toFixed(1)}</div></div>
+          <div class="result-item"><div class="result-label">Required ALF (If/Ipn)</div><div class="result-value">${alfReq.toFixed(1)}</div></div>
+          <div class="result-item"><div class="result-label">Secondary fault current</div><div class="result-value">${ifSec.toFixed(1)} A</div></div>
+          <div class="result-item"><div class="result-label">Required Vk (class PX)</div><div class="result-value">${vkReq.toFixed(0)} V</div></div>
+          <div class="result-item"><div class="result-label">E<sub>al</sub> of ${pc} ${minCTBurden} VA</div><div class="result-value">${eal.toFixed(0)} V</div></div>
+          </div></div>
+          <div class="${ok ? 'pass-box' : 'fail-box'}"><strong>${ok ? '&#10003; ALF adequate' : '&#9888; ALF inadequate'}:</strong>
+          ALF' = ALF &times; (Rct + Rb)/(Rct + R'b) = ${alfN} &times; (${rct} + ${rbRated.toFixed(2)})/(${rct} + ${rbAct.toFixed(3)}) = ${alfEff.toFixed(1)} vs required ${alfReq.toFixed(1)}.
+          ${ok ? '' : 'Use a higher ALF (5P20/5P30), higher rated burden, larger ratio, or specify class PX with Vk &ge; ' + vkReq.toFixed(0) + ' V.'}</div>
+          <div class="info-box">Vk &ge; K &middot; I<sub>f,sec</sub> &middot; (Rct + R<sub>lead</sub> + R<sub>relay</sub>) = ${K} &times; ${ifSec.toFixed(1)} &times; ${(rct + rbAct).toFixed(3)} &Omega;. E<sub>al</sub> = ALF &middot; Isn &middot; (Rct + Rb) is the rated secondary limiting EMF (IEC 61869-2 cl. 5.6.202); for a 5P CT, Vk is roughly 0.8&ndash;1 &times; E<sub>al</sub>. Required ALF assumes the CT must stay accurate to the maximum through-fault; many O/C relays only need accuracy to ~20&times; setting &mdash; check relay manual.</div>`;
       } else {
-        notes += `<div class="info-box"><strong>Burden OK:</strong> Total burden ${totalBurden.toFixed(1)} VA &#8804; CT rated burden ${minCTBurden} VA. Margin: ${(minCTBurden - totalBurden).toFixed(1)} VA.</div>`;
+        document.getElementById('protBox').innerHTML = '';
       }
 
       if (meteringType === 'revenue') {
@@ -193,21 +382,63 @@
           <ul>
             <li>CTs must be NMI pattern-approved (check distributor approved CT list)</li>
             <li>CT ratio ${ratio} &mdash; verify with distributor (e.g., Ausgrid, Citipower, Energex, SA Power Networks)</li>
-            <li>Class 0.5s minimum. Some distributors require Class 0.2s for large sites (&gt;1 MVA)</li>
+            <li>Class ${reqClass} required by selected rules. Some distributors require Class 0.2S for large sites (&gt;1 MVA)</li>
             <li>CT secondary circuit must NOT pass through any isolating device</li>
             <li>CT terminal box must be sealable by the meter provider</li>
-            <li>Use 2.5 mm&sup2; minimum for CT secondary cables; 4 mm&sup2; for long runs (&gt;20m)</li>
-            <li>Short-circuit facility (CT shorting blocks) must be provided at CT and meter ends</li>
+            <li>Min. CT secondary cable ${minCable} mm&sup2; (preset); larger for long runs</li>
+            ${document.getElementById('testBlock').value === 'yes' ? '<li>Sealable test block / CT shorting links required at the meter</li>' : ''}
           </ul></div>`;
       }
 
-      if (cableBurden > 3 && cableSize < 6) {
-        notes += `<div class="warn-box"><strong>High cable burden:</strong> ${cableBurden.toFixed(1)} VA. Consider increasing cable size from ${cableSize} mm&sup2; to ${cableSize < 4 ? '4' : '6'} mm&sup2; to reduce burden to ${(5*5*2*cableLen*0.0178/(cableSize < 4 ? 4 : 6)).toFixed(1)} VA.</div>`;
+      const sizes = [2.5, 4, 6, 10];
+      const nextSize = sizes.find(s => s > cableSize);
+      if (b.cableVA > 3 && !nextSize) {
+        notes += `<div class="warn-box"><strong>High cable burden:</strong> ${b.cableVA.toFixed(2)} VA on ${cableSize} mm&sup2; (largest size offered). Shorten the run${isn === 5 ? ' or use a 1 A secondary (' + b1.cableVA.toFixed(2) + ' VA)' : ''}.</div>`;
+      } else if (b.cableVA > 3) {
+        const nb = burdenFor(isn, meterBurden, cableLen, nextSize, T);
+        notes += `<div class="warn-box"><strong>High cable burden:</strong> ${b.cableVA.toFixed(2)} VA. Increasing cable from ${cableSize} mm&sup2; to ${nextSize} mm&sup2; reduces it to ${nb.cableVA.toFixed(2)} VA${isn === 5 ? '; a 1 A secondary would give ' + b1.cableVA.toFixed(2) + ' VA' : ''}.</div>`;
       }
 
       document.getElementById('notes').innerHTML = notes;
       document.getElementById('resultSection').style.display = 'block';
+      lastResult = { ratio, cls: accClass, rated: minCTBurden, T, rLead: b.rLead, cableVA: b.cableVA, total: b.total, loadPct: loadOnCT, rct, prot,
+        purpose: meteringType, supplyA, cable: cableSize + ' mm2 x ' + cableLen + ' m' };
     }
+
+    // ── Multi-CT schedule ─────────────────────────────
+    function loadSched() { try { return JSON.parse(localStorage.getItem(SCHED_KEY)) || []; } catch (e) { return []; } }
+    function saveSched(s) { try { localStorage.setItem(SCHED_KEY, JSON.stringify(s)); } catch (e) {} }
+    function renderSchedule() {
+      const s = loadSched();
+      document.getElementById('schedBody').innerHTML = s.length ? s.map((r, i) =>
+        `<tr><td>${esc(r.tag)}</td><td>${esc(r.purpose)}</td><td>${r.supplyA}</td><td>${esc(r.ratio)}</td><td>${esc(r.cls)}</td><td>${r.rated}</td><td>${esc(r.cable)}</td><td>${r.total}</td><td>${r.loadPct}</td><td><button class="btn-export" onclick="delSched(${i})" aria-label="Remove">&times;</button></td></tr>`).join('')
+        : '<tr><td colspan="10" style="color:var(--text-secondary);">No CTs added yet.</td></tr>';
+    }
+    function addToSchedule() {
+      if (!lastResult) { OmniToast.show('Calculate first', 'warn'); return; }
+      const s = loadSched();
+      const r = lastResult;
+      s.push({ tag: document.getElementById('ctTagM').value.trim() || 'CT' + (s.length + 1), purpose: r.purpose, supplyA: r.supplyA, ratio: r.ratio, cls: r.cls,
+        rated: r.rated, cable: r.cable, total: r.total.toFixed(2), loadPct: r.loadPct.toFixed(0) });
+      saveSched(s); renderSchedule(); OmniToast.show('Added to schedule');
+    }
+    function delSched(i) { const s = loadSched(); s.splice(i, 1); saveSched(s); renderSchedule(); }
+    function clearSchedule() { if (confirm('Clear the CT schedule?')) { saveSched([]); renderSchedule(); } }
+    function exportSchedule() {
+      const s = loadSched();
+      if (!s.length) { OmniToast.show('Schedule is empty', 'warn'); return; }
+      OmniExport.toCSV(['Tag', 'Purpose', 'Rating (A)', 'Ratio', 'Class', 'Rated burden (VA)', 'Secondary cable', 'Total burden (VA)', 'Load (%)'],
+        s.map(r => [r.tag, r.purpose, r.supplyA, r.ratio, r.cls, r.rated, r.cable, r.total, r.loadPct]), 'ct-schedule');
+    }
+    function printSchedule() {
+      const s = loadSched();
+      if (!s.length) { OmniToast.show('Schedule is empty', 'warn'); return; }
+      const w = window.open('', '_blank');
+      if (!w) { OmniToast.show('Pop-up blocked', 'warn'); return; }
+      w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>CT Schedule</title><style>body{font:12px sans-serif;margin:16px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px;text-align:left}</style></head><body><h2>CT Schedule</h2><p>Generated ${new Date().toLocaleDateString()}</p>${document.getElementById('schedTable').outerHTML.replace(/<th><\/th>/, '').replace(/<td><button[^]*?<\/button><\/td>/g, '')}</body></html>`);
+      w.document.close(); w.focus(); w.print();
+    }
+    document.addEventListener('DOMContentLoaded', renderSchedule);
   </script>
   <script src="omni-utils.js"></script></body>
 </html>

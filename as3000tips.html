@@ -75,7 +75,7 @@
     }
     .tips-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(350px, 100%), 1fr));
       gap: 20px;
     }
     .tip-card {
@@ -142,6 +142,39 @@
         font-size: 1.6em;
       }
     }
+    .tips-toolbar { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-items:center; margin:-14px 0 24px; font-size:0.92em; }
+    .tips-toolbar select, .tips-toolbar button { padding:6px 12px; border:1px solid var(--accent); border-radius:16px; background:var(--bg-card); color:var(--text-primary); cursor:pointer; font-size:0.95em; }
+    .tips-toolbar label { color:var(--text-secondary); display:flex; align-items:center; gap:6px; }
+    .tip-card.target { border-color:var(--accent); box-shadow:0 0 0 3px rgba(25,118,210,0.35); }
+    .tip-actions { float:right; display:flex; gap:4px; }
+    .tip-actions button { background:none; border:none; cursor:pointer; font-size:1.15em; color:var(--text-secondary); padding:2px 4px; }
+    .tip-actions button.starred { color:#f9a825; }
+    .badges { margin-top:8px; display:flex; flex-wrap:wrap; gap:6px; }
+    .badge { font-size:0.75em; padding:2px 8px; border-radius:10px; font-weight:600; border:1px solid; }
+    .b-norm { color:#2e7d32; border-color:#2e7d32; }
+    .b-3008 { color:#1565c0; border-color:#1565c0; }
+    .b-inf { color:#6a1b9a; border-color:#6a1b9a; }
+    .b-dp { color:#616161; border-color:#9e9e9e; }
+    .b-oth { color:#00838f; border-color:#00838f; }
+    .b-rev { color:#c62828; border-color:#c62828; }
+    .b-var { color:#e65100; border-color:#e65100; }
+    .mini-calc { margin-top:10px; border-top:1px dashed var(--border-light); padding-top:8px; font-size:0.9em; }
+    .mini-calc summary { cursor:pointer; color:var(--accent); font-weight:600; }
+    .mini-calc .mc-row { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0; }
+    .mini-calc label { display:flex; flex-direction:column; font-size:0.85em; color:var(--text-secondary); flex:1 1 90px; min-width:0; }
+    .mini-calc input, .mini-calc select { width:100%; box-sizing:border-box; padding:4px 6px; background:var(--bg-input); color:var(--text-primary); border:1px solid var(--border-light); border-radius:4px; }
+    .mc-out { font-weight:600; margin-top:4px; }
+    .mc-ok { color:#2e7d32; } .mc-bad { color:#c62828; }
+    .mc-note { font-size:0.8em; color:var(--text-secondary); }
+    .tip-card { overflow-wrap:anywhere; }
+    @media (max-width: 420px) { .tips-grid { grid-template-columns: 1fr; } .tips-container { padding:12px; } }
+    @media print {
+      .tips-header, .search-box, .category-filter, .tips-toolbar, .top-tabs, .tip-actions, .mini-calc, #noResults { display:none !important; }
+      body.print-checklist .tip-card:not(.is-starred) { display:none; }
+      .tips-grid { display:block !important; }
+      .tip-card { break-inside:avoid; border:1px solid #999; margin-bottom:8px; padding:8px; transform:none !important; box-shadow:none !important; }
+      .tip-card::before { content:"\2610  "; font-size:1.3em; }
+    }
   </style>
 </head>
 <body>
@@ -168,6 +201,14 @@
       <button class="category-btn" data-category="circuits">Circuits</button>
     </div>
 
+    <div class="tips-toolbar">
+      <label>Jurisdiction <select id="jurSel"><option value="all">AU + NZ</option><option value="AU">AU only</option><option value="NZ">NZ only</option><option value="flag">Variation-flagged only</option></select></label>
+      <label><input type="checkbox" id="starOnly" /> Starred only (<span id="starCount">0</span>)</label>
+      <button id="btnCopyView" title="Copy a link to the current filter/search">Copy view link</button>
+      <button id="btnPrint" title="Print starred tips as a site checklist">Print checklist</button>
+      <button id="btnCsv">Export CSV</button>
+      <button id="btnClearStars">Clear stars</button>
+    </div>
     <div id="tipsGrid" class="tips-grid"></div>
     <div id="noResults">
       No tips found matching your search.
@@ -265,6 +306,182 @@
 
     let currentCategory = 'all';
     let searchTerm = '';
+    let jur = 'all';
+    let starOnly = false;
+    var STAR_KEY = 'as3000tips_stars_v1';
+    let stars = loadStars();
+    function loadStars() { try { return new Set(JSON.parse(localStorage.getItem(STAR_KEY) || '[]')); } catch (e) { return new Set(); } }
+    function saveStars() { try { localStorage.setItem(STAR_KEY, JSON.stringify([...stars])); } catch (e) {} }
+
+    // ---- Source / verification badges ----
+    // Classification derived from the cited reference. Appendices of AS/NZS 3000 are treated as informative
+    // unless stated otherwise. Tips flagged "SME review" have values that could not be confirmed against
+    // AS/NZS 3000:2018 wording and may come from other codes or practice.
+    var REVIEW = {
+      2: 'Duplicates tip #1 (5% is total, supply to point of use)',
+      11: 'Clearance figures differ from Clause 2.10.2.x access/egress rules — verify',
+      36: '2 m cord limit not confirmed in AS/NZS 3000 — verify',
+      37: 'Conflicts with tip #61 (AS 2053 vs Appendix C)',
+      44: 'Door-swing figure not confirmed — verify against 2.10.2',
+      50: 'AS/NZS 3000 Table 5.2 copper-clad electrode is ~12 mm dia — verify',
+      55: 'Not an AS/NZS 3000 requirement — design practice / local rule',
+      61: 'Fill factors resemble NEC values — verify against Appendix C',
+      62: 'AS/NZS 3000 uses pool/spa zones 0/1/2 (Section 6.3), not a single 1.25 m rule',
+      73: 'Overload setting is per motor/starter data, not a fixed AS/NZS 3000 figure',
+      75: 'Support spacings are cable/manufacturer dependent — verify'
+    };
+    // Jurisdiction / amendment flags (conservative: flags where AU/NZ practice is known to differ or
+    // the requirement originates outside AS/NZS 3000; always check the latest amendment and local regulations)
+    var VARIATION = {
+      38: { j: 'AU', note: 'AU: smoke alarm requirements via NCC/BCA; NZ via NZBC F7' },
+      40: { j: 'both', note: 'AS/NZS 3012 – check NZ ESR & WorkSafe guidance' },
+      54: { j: 'both', note: 'EV charging rules revised by Amendments – check current amendment' },
+      55: { j: 'AU', note: 'Local/network or builder rule, not national' },
+      58: { j: 'both', note: 'Check amendment wording on RCD arrangement' },
+      68: { j: 'both', note: 'AS/NZS 3760 in-service test; AU WHS state regs / NZ WorkSafe set intervals' },
+      76: { j: 'AU', note: 'AU domestic RCD extent (2.6.3.2); NZ has its own RCD requirements – check NZ variation and Amendments 1-3' },
+      81: { j: 'AU', note: 'AU domestic RCD extent; NZ differs – check' },
+      31: { j: 'both', note: 'MEN system: NZ and AU network rules differ on earthing arrangements – check' },
+      22: { j: 'both', note: 'NZ: ESR & network earth requirements may apply' },
+      28: { j: 'AU', note: 'AU off-peak/controlled-load arrangements are network specific' },
+      6: { j: 'both', note: 'Earth conductor sizing (Table 5.1) – check amendment' }
+    };
+    function sourceOf(tip) {
+      var c = tip.clause;
+      if (/design practice/i.test(c)) return { cls: 'b-dp', t: 'Design practice (non-mandatory)' };
+      if (/AS\/NZS 3008/i.test(c)) return { cls: 'b-3008', t: 'AS/NZS 3008.1.1:2017' };
+      if (/^Appendix/i.test(c)) return { cls: 'b-inf', t: 'AS/NZS 3000:2018 informative' };
+      if (/AS\/NZS 3012/.test(c)) return { cls: 'b-oth', t: 'AS/NZS 3012:2019' };
+      if (/AS\/NZS 3760/.test(c)) return { cls: 'b-oth', t: 'AS/NZS 3760:2022' };
+      if (/AS 2053/.test(c)) return { cls: 'b-oth', t: 'AS/NZS 2053' };
+      if (/AS\/NZS 5000/.test(c)) return { cls: 'b-oth', t: 'AS/NZS 5000 / 3008' };
+      if (/Table 8\./.test(c)) return { cls: 'b-norm', t: 'AS/NZS 3000:2018 (Sect. 8 verification)' };
+      return { cls: 'b-norm', t: 'AS/NZS 3000:2018 normative' };
+    }
+    function badgesHtml(tip) {
+      var s = sourceOf(tip), h = '<div class="badges"><span class="badge ' + s.cls + '">' + s.t + '</span>';
+      if (REVIEW[tip.num]) h += '<span class="badge b-rev" title="' + REVIEW[tip.num] + '">SME review: ' + REVIEW[tip.num] + '</span>';
+      var v = VARIATION[tip.num];
+      if (v) h += '<span class="badge b-var" title="' + v.note + '">' + (v.j === 'both' ? 'AU/NZ' : v.j) + ' flag: ' + v.note + '</span>';
+      return h + '</div>';
+    }
+    function jurMatch(tip) {
+      var v = VARIATION[tip.num];
+      if (jur === 'all') return true;
+      if (jur === 'flag') return !!v;
+      if (!v || v.j === 'both') return true;
+      return v.j === jur;
+    }
+
+    // ---- Inline mini-calculators ----
+    function num(id) { var e = document.getElementById(id); return e ? parseFloat(e.value) : NaN; }
+    var CALCS = {
+      vd: { tips: [1, 2, 57], html: function (n) { return '<details class="mini-calc" data-calc="vd" data-n="' + n + '"><summary>Quick voltage-drop check</summary>' +
+        '<div class="mc-row"><label>Current I (A)<input id="vdI' + n + '" type="number" value="20" min="0" step="any"></label><label>Route length L (m)<input id="vdL' + n + '" type="number" value="30" min="0" step="any"></label>' +
+        '<label>Vc (mV/A·m)<input id="vdV' + n + '" type="number" value="16.8" min="0" step="any" title="From AS/NZS 3008.1.1 Tables 40-50 at operating temperature"></label>' +
+        '<label>System<select id="vdS' + n + '"><option value="230">1&#966; 230 V</option><option value="400">3&#966; 400 V</option></select></label></div>' +
+        '<div class="mc-out" id="vdO' + n + '"></div><div class="mc-note">Vd = Vc &times; I &times; L / 1000 (AS/NZS 3008.1.1 Cl. 4.4). Default 16.8 mV/A·m is a typical generic 1&#966; value for 2.5 mm&sup2; Cu at 75&deg;C — replace with the tabulated value for your cable (use 3&#966; Vc with 400 V). Limit 5% total, Cl. 3.6.2. <a href="cablesizing.html">Full cable sizing &rarr;</a></div></details>'; },
+        run: function (n) { var I = num('vdI' + n), L = num('vdL' + n), V = num('vdV' + n), U = num('vdS' + n);
+          if (!(I >= 0 && L >= 0 && V >= 0)) return ''; var vd = V * I * L / 1000, pc = vd / U * 100;
+          return '<span class="' + (pc <= 5 ? 'mc-ok' : 'mc-bad') + '">Vd = ' + vd.toFixed(2) + ' V = ' + pc.toFixed(2) + '% of ' + U + ' V ' + (pc <= 5 ? '(within 5% total – remember upstream drop)' : '(exceeds 5% total)') + '</span>'; } },
+      zs: { tips: [42, 43], html: function (n) { return '<details class="mini-calc" data-calc="zs" data-n="' + n + '"><summary>Max Zs check</summary>' +
+        '<div class="mc-row"><label>CB rating In (A)<input id="zsI' + n + '" type="number" value="20" min="0" step="any"></label><label>Curve<select id="zsC' + n + '"><option value="5">B (5&times;In)</option><option value="10" selected>C (10&times;In)</option><option value="20">D (20&times;In)</option></select></label>' +
+        '<label>Measured Zs (&Omega;, optional)<input id="zsM' + n + '" type="number" min="0" step="any"></label></div>' +
+        '<div class="mc-out" id="zsO' + n + '"></div><div class="mc-note">Zs,max = U0 / Ia, U0 = 230 V, Ia = upper instantaneous trip multiple (B 5&times;, C 10&times;, D 20&times; In) — the basis of AS/NZS 3000 Table 8.1 (20 A C &rarr; 1.15 &Omega;). Measured values at ambient may need correcting for conductor temperature rise. <a href="loopimpedance.html">Full loop impedance &rarr;</a></div></details>'; },
+        run: function (n) { var In = num('zsI' + n), k = num('zsC' + n), m = num('zsM' + n); if (!(In > 0)) return '';
+          var z = 230 / (k * In); var o = 'Zs,max = ' + z.toFixed(2) + ' &Omega; (Ia = ' + (k * In) + ' A)';
+          if (m >= 0) o += '<br><span class="' + (m <= z ? 'mc-ok' : 'mc-bad') + '">Measured ' + m + ' &Omega; ' + (m <= z ? 'PASS' : 'FAIL') + '</span>'; return o; } },
+      fill: { tips: [37, 61], html: function (n) { return '<details class="mini-calc" data-calc="fill" data-n="' + n + '"><summary>Conduit fill check</summary>' +
+        '<div class="mc-row"><label>Conduit ID (mm)<input id="cfD' + n + '" type="number" value="20.2" min="0" step="any" title="Typical internal dia. of 25 mm medium-duty PVC; check manufacturer"></label><label>Cable OD (mm)<input id="cfd' + n + '" type="number" value="4.2" min="0" step="any"></label><label>No. of cables<input id="cfN' + n + '" type="number" value="6" min="1" step="1"></label></div>' +
+        '<div class="mc-out" id="cfO' + n + '"></div><div class="mc-note">Fill = N&middot;d&sup2; / D&sup2;. Limits as quoted in tip #61 (1: 53%, 2: 31%, &ge;3: 40%) – verify against the edition you work to. Default ID is a typical generic value, override with the manufacturer figure. <a href="conduit.html">Full conduit calc &rarr;</a></div></details>'; },
+        run: function (n) { var D = num('cfD' + n), d = num('cfd' + n), N = Math.round(num('cfN' + n)); if (!(D > 0 && d > 0 && N >= 1)) return '';
+          var f = N * d * d / (D * D) * 100, lim = N === 1 ? 53 : N === 2 ? 31 : 40;
+          return '<span class="' + (f <= lim ? 'mc-ok' : 'mc-bad') + '">Fill = ' + f.toFixed(1) + '% (limit ' + lim + '%) ' + (f <= lim ? 'OK' : 'OVER') + '</span>'; } },
+      pe: { tips: [5, 6, 7], html: function (n) { return '<details class="mini-calc" data-calc="pe" data-n="' + n + '"><summary>Adiabatic PE conductor check</summary>' +
+        '<div class="mc-row"><label>Fault current I (A)<input id="peI' + n + '" type="number" value="1000" min="0" step="any"></label><label>Disconnect time t (s)<input id="peT' + n + '" type="number" value="0.4" min="0" step="any"></label>' +
+        '<label>k<select id="peK' + n + '"><option value="143">143 Cu, V-90 PVC (separate)</option><option value="115">115 Cu, PVC in cable</option><option value="176">176 Cu, XLPE (separate)</option><option value="143">143 Cu, XLPE in cable</option></select></label></div>' +
+        '<div class="mc-out" id="peO' + n + '"></div><div class="mc-note">S &ge; &radic;(I&sup2;t)/k (AS/NZS 3000 Cl. 5.3.3.1.2 / IEC 60364-5-54). Typical k values shown; confirm against the standard. Never smaller than the Table 5.1 minimum. <a href="earthing.html">Full earthing calc &rarr;</a></div></details>'; },
+        run: function (n) { var I = num('peI' + n), t = num('peT' + n), k = num('peK' + n); if (!(I > 0 && t > 0)) return '';
+          var S = Math.sqrt(I * I * t) / k, std = [1, 1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300], pick = std.find(function (x) { return x >= S; });
+          return 'S,min = ' + S.toFixed(2) + ' mm&sup2; &rarr; next standard size ' + (pick || '>300') + ' mm&sup2;'; } }
+    };
+    var CALC_BY_TIP = {}; Object.keys(CALCS).forEach(function (k) { CALCS[k].tips.forEach(function (t) { CALC_BY_TIP[t] = k; }); });
+    function calcHtml(n) { var k = CALC_BY_TIP[n]; return k ? CALCS[k].html(n) : ''; }
+    function runCalc(el) { var k = el.dataset.calc, n = el.dataset.n, out = document.getElementById({ vd: 'vdO', zs: 'zsO', fill: 'cfO', pe: 'peO' }[k] + n); if (out) out.innerHTML = CALCS[k].run(n); }
+
+    function afterRender() {
+      document.querySelectorAll('.mini-calc').forEach(function (d) { runCalc(d); d.addEventListener('input', function () { runCalc(d); }); d.addEventListener('change', function () { runCalc(d); }); });
+      document.getElementById('starCount').textContent = stars.size;
+    }
+
+    // ---- Deep links ----
+    function baseUrl() { return location.href.split('#')[0]; }
+    function syncHash() {
+      var p = [];
+      if (currentCategory !== 'all') p.push('cat=' + encodeURIComponent(currentCategory));
+      if (searchTerm) p.push('q=' + encodeURIComponent(searchTerm));
+      if (jur !== 'all') p.push('jur=' + jur);
+      if (starOnly) p.push('starred=1');
+      history.replaceState(null, '', p.length ? '#' + p.join('&') : baseUrl());
+    }
+    var targetTip = null;
+    function readHash() {
+      var h = decodeURIComponent(location.hash.slice(1)); targetTip = null;
+      var m = h.match(/^tip-(\d+)$/);
+      if (m) { targetTip = +m[1]; currentCategory = 'all'; searchTerm = ''; jur = 'all'; starOnly = false; }
+      else {
+        var ps = new URLSearchParams(location.hash.slice(1));
+        currentCategory = ps.get('cat') || 'all'; searchTerm = (ps.get('q') || '').trim().toLowerCase();
+        jur = ps.get('jur') || 'all'; starOnly = ps.get('starred') === '1';
+      }
+      document.getElementById('searchInput').value = searchTerm;
+      document.getElementById('jurSel').value = jur;
+      document.getElementById('starOnly').checked = starOnly;
+      document.querySelectorAll('.category-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.category === currentCategory); });
+    }
+    function scrollToTarget() {
+      if (!targetTip) return; var el = document.getElementById('tip-' + targetTip);
+      if (el) { el.classList.add('target'); el.scrollIntoView({ block: 'center' }); }
+    }
+    function copyText(t, btn) {
+      var done = function () { if (btn) { var o = btn.innerHTML; btn.innerHTML = 'Copied'; setTimeout(function () { btn.innerHTML = o; }, 1200); } };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { prompt('Copy link:', t); });
+      else prompt('Copy link:', t);
+    }
+
+    window.addEventListener('hashchange', function () { readHash(); renderTips(); scrollToTarget(); });
+    document.addEventListener('click', function (e) {
+      var sb = e.target.closest('.star-btn'), lb = e.target.closest('.link-btn');
+      if (sb) { var n = +sb.dataset.num; stars.has(n) ? stars.delete(n) : stars.add(n); saveStars(); renderTips(); }
+      if (lb) copyText(baseUrl() + '#tip-' + lb.dataset.num, lb);
+    });
+    function initToolbar() {
+      document.getElementById('jurSel').addEventListener('change', function (e) { jur = e.target.value; renderTips(); syncHash(); });
+      document.getElementById('starOnly').addEventListener('change', function (e) { starOnly = e.target.checked; renderTips(); syncHash(); });
+      document.getElementById('btnCopyView').addEventListener('click', function (e) { syncHash(); copyText(location.href, e.target); });
+      document.getElementById('btnClearStars').addEventListener('click', function () { if (stars.size && confirm('Clear all starred tips?')) { stars.clear(); saveStars(); renderTips(); } });
+      document.getElementById('btnPrint').addEventListener('click', function () {
+        if (!stars.size) { alert('Star some tips first (☆ on each card).'); return; }
+        var prevC = currentCategory, prevS = searchTerm, prevJ = jur, prevSt = starOnly;
+        currentCategory = 'all'; searchTerm = ''; jur = 'all'; starOnly = true; renderTips();
+        document.body.classList.add('print-checklist'); window.print();
+        document.body.classList.remove('print-checklist');
+        currentCategory = prevC; searchTerm = prevS; jur = prevJ; starOnly = prevSt; renderTips();
+      });
+      document.getElementById('btnCsv').addEventListener('click', function () {
+        var list = tips.filter(function (t) { return stars.size ? stars.has(t.num) : true; });
+        var q = function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; };
+        var tmp = document.createElement('div');
+        var rows = [['Tip', 'Category', 'Requirement', 'Reference', 'Source', 'Flags', 'Complies (Y/N/NA)', 'Notes']].map(function (r) { return r.map(q).join(','); });
+        list.forEach(function (t) { tmp.innerHTML = t.text; var v = VARIATION[t.num];
+          var flags = [REVIEW[t.num] ? 'SME review: ' + REVIEW[t.num] : '', v ? v.note : ''].filter(Boolean).join('; ');
+          rows.push([t.num, t.category, tmp.textContent, t.clause, sourceOf(t).t, flags, '', ''].map(q).join(',')); });
+        var blob = new Blob(['﻿' + rows.join('\r\n')], { type: 'text/csv' }), a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'as3000-checklist' + (stars.size ? '' : '-all') + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      });
+    }
+
 
     function renderTips() {
       const grid = document.getElementById('tipsGrid');
@@ -276,7 +493,7 @@
           tip.text.replace(/<[^>]*>/g, '').toLowerCase().includes(searchTerm) ||
           tip.clause.toLowerCase().includes(searchTerm) ||
           tip.category.toLowerCase().includes(searchTerm);
-        return matchesCategory && matchesSearch;
+        return matchesCategory && matchesSearch && jurMatch(tip) && (!starOnly || stars.has(tip.num));
       });
 
       if (filtered.length === 0) {
@@ -289,13 +506,17 @@
       noResults.style.display = 'none';
 
       grid.innerHTML = filtered.map(tip => `
-        <div class="tip-card">
-          <span class="tip-number">#${tip.num}</span>
+        <div class="tip-card${stars.has(tip.num)?' is-starred':''}" id="tip-${tip.num}">
+          <span class="tip-actions"><button class="star-btn${stars.has(tip.num)?' starred':''}" data-num="${tip.num}" title="Star for checklist" aria-label="Star tip ${tip.num}">${stars.has(tip.num)?'&#9733;':'&#9734;'}</button><button class="link-btn" data-num="${tip.num}" title="Copy link to this tip" aria-label="Copy link to tip ${tip.num}">&#128279;</button></span>
+          <a class="tip-number" href="#tip-${tip.num}" style="text-decoration:none">#${tip.num}</a>
           <span class="tip-category">${tip.category}</span>
           <div class="tip-text">${tip.text}</div>
           <div class="tip-clause">${linkClause(tip.clause)}</div>
+          ${badgesHtml(tip)}
+          ${calcHtml(tip.num)}
         </div>
       `).join('');
+      afterRender();
     }
 
     function linkClause(cl) {
@@ -319,18 +540,21 @@
         document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         currentCategory = btn.dataset.category;
-        renderTips();
+        renderTips(); syncHash();
       });
     });
 
     // Search
     document.getElementById('searchInput').addEventListener('input', (e) => {
       searchTerm = e.target.value.trim().toLowerCase();
-      renderTips();
+      renderTips(); syncHash();
     });
 
     // Initial render
+    initToolbar();
+    readHash();
     renderTips();
+    scrollToTarget();
   </script>
   <script src="omni-utils.js"></script></body>
 </html>

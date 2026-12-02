@@ -20,6 +20,12 @@
     .msb-highlight { background: rgba(59,130,246,0.08) !important; font-weight: bold; }
     .input-hint { font-size: 0.8em; color: var(--text-secondary); display: block; margin-top: 3px; }
     .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    .sl-tree ul { list-style: none; margin: 0; padding-left: 22px; border-left: 2px solid var(--border-light); }
+    .sl-tree > ul { padding-left: 0; border-left: none; }
+    .sl-tree li { margin: 6px 0; position: relative; }
+    .sl-tree ul ul li::before { content: ''; position: absolute; left: -22px; top: 14px; width: 18px; border-top: 2px solid var(--border-light); }
+    .sl-node { display: inline-block; border: 1px solid var(--border-input); border-radius: 4px; padding: 5px 9px; background: var(--bg-input); font-size: 0.88em; max-width: 100%; overflow-wrap: anywhere; }
+    .sl-node .sl-cable { color: var(--text-secondary); font-size: 0.92em; }
     @media print {
       .top-tabs, .calc-button, .add-row-btn, .remove-btn, .no-print { display: none !important; }
     }
@@ -101,9 +107,68 @@
         </div>
       </div>
 
+      <h3 style="margin-top:18px;">Source Selection &amp; Motor Contribution</h3>
+      <div class="input-row three">
+        <div class="input-group">
+          <label for="srcMode">Supply Source</label>
+          <select id="srcMode" onchange="toggleSrcMode()">
+            <option value="tx" selected>Network transformer (normal supply)</option>
+            <option value="gen">Standby generator (alternate supply)</option>
+          </select>
+          <span class="input-hint">Run both cases to check device duty (TX) and disconnection on generator.</span>
+        </div>
+        <div class="input-group gen-only" style="display:none;">
+          <label for="genKVA">Generator Rating (kVA)</label>
+          <input type="number" id="genKVA" value="500" min="1" step="1" />
+        </div>
+        <div class="input-group gen-only" style="display:none;">
+          <label for="genXd">Subtransient Reactance X&Prime;<sub>d</sub> (%)</label>
+          <input type="number" id="genXd" value="12" min="1" max="60" step="0.5" />
+          <span class="input-hint">Typical generic LV alternator 10%&ndash;16%; use manufacturer data. R<sub>G</sub> = 0.15&nbsp;X&Prime;<sub>d</sub> (IEC&nbsp;60909-0 cl.&nbsp;6.6.1, U<sub>rG</sub> &le; 1&nbsp;kV).</span>
+        </div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group">
+          <label for="motorKW">Connected LV Motor Load (kW, running)</label>
+          <input type="number" id="motorKW" value="0" min="0" step="1" />
+          <span class="input-hint">Lumped at MSB; adds to max fault only. 0 = ignore.</span>
+        </div>
+        <div class="input-group">
+          <label for="motorLR">Motor I<sub>LR</sub>/I<sub>rM</sub></label>
+          <input type="number" id="motorLR" value="6" min="1" max="10" step="0.5" />
+          <span class="input-hint">IEC&nbsp;60909-0 cl.&nbsp;6.8: Z<sub>M</sub> = (1/(I<sub>LR</sub>/I<sub>rM</sub>))&middot;U<sub>r</sub>&sup2;/S<sub>rM</sub>; LV motor groups R/X = 0.42. Typical DOL 6.</span>
+        </div>
+        <div class="input-group">
+          <label for="motorEffPF">Motor &eta;&middot;cos&phi;</label>
+          <input type="number" id="motorEffPF" value="0.8" min="0.3" max="1" step="0.01" />
+          <span class="input-hint">S<sub>rM</sub> = P/(&eta;&middot;cos&phi;). Generic typical 0.8. VSD-fed motors contribute little &mdash; exclude them.</span>
+        </div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group">
+          <label for="msbIpk">MSB Busbar Rated Peak I<sub>pk</sub> (kA)</label>
+          <input type="number" id="msbIpk" value="" min="0" step="0.1" placeholder="optional" />
+          <span class="input-hint">From switchboard IEC&nbsp;61439 rating plate / type test.</span>
+        </div>
+        <div class="input-group">
+          <label for="msbIcw">MSB Rated I<sub>cw</sub> (kA rms)</label>
+          <input type="number" id="msbIcw" value="" min="0" step="0.1" placeholder="optional" />
+        </div>
+        <div class="input-group">
+          <label for="msbIcwT">I<sub>cw</sub> duration (s)</label>
+          <input type="number" id="msbIcwT" value="1" min="0.05" step="0.05" />
+        </div>
+      </div>
+
       <div class="btn-row">
         <button class="calc-button" onclick="calculate()">&#9654; Calculate Fault Levels</button>
         <button class="btn-export" onclick="exportFaultResult()">Export CSV</button>
+      </div>
+      <div class="btn-row no-print">
+        <button class="btn-export" onclick="saveLocal()">Save to browser</button>
+        <button class="btn-export" onclick="loadLocal()">Load from browser</button>
+        <button class="btn-export" onclick="downloadProject()">Download JSON</button>
+        <label class="btn-export" style="cursor:pointer;">Open JSON&hellip;<input type="file" id="projFile" accept=".json,application/json" style="display:none;" onchange="openProject(this)" /></label>
       </div>
 
       <div id="msbResult" class="result-box" style="display:none; margin-top:16px;">
@@ -134,10 +199,15 @@
             <div class="result-value" id="resKappa">&mdash;</div>
           </div>
           <div class="result-item">
-            <div class="result-label">TX Full-Load Current (A)</div>
+            <div class="result-label">Source Full-Load Current (A)</div>
             <div class="result-value" id="resFLC">&mdash;</div>
           </div>
+          <div class="result-item">
+            <div class="result-label">Motor contribution I<sub>kM</sub> (kA)</div>
+            <div class="result-value" id="resMotor">&mdash;</div>
+          </div>
         </div>
+        <div id="msbRatingCheck" style="margin-top:10px;"></div>
       </div>
     </div>
 
@@ -146,7 +216,7 @@
       <h2>Downstream Cable Nodes</h2>
       <div class="info-box">
         Add cable runs from the MSB or any previously defined node. Set <strong>From&nbsp;Node</strong> to model radial or branched topologies.
-        <br>Conductor resistance from <strong>AS/NZS&nbsp;3008.1.1</strong> at 75&deg;C. 3&phi; fault uses the phase-conductor path only (one-way); 1&phi;-E fault uses the phase&nbsp;+&nbsp;CPC return loop.
+        <br>Conductor resistance from <strong>AS/NZS&nbsp;3008.1.1</strong> at 75&deg;C (corrected per IEC&nbsp;60909 min/max case). 3&phi; fault uses the phase-conductor path only (one-way); 1&phi;-E fault uses the phase&nbsp;+&nbsp;CPC return loop.
       </div>
       <div style="overflow-x:auto;">
         <table class="fl-table" id="nodeTable">
@@ -160,6 +230,13 @@
               <th>Parallel Runs</th>
               <th>CPC/Earth (mm&sup2;)</th>
               <th>Device Rating (kA)</th>
+              <th>Device Type</th>
+              <th>I<sub>n</sub> (A)</th>
+              <th>I<sub>a</sub> override (A)</th>
+              <th>Max Disconn.</th>
+              <th>Clearing t (s)</th>
+              <th>Board I<sub>pk</sub> (kA)</th>
+              <th>Board I<sub>cw</sub> (kA)</th>
               <th class="no-print"></th>
             </tr>
           </thead>
@@ -167,6 +244,13 @@
         </table>
       </div>
       <button class="add-row-btn no-print" onclick="addNode()">+ Add Cable Node</button>
+      <div class="info-box" style="margin-top:12px;">
+        <strong>Protective device at the origin of each cable</strong> (used for disconnection and cable withstand checks):
+        I<sub>a</sub> = current causing automatic operation within the required time. MCB per AS/NZS&nbsp;60898: Type&nbsp;B 5&times;I<sub>n</sub>, C 10&times;I<sub>n</sub>, D 20&times;I<sub>n</sub> (upper limit of magnetic band, as used for AS/NZS&nbsp;3000 Table&nbsp;8.1).
+        For fuses and MCCBs enter I<sub>a</sub> from the manufacturer&rsquo;s time-current curve at the selected disconnection time; if left blank, a <em>generic</em> MCCB instantaneous of 10&times;I<sub>n</sub> is assumed and fuses are not checked.
+        Max disconnection time per AS/NZS&nbsp;3000 cl.&nbsp;5.7.4 / Table&nbsp;8.1: 0.4&nbsp;s for final subcircuits &le;&nbsp;63&nbsp;A supplying socket-outlets or hand-held/portable equipment, 5&nbsp;s otherwise.
+        Clearing time is the device operating time at I<sub>k&nbsp;max</sub> (use &le;&nbsp;0.01&ndash;0.02&nbsp;s for current-limiting MCBs/fuses only where the let-through I&sup2;t from manufacturer data confirms it).
+      </div>
     </div>
 
     <!-- ===== RESULTS SUMMARY ===== -->
@@ -187,6 +271,11 @@
               <th>I<sub>k min</sub> 1&phi;-E (kA)</th>
               <th>Device Rating</th>
               <th>Status</th>
+              <th>Z<sub>s</sub> hot (&Omega;)</th>
+              <th>Z<sub>s max</sub> (&Omega;)</th>
+              <th>Disconnection</th>
+              <th>Cable k&sup2;S&sup2; &ge; I&sup2;t</th>
+              <th>Board I<sub>pk</sub>/I<sub>cw</sub></th>
             </tr>
           </thead>
           <tbody id="summaryBody"></tbody>
@@ -200,9 +289,20 @@
           <li>Peak factor &kappa; = 1.02 + 0.98 &times; e<sup>&minus;3R/X</sup> per IEC&nbsp;60909. Computed from cumulative R/X at each node.</li>
           <li>Device Status checks I<sub>sc</sub> 3&phi; sym against the specified kA breaking rating.</li>
           <li><strong>IEC&nbsp;60909 min/max cases:</strong> <em>Max</em> fault (device breaking duty) applies voltage factor c<sub>max</sub>&nbsp;=&nbsp;1.10 to the source voltage with conductor R at 20&deg;C (R<sub>20</sub> = R<sub>75</sub>&nbsp;/&nbsp;1.22). <em>Min</em> fault (protection sensitivity / disconnection) applies c<sub>min</sub>&nbsp;=&nbsp;0.95 with conductor R at operating temperature: R = R<sub>20</sub>&nbsp;&times;&nbsp;[1&nbsp;+&nbsp;0.004&nbsp;&times;&nbsp;(T<sub>op</sub>&nbsp;&minus;&nbsp;20)]. Source (TX/network) impedance is unchanged between cases. Device Status uses I<sub>k max</sub>; check protective-device trip thresholds against I<sub>k min</sub>.</li>
-          <li>Results are indicative. Motor infeed and arc-flash require specialist software.</li>
+          <li><strong>Disconnection (AS/NZS&nbsp;3000 cl.&nbsp;5.7.4, Table&nbsp;8.1):</strong> Z<sub>s max</sub> = U<sub>o</sub>&nbsp;/&nbsp;I<sub>a</sub> with U<sub>o</sub>&nbsp;=&nbsp;230&nbsp;V. Z<sub>s</sub> hot is the calculated loop impedance with conductors at operating temperature (source + phase + CPC). PASS also requires I<sub>k min</sub> 1&phi;-E &ge; I<sub>a</sub>.</li>
+          <li><strong>Cable withstand (AS/NZS&nbsp;3000 cl.&nbsp;3.4.4 / AS/NZS&nbsp;3008.1.1 cl.&nbsp;5.5):</strong> k&sup2;S&sup2; &ge; I&sup2;t, with k = K&middot;&radic;ln[(&theta;<sub>f</sub>+&beta;)/(&theta;<sub>i</sub>+&beta;)], K = 226 (Cu) / 148 (Al), &beta; = 234.5 (Cu) / 228 (Al); PVC &theta;<sub>i</sub>&nbsp;75&rarr;&theta;<sub>f</sub>&nbsp;160&deg;C, XLPE 90&rarr;250&deg;C (k &asymp; 111 / 143 Cu, 73 / 94 Al). Phase conductors use I<sub>k max</sub> 3&phi; shared across parallel runs; the CPC uses I<sub>k max</sub> 1&phi;-E. Adiabatic; valid for t &le; 5&nbsp;s.</li>
+          <li><strong>Peak / short-time rating (IEC&nbsp;61439-1 cl.&nbsp;5.3, 10.11):</strong> I<sub>p</sub> must not exceed the assembly&rsquo;s rated peak withstand I<sub>pk</sub>, and I<sub>k max</sub> must not exceed I<sub>cw</sub> (for a clearing time &le; the I<sub>cw</sub> duration; for longer times I&sup2;t is compared).</li>
+          <li><strong>Motor contribution:</strong> lumped asynchronous motor impedance in parallel with the source at the MSB (max case only, per IEC&nbsp;60909-0 cl.&nbsp;6.8); motors are excluded from the min case. <strong>Generator:</strong> Z<sub>G</sub> from X&Prime;<sub>d</sub>; the IEC correction factor K<sub>G</sub> is not applied (conservative for min fault when X&Prime;<sub>d</sub> is used). On sustained faults the alternator current decays towards the excitation-dependent steady-state value &mdash; check generator decrement curves for disconnection.</li>
+          <li>&ldquo;Same as phase&rdquo; CPC with parallel runs assumes each run carries its own CPC (paralleled). A separately sized CPC is treated as a single conductor. Al resistance = Cu &times; 1.64 for all sizes; Al is normally available only from 16&nbsp;mm&sup2;. Reactance is not adjusted for insulation type or installation arrangement.</li>
+          <li>Results are indicative. Arc-flash and detailed motor/generator decrement require specialist software.</li>
         </ul>
       </div>
+    </div>
+
+    <!-- ===== SINGLE-LINE TREE ===== -->
+    <div class="calc-section" id="treeSection" style="display:none;">
+      <h2>Single-Line Tree</h2>
+      <div id="treeView" class="sl-tree"></div>
     </div>
   </div>
 
@@ -294,6 +394,26 @@
         </td>
         <td><select class="earth-size" style="min-width:80px;">${earthSizeOptions()}</select></td>
         <td><input type="number" class="device-ka" value="10" min="0.1" step="0.1" style="min-width:65px;" /></td>
+        <td>
+          <select class="dev-type" style="min-width:95px;">
+            <option value="mcb_b">MCB Type B</option>
+            <option value="mcb_c" selected>MCB Type C</option>
+            <option value="mcb_d">MCB Type D</option>
+            <option value="fuse">Fuse gG</option>
+            <option value="mccb">MCCB</option>
+          </select>
+        </td>
+        <td><input type="number" class="dev-in" value="160" min="1" step="1" style="min-width:65px;" /></td>
+        <td><input type="number" class="dev-ia" value="" min="1" step="1" placeholder="auto" style="min-width:70px;" /></td>
+        <td>
+          <select class="disc-t" style="min-width:65px;">
+            <option value="0.4">0.4 s</option>
+            <option value="5" selected>5 s</option>
+          </select>
+        </td>
+        <td><input type="number" class="clear-t" value="0.1" min="0.001" max="5" step="0.01" style="min-width:65px;" /></td>
+        <td><input type="number" class="brd-ipk" value="" min="0" step="0.1" placeholder="opt." style="min-width:60px;" /></td>
+        <td><input type="number" class="brd-icw" value="" min="0" step="0.1" placeholder="opt. 1 s" style="min-width:60px;" /></td>
         <td class="no-print"><button class="remove-btn" onclick="removeNode(this)">&#10005;</button></td>
       `;
       document.getElementById('nodeBody').appendChild(tr);
@@ -316,20 +436,82 @@
     }
 
     // ── Calculation ───────────────────────────────────────────────────────────
+    function toggleSrcMode() {
+      const gen = document.getElementById('srcMode').value === 'gen';
+      document.querySelectorAll('.gen-only').forEach(el => el.style.display = gen ? '' : 'none');
+    }
+
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const numOrNull = id => { const v = parseFloat(document.getElementById(id).value); return v > 0 ? v : null; };
+
+    // Adiabatic k factor, AS/NZS 3008.1.1 cl. 5.5 / IEC 60949: k = K·√ln[(θf+β)/(θi+β)]
+    function kFactor(material) {
+      const al = material.startsWith('al');
+      const xlpe = material.endsWith('xlpe');
+      const K = al ? 148 : 226, beta = al ? 228 : 234.5;
+      const ti = xlpe ? 90 : 75, tf = xlpe ? 250 : 160;
+      return K * Math.sqrt(Math.log((tf + beta) / (ti + beta)));
+    }
+
+    // Ia (A) for automatic disconnection; null if unknown (fuse without override)
+    function deviceIa(type, In, override) {
+      if (override > 0) return { ia: override, src: 'user' };
+      if (!(In > 0)) return { ia: null, src: '' };
+      if (type === 'mcb_b') return { ia: 5 * In, src: '5×In' };
+      if (type === 'mcb_c') return { ia: 10 * In, src: '10×In' };
+      if (type === 'mcb_d') return { ia: 20 * In, src: '20×In' };
+      if (type === 'mccb')  return { ia: 10 * In, src: 'generic 10×In' };
+      return { ia: null, src: '' };
+    }
+
+    // Complex parallel of two impedances (R + jX)
+    function parallelZ(R1, X1, R2, X2) {
+      const nr = R1 * R2 - X1 * X2, ni = R1 * X2 + X1 * R2;
+      const dr = R1 + R2, di = X1 + X2;
+      const d = dr * dr + di * di;
+      return [(nr * dr + ni * di) / d, (ni * dr - nr * di) / d];
+    }
+
+    let lastTree = null;
+
     function calculate() {
+      const mode  = document.getElementById('srcMode').value;
       const kVA   = getTxKVA();
       const zPct  = parseFloat(document.getElementById('txImpedance').value);
       const txXR  = parseFloat(document.getElementById('txXR').value);
       const vLL   = parseFloat(document.getElementById('supplyVoltage').value);
       const upMVA = parseFloat(document.getElementById('upstreamMVA').value);
       const netXR = parseFloat(document.getElementById('netXR').value);
+      const gKVA  = parseFloat(document.getElementById('genKVA').value);
+      const gXd   = parseFloat(document.getElementById('genXd').value);
+      const mKW   = parseFloat(document.getElementById('motorKW').value) || 0;
+      const mLR   = parseFloat(document.getElementById('motorLR').value);
+      const mEPF  = parseFloat(document.getElementById('motorEffPF').value);
 
-      if (!(kVA > 0) || !(zPct > 0) || !(vLL > 0) || !(upMVA > 0) || !(txXR >= 0) || !(netXR >= 0)) {
-        OmniToast.show('Check supply inputs — all fields are required and must be positive (X/R ≥ 0).', 'warn');
+      if (mode === 'tx') {
+        if (!(kVA > 0) || !(zPct > 0) || !(vLL > 0) || !(upMVA > 0) || !(txXR >= 0) || !(netXR >= 0)) {
+          OmniToast.show('Check supply inputs — all fields are required and must be positive (X/R ≥ 0).', 'warn');
+          return;
+        }
+      } else if (!(gKVA > 0) || !(gXd > 0) || !(vLL > 0)) {
+        OmniToast.show('Check generator inputs — kVA and X″d must be positive.', 'warn');
+        return;
+      }
+      if (mKW < 0 || (mKW > 0 && (!(mLR > 0) || !(mEPF > 0 && mEPF <= 1)))) {
+        OmniToast.show('Check motor inputs — kW ≥ 0, ILR/IrM > 0, η·cosφ in (0, 1].', 'warn');
+        return;
+      }
+
+      // Duplicate labels would overwrite each other in the impedance map
+      const labels = [...document.querySelectorAll('#nodeBody .label-input')].map(i => i.value.trim()).filter(Boolean);
+      const dup = labels.find((l, i) => labels.indexOf(l) !== i || l === 'MSB');
+      if (dup) {
+        OmniToast.show('Duplicate node label "' + dup + '" — each node (and MSB) must have a unique label.', 'warn');
         return;
       }
 
       const vLN = vLL / Math.sqrt(3);
+      const UO_TABLE = 230; // AS/NZS 3000 Table 8.1 basis
 
       // IEC 60909 voltage factors and conductor temperature corrections
       const C_MAX = 1.10, C_MIN = 0.95;
@@ -337,30 +519,44 @@
       const kR20  = 1 / (1 + 0.004 * (75 - 20));   // table data is at 75°C → 20°C
       const kRop  = kR20 * (1 + 0.004 * (tOp - 20)); // 75°C table → operating temp
 
-      // Transformer impedance (Ω):  Z = (%Z/100) × V_LL² / S_VA
-      const Z_tx = (zPct / 100) * (vLL * vLL) / (kVA * 1000);
-      const R_tx = Z_tx / Math.sqrt(1 + txXR * txXR);
-      const X_tx = txXR * R_tx;
+      let R_s, X_s, FLC;
+      if (mode === 'tx') {
+        // Transformer impedance (Ω):  Z = (%Z/100) × V_LL² / S_VA
+        const Z_tx = (zPct / 100) * (vLL * vLL) / (kVA * 1000);
+        const R_tx = Z_tx / Math.sqrt(1 + txXR * txXR);
+        const X_tx = txXR * R_tx;
+        // Upstream HV network impedance referred to LV (Ω):  Z = V_LL² / S_sc_VA
+        const Z_net = (vLL * vLL) / (upMVA * 1e6);
+        const R_net = Z_net / Math.sqrt(1 + netXR * netXR);
+        const X_net = netXR * R_net;
+        R_s = R_tx + R_net; X_s = X_tx + X_net;
+        FLC = (kVA * 1000) / (Math.sqrt(3) * vLL);
+      } else {
+        // Generator (IEC 60909-0 cl. 6.6.1): X″d in Ω, RG = 0.15 X″d for UrG ≤ 1 kV
+        X_s = (gXd / 100) * (vLL * vLL) / (gKVA * 1000);
+        R_s = 0.15 * X_s;
+        FLC = (gKVA * 1000) / (Math.sqrt(3) * vLL);
+      }
 
-      // Upstream HV network impedance referred to LV (Ω):  Z = V_LL² / S_sc_VA
-      const Z_net = (vLL * vLL) / (upMVA * 1e6);
-      const R_net = Z_net / Math.sqrt(1 + netXR * netXR);
-      const X_net = netXR * R_net;
+      // Motor contribution (max case only) — IEC 60909-0 cl. 6.8
+      let R_src = R_s, X_src = X_s, I_M = 0;
+      if (mKW > 0) {
+        const SrM = mKW * 1000 / mEPF;                    // VA
+        const Z_M = (1 / mLR) * (vLL * vLL) / SrM;        // Ω
+        const X_M = Z_M / Math.sqrt(1 + 0.42 * 0.42);
+        const R_M = 0.42 * X_M;
+        I_M = C_MAX * vLL / (Math.sqrt(3) * Z_M);
+        [R_src, X_src] = parallelZ(R_s, X_s, R_M, X_M);
+      }
+      const Z_src = Math.hypot(R_src, X_src);
 
-      // Combined source at MSB
-      const R_src = R_tx + R_net;
-      const X_src = X_tx + X_net;
-      const Z_src = Math.sqrt(R_src * R_src + X_src * X_src);
-
-      // 3-phase symmetrical fault (A rms):  I = V_LL / (√3 × Z_src)
+      // 3-phase symmetrical fault (A rms):  I = c·V_LL / (√3 × Z_src)
       const I3ph_msb = C_MAX * vLL / (Math.sqrt(3) * Z_src);
+      const I3min_msb = C_MIN * vLL / (Math.sqrt(3) * Math.hypot(R_s, X_s));
 
       // Peak factor κ (IEC 60909 eq. 29)
       const kappa_msb = kappaFactor(R_src, X_src);
       const Ipeak_msb = kappa_msb * Math.sqrt(2) * I3ph_msb;
-
-      // TX full-load current (A)
-      const FLC = (kVA * 1000) / (Math.sqrt(3) * vLL);
 
       document.getElementById('resSrcZ').textContent  = fmt3(Z_src * 1000);
       document.getElementById('resSrcR').textContent  = fmt3(R_src * 1000);
@@ -369,35 +565,53 @@
       document.getElementById('resIpeak').textContent = fmt3(Ipeak_msb / 1000);
       document.getElementById('resKappa').textContent = fmt3(kappa_msb);
       document.getElementById('resFLC').textContent   = FLC.toFixed(1);
+      document.getElementById('resMotor').textContent = mKW > 0 ? fmt3(I_M / 1000) : '—';
       document.getElementById('msbResult').style.display = 'block';
 
+      // Peak / Icw check at the MSB (IEC 61439-1)
+      const msbIpk = numOrNull('msbIpk'), msbIcw = numOrNull('msbIcw');
+      const msbIcwT = numOrNull('msbIcwT') || 1;
+      const msbRating = ratingCheck(Ipeak_msb / 1000, I3ph_msb / 1000, msbIpk, msbIcw, msbIcwT, msbIcwT);
+      document.getElementById('msbRatingCheck').innerHTML =
+        (msbIpk || msbIcw) ? `<strong>MSB assembly rating (IEC&nbsp;61439-1):</strong> ${msbRating}` : '';
+
       // ── Downstream nodes ────────────────────────────────────────────────────
-      // cumNode[label] = { R3, X3 } — 3-phase path (phase conductor only, one-way)
-      //                  { R1, X1 } — earth-fault loop (phase + CPC, one-way each)
+      // Max case: R3/X3 (3-phase path), R1/X1 (earth-fault loop) — source incl. motors, conductors at 20°C
+      // Min case: R3n/X3n, R1n/X1n — source without motors, conductors at operating temperature
       const cumNode = {
-        MSB: { R3: R_src, X3: X_src, R1: R_src, X1: X_src, R3n: R_src, R1n: R_src }
+        MSB: { R3: R_src, X3: X_src, R1: R_src, X1: X_src, R3n: R_s, X3n: X_s, R1n: R_s, X1n: X_s }
       };
+      const tree = { label: 'MSB', I3: I3ph_msb, Ip: Ipeak_msb, I1min: null, children: [], cable: '', src: mode };
+      const treeIdx = { MSB: tree };
 
       const summaryBody = document.getElementById('summaryBody');
       summaryBody.innerHTML = '';
 
-      // MSB row in summary table
       const msbRow = document.createElement('tr');
       msbRow.className = 'msb-highlight';
       msbRow.innerHTML = `
-        <td>TX Secondary&nbsp;/ MSB</td>
+        <td>${mode === 'gen' ? 'Generator' : 'TX Secondary'}&nbsp;/ MSB</td>
         <td>${fmt2(R_src * 1000)}</td>
         <td>${fmt2(X_src * 1000)}</td>
         <td>${fmt2(Z_src * 1000)}</td>
         <td>${fmt3(I3ph_msb / 1000)}</td>
         <td>${fmt3(Ipeak_msb / 1000)}</td>
         <td>&mdash;</td>
-        <td>${fmt3(C_MIN * vLL / (Math.sqrt(3) * Z_src) / 1000)}</td>
+        <td>${fmt3(I3min_msb / 1000)}</td>
         <td>&mdash;</td>
         <td>&mdash;</td>
         <td>&mdash;</td>
+        <td>&mdash;</td>
+        <td>&mdash;</td>
+        <td>&mdash;</td>
+        <td>&mdash;</td>
+        <td>${(msbIpk || msbIcw) ? msbRating : '&mdash;'}</td>
       `;
       summaryBody.appendChild(msbRow);
+
+      const pass = t => `<span class="pass">&#10003; ${t}</span>`;
+      const fail = t => `<span class="fail">&#9888; ${t}</span>`;
+      let alWarn = false;
 
       // Topological resolution — process rows whose parent is already resolved
       let pending = [...document.querySelectorAll('#nodeBody tr')];
@@ -418,6 +632,15 @@
           const parallel = parseInt(row.querySelector('.parallel-select').value) || 1;
           const earthSel = row.querySelector('.earth-size').value;
           const devKA    = parseFloat(row.querySelector('.device-ka').value) || 0;
+          const devType  = row.querySelector('.dev-type').value;
+          const devIn    = parseFloat(row.querySelector('.dev-in').value) || 0;
+          const devIaOv  = parseFloat(row.querySelector('.dev-ia').value) || 0;
+          const discT    = parseFloat(row.querySelector('.disc-t').value) || 5;
+          const clearT   = parseFloat(row.querySelector('.clear-t').value) || 0;
+          const brdIpk   = parseFloat(row.querySelector('.brd-ipk').value) || null;
+          const brdIcw   = parseFloat(row.querySelector('.brd-icw').value) || null;
+
+          if (material.startsWith('al') && parseFloat(phSize) < 16) alWarn = true;
 
           // Phase conductor (Ω, one-way, per-phase divided by parallel runs)
           const [r_ph, x_ph] = cableRX(phSize, material);
@@ -425,51 +648,81 @@
           const R_ph = R_ph75 * kR20;   // max case: 20°C
           const X_ph = (x_ph / 1000) * length / parallel;
 
-          // CPC/Earth conductor (Ω, one-way, single run — CPCs are not paralleled)
-          const eSize      = earthSel === 'same' ? phSize : earthSel;
+          // CPC/Earth conductor: "same as phase" → one CPC per run (paralleled); separate CPC → single conductor
+          const sameE      = earthSel === 'same';
+          const eSize      = sameE ? phSize : earthSel;
+          const eRuns      = sameE ? parallel : 1;
           const [r_e, x_e] = cableRX(eSize, material);
-          const R_cpc75 = (r_e / 1000) * length;
+          const R_cpc75 = (r_e / 1000) * length / eRuns;
           const R_cpc = R_cpc75 * kR20;
-          const X_cpc = (x_e / 1000) * length;
+          const X_cpc = (x_e / 1000) * length / eRuns;
 
           const parent = cumNode[fromLabel];
 
-          // 3-phase cumulative (positive-sequence: phase conductor only)
-          const R3 = parent.R3 + R_ph;
-          const X3 = parent.X3 + X_ph;
-          const Z3 = Math.sqrt(R3 * R3 + X3 * X3);
+          const R3 = parent.R3 + R_ph,          X3 = parent.X3 + X_ph;
+          const Z3 = Math.hypot(R3, X3);
+          const R1 = parent.R1 + R_ph + R_cpc,  X1 = parent.X1 + X_ph + X_cpc;
+          const Z1 = Math.hypot(R1, X1);
 
-          // Earth-fault loop cumulative (phase + CPC)
-          const R1 = parent.R1 + R_ph + R_cpc;
-          const X1 = parent.X1 + X_ph + X_cpc;
-          const Z1 = Math.sqrt(R1 * R1 + X1 * X1);
+          const R3n = parent.R3n + R_ph75 * kRop,             X3n = parent.X3n + X_ph;
+          const R1n = parent.R1n + (R_ph75 + R_cpc75) * kRop, X1n = parent.X1n + X_ph + X_cpc;
+          const Zs_hot = Math.hypot(R1n, X1n);
 
-          // Min-case R at operating temperature
-          const R3n = parent.R3n + R_ph75 * kRop;
-          const R1n = parent.R1n + (R_ph75 + R_cpc75) * kRop;
-
-          // Fault currents — max (c=1.1, R20) and min (c=0.95, R at Top)
-          const I3ph    = C_MAX * vLL / (Math.sqrt(3) * Z3); // A sym rms
+          const I3ph    = C_MAX * vLL / (Math.sqrt(3) * Z3);
           const kappa3  = kappaFactor(R3, X3);
-          const Ipeak3  = kappa3 * Math.sqrt(2) * I3ph;      // A peak
-          const I1ph    = C_MAX * vLN / Z1;                  // A earth fault
-          const I3min   = C_MIN * vLL / (Math.sqrt(3) * Math.hypot(R3n, X3));
-          const I1min   = C_MIN * vLN / Math.hypot(R1n, X1);
+          const Ipeak3  = kappa3 * Math.sqrt(2) * I3ph;
+          const I1ph    = C_MAX * vLN / Z1;
+          const I3min   = C_MIN * vLL / (Math.sqrt(3) * Math.hypot(R3n, X3n));
+          const I1min   = C_MIN * vLN / Zs_hot;
 
-          cumNode[label] = { R3, X3, R1, X1, R3n, R1n };
+          cumNode[label] = { R3, X3, R1, X1, R3n, X3n, R1n, X1n };
 
-          // Device status
+          // Device breaking capacity
           const I3phKA = I3ph / 1000;
           let statusHtml = '&mdash;';
           if (devKA > 0) {
             statusHtml = (I3phKA <= devKA)
-              ? `<span class="pass">&#10003; PASS</span>`
-              : `<span class="fail">&#9888; FAIL &mdash; ${fmt2(I3phKA)}&nbsp;kA exceeds ${devKA}&nbsp;kA rated</span>`;
+              ? pass('PASS')
+              : fail(`FAIL &mdash; ${fmt2(I3phKA)}&nbsp;kA exceeds ${devKA}&nbsp;kA rated`);
           }
+
+          // Disconnection check (AS/NZS 3000 cl. 5.7.4 / Table 8.1)
+          const { ia, src: iaSrc } = deviceIa(devType, devIn, devIaOv);
+          let zsMaxHtml = '&mdash;', discHtml = '&mdash;', discOK = null;
+          if (ia) {
+            const zsMax = UO_TABLE / ia;
+            zsMaxHtml = fmt3(zsMax) + `<span class="input-hint">I<sub>a</sub>=${Math.round(ia)}&nbsp;A (${iaSrc}), ${discT}&nbsp;s</span>`;
+            discOK = Zs_hot <= zsMax && I1min >= ia;
+            discHtml = discOK ? pass('PASS')
+              : fail(`FAIL &mdash; I<sub>k min</sub> ${fmt2(I1min / 1000)}&nbsp;kA &lt; I<sub>a</sub>`);
+          } else if (devType === 'fuse') {
+            discHtml = '<span class="input-hint">Enter I<sub>a</sub> from fuse curve</span>';
+          }
+
+          // Cable thermal withstand k²S² ≥ I²t
+          const k = kFactor(material);
+          let cableHtml = '&mdash;', cableOK = null;
+          if (clearT > 0) {
+            const Sph = parseFloat(phSize), Se = parseFloat(eSize);
+            const i2tPh = Math.pow(I3ph / parallel, 2) * clearT;       // per run
+            const i2tE  = Math.pow(I1ph / eRuns, 2) * clearT;
+            const k2s2Ph = Math.pow(k * Sph, 2), k2s2E = Math.pow(k * Se, 2);
+            const sMinPh = (I3ph / parallel) * Math.sqrt(clearT) / k;
+            const sMinE  = (I1ph / eRuns) * Math.sqrt(clearT) / k;
+            const okPh = k2s2Ph >= i2tPh, okE = k2s2E >= i2tE;
+            cableOK = okPh && okE;
+            const detail = `<span class="input-hint">k=${k.toFixed(0)}; S<sub>min</sub> ph ${sMinPh.toFixed(1)}, CPC ${sMinE.toFixed(1)}&nbsp;mm&sup2;</span>`;
+            cableHtml = (cableOK ? pass('PASS')
+              : fail('FAIL &mdash; ' + [okPh ? '' : 'phase', okE ? '' : 'CPC'].filter(Boolean).join(' &amp; '))) + detail;
+          }
+
+          // Board peak / short-time rating at the node
+          const ratingHtml = (brdIpk || brdIcw)
+            ? ratingCheck(Ipeak3 / 1000, I3phKA, brdIpk, brdIcw, 1, clearT || 1) : '&mdash;';
 
           const tr = document.createElement('tr');
           tr.innerHTML = `
-            <td>${label.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</td>
+            <td>${esc(label)}</td>
             <td>${fmt2(R3 * 1000)}</td>
             <td>${fmt2(X3 * 1000)}</td>
             <td>${fmt2(Z3 * 1000)}</td>
@@ -480,8 +733,22 @@
             <td><strong>${fmt3(I1min / 1000)}</strong></td>
             <td>${devKA > 0 ? devKA + '&nbsp;kA' : '&mdash;'}</td>
             <td>${statusHtml}</td>
+            <td>${fmt3(Zs_hot)}</td>
+            <td>${zsMaxHtml}</td>
+            <td>${discHtml}</td>
+            <td>${cableHtml}</td>
+            <td>${ratingHtml}</td>
           `;
           summaryBody.appendChild(tr);
+
+          const node = {
+            label, I3: I3ph, Ip: Ipeak3, I1min, children: [],
+            cable: `${parallel > 1 ? parallel + '× ' : ''}${phSize} mm² ${material.replace('_', ' ').toUpperCase()}, ${length} m`,
+            ok: [devKA > 0 ? I3phKA <= devKA : null, discOK, cableOK,
+                 (brdIpk || brdIcw) ? !ratingHtml.includes('class="fail"') : null].filter(v => v !== null)
+          };
+          treeIdx[fromLabel].children.push(node);
+          treeIdx[label] = node;
           progress = true;
         }
 
@@ -495,8 +762,104 @@
           'warn'
         );
       }
+      if (alWarn) OmniToast.show('Aluminium conductors below 16 mm² are not normally available — check sizes.', 'warn');
 
       document.getElementById('summarySection').style.display = 'block';
+      lastTree = tree;
+      renderTree(tree);
+    }
+
+    // Assembly peak / short-time withstand check (IEC 61439-1 cl. 5.3.3–5.3.4)
+    function ratingCheck(IpKA, IkKA, ratedIpk, ratedIcw, icwT, clearT) {
+      const parts = [];
+      if (ratedIpk) parts.push(IpKA <= ratedIpk
+        ? `<span class="pass">&#10003; I<sub>p</sub> ${fmt2(IpKA)} &le; ${ratedIpk}&nbsp;kA</span>`
+        : `<span class="fail">&#9888; I<sub>p</sub> ${fmt2(IpKA)} &gt; ${ratedIpk}&nbsp;kA</span>`);
+      if (ratedIcw) {
+        // Equal-I²t rescale when clearing time exceeds the rated Icw duration
+        const allow = clearT > icwT ? ratedIcw * Math.sqrt(icwT / clearT) : ratedIcw;
+        parts.push(IkKA <= allow
+          ? `<span class="pass">&#10003; I<sub>k</sub> ${fmt2(IkKA)} &le; I<sub>cw</sub> ${fmt2(allow)}&nbsp;kA</span>`
+          : `<span class="fail">&#9888; I<sub>k</sub> ${fmt2(IkKA)} &gt; I<sub>cw</sub> ${fmt2(allow)}&nbsp;kA</span>`);
+      }
+      return parts.join('<br>');
+    }
+
+    // ── Single-line tree ────────────────────────────────────────────────────
+    function renderTree(root) {
+      const li = n => {
+        const st = n.ok && n.ok.length ? (n.ok.every(Boolean) ? ' <span class="pass">&#10003;</span>' : ' <span class="fail">&#9888;</span>') : '';
+        return `<li><span class="sl-node"><strong>${esc(n.label)}</strong>${st}` +
+          (n.cable ? `<br><span class="sl-cable">${esc(n.cable)}</span>` : '') +
+          `<br>I<sub>k max</sub> ${fmt2(n.I3 / 1000)}&nbsp;kA &middot; I<sub>p</sub> ${fmt2(n.Ip / 1000)}&nbsp;kA` +
+          (n.I1min !== null ? ` &middot; I<sub>k min</sub> 1&phi;-E ${fmt2(n.I1min / 1000)}&nbsp;kA` : '') +
+          `</span>` + (n.children.length ? `<ul>${n.children.map(li).join('')}</ul>` : '') + `</li>`;
+      };
+      document.getElementById('treeView').innerHTML = `<ul>${li(root)}</ul>`;
+      document.getElementById('treeSection').style.display = 'block';
+    }
+
+    // ── Save / load project ─────────────────────────────────────────────────
+    const SUPPLY_IDS = ['txKVA','txKVAcustom','txImpedance','txXR','supplyVoltage','upstreamMVA','netXR','opTemp',
+                        'srcMode','genKVA','genXd','motorKW','motorLR','motorEffPF','msbIpk','msbIcw','msbIcwT'];
+    const ROW_FIELDS = ['label-input','from-select','cond-select','phase-size','length-input','parallel-select',
+                        'earth-size','device-ka','dev-type','dev-in','dev-ia','disc-t','clear-t','brd-ipk','brd-icw'];
+    const LS_KEY = 'omni-faultlevel-project';
+
+    function getProject() {
+      const supply = {};
+      SUPPLY_IDS.forEach(id => supply[id] = document.getElementById(id).value);
+      const nodes = [...document.querySelectorAll('#nodeBody tr')].map(tr => {
+        const o = {};
+        ROW_FIELDS.forEach(c => o[c] = tr.querySelector('.' + c).value);
+        return o;
+      });
+      return { app: 'omni-faultlevel', version: 1, supply, nodes };
+    }
+
+    function applyProject(p) {
+      if (!p || p.app !== 'omni-faultlevel' || !Array.isArray(p.nodes)) {
+        OmniToast.show('Not a fault level project file.', 'warn');
+        return;
+      }
+      SUPPLY_IDS.forEach(id => { if (p.supply && p.supply[id] !== undefined) document.getElementById(id).value = p.supply[id]; });
+      toggleCustomKVA(); toggleSrcMode();
+      document.getElementById('nodeBody').innerHTML = '';
+      rowCount = 0;
+      p.nodes.forEach(() => addNode());
+      const rows = [...document.querySelectorAll('#nodeBody tr')];
+      // set labels first so From dropdowns can be populated
+      rows.forEach((tr, i) => tr.querySelector('.label-input').value = p.nodes[i]['label-input'] || '');
+      refreshFromDropdowns();
+      rows.forEach((tr, i) => ROW_FIELDS.forEach(c => {
+        if (c !== 'label-input' && p.nodes[i][c] !== undefined) tr.querySelector('.' + c).value = p.nodes[i][c];
+      }));
+      calculate();
+    }
+
+    function saveLocal() {
+      try { localStorage.setItem(LS_KEY, JSON.stringify(getProject())); OmniToast.show('Project saved in this browser.', 'success'); }
+      catch (e) { OmniToast.show('Could not save to browser storage.', 'warn'); }
+    }
+    function loadLocal() {
+      let p = null;
+      try { p = JSON.parse(localStorage.getItem(LS_KEY)); } catch (e) {}
+      if (!p) { OmniToast.show('No saved project in this browser.', 'warn'); return; }
+      applyProject(p);
+    }
+    function downloadProject() {
+      const blob = new Blob([JSON.stringify(getProject(), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'fault-level-project.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    function openProject(input) {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      f.text().then(t => { try { applyProject(JSON.parse(t)); } catch (e) { OmniToast.show('Invalid JSON file.', 'warn'); } });
+      input.value = '';
     }
 
     // Peak factor κ per IEC 60909 Equation 29:  κ = 1.02 + 0.98 × e^(−3 R/X)
@@ -517,16 +880,10 @@
       const hdr = ['Node', 'R_cum (mΩ)', 'X_cum (mΩ)', 'Z_cum (mΩ)',
                    'Ik max 3ph sym (kA rms)', 'Ip 3ph peak (kA)', 'Ik max 1ph-E (kA)',
                    'Ik min 3ph (kA)', 'Ik min 1ph-E (kA)',
-                   'Device Rating (kA)', 'Status'];
-      const rows = [['TX Secondary / MSB',
-        document.getElementById('resSrcR').textContent,
-        document.getElementById('resSrcX').textContent,
-        document.getElementById('resSrcZ').textContent,
-        document.getElementById('resI3ph').textContent,
-        document.getElementById('resIpeak').textContent,
-        '—', '—', '—']];
+                   'Device Rating (kA)', 'Status', 'Zs hot (Ω)', 'Zs max (Ω)',
+                   'Disconnection', 'Cable k²S² ≥ I²t', 'Board Ipk/Icw'];
+      const rows = [];
       document.querySelectorAll('#summaryTable tbody tr').forEach(tr => {
-        if (tr.classList.contains('msb-highlight')) return;
         const cells = [...tr.querySelectorAll('td')].map(td => td.textContent.trim());
         if (cells.length) rows.push(cells);
       });

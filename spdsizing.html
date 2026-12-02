@@ -5,16 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SPD Sizing - OMNI</title>
   <link rel="stylesheet" href="style.css" />
+  <style>.main-content .input-group{min-width:0}.main-content .input-group select,.main-content .input-group input{max-width:100%;min-width:0}#earthResult .result-value{overflow-wrap:anywhere}</style>
 </head>
 <body>
   <div class="top-tabs"></div>
   <div class="main-content">
     <h1>SPD Sizing & Risk Assessment</h1>
-    <p>Surge protection device selection per <strong>AS/NZS 1768:2021</strong> and <strong>AS/NZS 4777.1</strong>. Risk assessment and SPD class/type selection.</p>
+    <p>Surge protection device selection per <strong>AS/NZS 1768:2021</strong> (IEC 62305 series), <strong>IEC 61643-11/-31</strong>, IEC 60364-5-53 cl. 534 and <strong>AS/NZS 5033</strong>. R1 risk assessment, SPD type/U<sub>c</sub>/backup selection and SPD schedule.</p>
 
     <div class="calc-section">
-      <h2>Installation Risk Assessment</h2>
-      <div class="info-box"><strong>AS/NZS 1768:2021:</strong> Lightning protection &mdash; General principles. Requires risk assessment to determine if SPD protection is needed and what class is appropriate.</div>
+      <h2>Installation Risk Assessment (R1)</h2>
+      <div class="info-box"><strong>AS/NZS 1768:2021 / IEC 62305-2:</strong> Risk of loss of human life R1 = R<sub>A</sub>+R<sub>B</sub>+R<sub>C</sub>+R<sub>M</sub>+R<sub>U</sub>+R<sub>V</sub>+R<sub>W</sub>+R<sub>Z</sub>, compared with the tolerable risk R<sub>T</sub> = 10<sup>&minus;5</sup>/yr. Simplified single-zone, single-line assessment using standard default factors (P<sub>LD</sub>/P<sub>LI</sub> per U<sub>w</sub>, C<sub>LD</sub> = C<sub>LI</sub> = 1, people present 100% of the time). Use the full standard procedure for formal LPS design.</div>
       <div class="input-row three">
         <div class="input-group"><label for="buildingType">Building Type</label>
           <select id="buildingType">
@@ -25,36 +26,147 @@
             <option value="residential">Residential</option>
             <option value="school">School / education</option>
             <option value="retail">Retail / shopping centre</option>
-            <option value="high_rise">High-rise (>25m)</option>
+            <option value="high_rise">High-rise (&gt;25m)</option>
           </select></div>
-        <div class="input-group"><label for="thunderDays">Thunderstorm Days/Year (Td)</label><input type="number" id="thunderDays" value="20" min="1" max="100" /><small style="color:var(--text-secondary);">Sydney ~15, Brisbane ~30, Darwin ~80, Melbourne ~10</small></div>
-        <div class="input-group"><label for="supplyType">Supply Type</label>
-          <select id="supplyType">
-            <option value="underground">Underground supply</option>
-            <option value="overhead" selected>Overhead supply</option>
-            <option value="overhead_exposed">Overhead &mdash; exposed/rural</option>
-          </select></div>
+        <div class="input-group"><label for="thunderDays">Thunderstorm Days/Year (Td)</label><input type="number" id="thunderDays" value="20" min="1" max="300" /><small style="color:var(--text-secondary);">Sydney ~15, Brisbane ~30, Darwin ~80, Melbourne ~10</small></div>
+        <div class="input-group"><label for="ngOverride">Ground Flash Density Ng (/km&sup2;/yr)</label><input type="number" id="ngOverride" placeholder="auto: 0.01&middot;Td^1.4" min="0" step="0.1" /><small style="color:var(--text-secondary);">Blank = estimate from Td; or enter from AS/NZS 1768 Ng map</small></div>
       </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="bldL">Building Length L (m)</label><input type="number" id="bldL" value="40" min="1" /></div>
+        <div class="input-group"><label for="bldW">Building Width W (m)</label><input type="number" id="bldW" value="20" min="1" /></div>
+        <div class="input-group"><label for="bldH">Building Height H (m)</label><input type="number" id="bldH" value="12" min="1" /></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="locFactor">Relative Location (C<sub>D</sub>)</label>
+          <select id="locFactor"><option value="0.25">Surrounded by taller objects (0.25)</option><option value="0.5" selected>Surrounded by similar/smaller (0.5)</option><option value="1">Isolated, no nearby objects (1)</option><option value="2">Isolated on hilltop (2)</option></select></div>
+        <div class="input-group"><label for="supplyType">Supply Line Type (C<sub>I</sub>)</label>
+          <select id="supplyType">
+            <option value="underground">Underground supply (0.5)</option>
+            <option value="overhead" selected>Overhead supply (1)</option>
+            <option value="overhead_exposed">Overhead &mdash; exposed/rural (C<sub>E</sub>=1)</option>
+          </select></div>
+        <div class="input-group"><label for="lineLen">Supply Line Length L<sub>L</sub> (m)</label><input type="number" id="lineLen" value="1000" min="1" /><small style="color:var(--text-secondary);">1000 m default when unknown (IEC 62305-2)</small></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="lineEnv">Line Environment (C<sub>E</sub>)</label>
+          <select id="lineEnv"><option value="1">Rural (1)</option><option value="0.5" selected>Suburban (0.5)</option><option value="0.1">Urban (0.1)</option><option value="0.01">Urban, buildings &gt;20 m (0.01)</option></select></div>
+        <div class="input-group"><label for="lineTx">Line Type (C<sub>T</sub>)</label>
+          <select id="lineTx"><option value="1" selected>LV supply line (1)</option><option value="0.2">HV supply with HV/LV transformer (0.2)</option></select></div>
+        <div class="input-group"><label for="uwCat">Internal Equipment Withstand U<sub>w</sub></label>
+          <select id="uwCat"><option value="1.5">Cat I &mdash; 1.5 kV (sensitive electronics)</option><option value="2.5" selected>Cat II &mdash; 2.5 kV (appliances)</option><option value="4">Cat III &mdash; 4 kV (fixed installation)</option><option value="6">Cat IV &mdash; 6 kV (origin of installation)</option></select></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="fireRisk">Fire Risk (r<sub>f</sub>)</label>
+          <select id="fireRisk"><option value="0.1">High (0.1)</option><option value="0.01" selected>Ordinary (0.01)</option><option value="0.001">Low (0.001)</option><option value="0">None (0)</option></select></div>
+        <div class="input-group"><label for="fireProv">Fire Provisions (r<sub>p</sub>)</label>
+          <select id="fireProv"><option value="1" selected>None (1)</option><option value="0.5">Extinguishers / manual alarm (0.5)</option><option value="0.2">Automatic sprinklers / alarm (0.2)</option></select></div>
+        <div class="input-group"><label for="floorType">Floor Surface (r<sub>t</sub>)</label>
+          <select id="floorType"><option value="0.01" selected>Agricultural / concrete (0.01)</option><option value="0.001">Marble / ceramic (0.001)</option><option value="0.0001">Gravel / carpet (0.0001)</option><option value="0.00001">Asphalt / linoleum / wood (0.00001)</option></select></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="lossLO">Life Loss from Internal System Failure (L<sub>O</sub>)</label>
+          <select id="lossLO"><option value="auto" selected>Auto by building type</option><option value="0">Not applicable (0)</option><option value="0.001">Hospital &mdash; general areas (10<sup>&minus;3</sup>)</option><option value="0.01">Hospital ICU / theatres (10<sup>&minus;2</sup>)</option><option value="0.1">Explosion risk (10<sup>&minus;1</sup>)</option></select></div>
       <div class="input-row three">
         <div class="input-group"><label for="sensitiveLoads">Sensitive Electronic Loads?</label>
           <select id="sensitiveLoads"><option value="yes" selected>Yes (IT, medical, comms)</option><option value="no">No (mostly resistive/motor)</option></select></div>
-        <div class="input-group"><label for="lightningProtection">External Lightning Protection?</label>
-          <select id="lightningProtection"><option value="yes">Yes (LPS installed)</option><option value="no" selected>No</option></select></div>
+        <div class="input-group"><label for="lightningProtection">Existing External LPS</label>
+          <select id="lightningProtection"><option value="no" selected>None</option><option value="IV">LPS Class IV</option><option value="III">LPS Class III</option><option value="II">LPS Class II</option><option value="I">LPS Class I</option></select></div>
         <div class="input-group"><label for="solarPV">Solar PV System?</label>
-          <select id="solarPV"><option value="yes">Yes</option><option value="no" selected>No</option></select></div>
+          <select id="solarPV" onchange="togglePV()"><option value="yes">Yes</option><option value="no" selected>No</option></select></div>
       </div>
-      <button class="calc-button" onclick="assessRisk()">Assess & Select SPD</button>
-      <button class="btn-export" onclick="exportSPDResult()">Export SPD Result as CSV</button>
+      <button class="calc-button" onclick="assessRisk()">Assess &amp; Select SPD</button>
+      <button class="btn-export" onclick="exportSPDResult()">Export SPD Schedule (CSV)</button>
     </div>
 
     <div id="resultSection" style="display:none;"></div>
 
     <div class="calc-section">
+      <h2>Earthing System, U<sub>c</sub> &amp; Configuration</h2>
+      <div class="input-row three">
+        <div class="input-group"><label for="earthSys">Earthing System</label>
+          <select id="earthSys"><option value="MEN" selected>MEN (TN-C-S) &mdash; AS/NZS 3000</option><option value="TT">TT</option><option value="IT">IT (e.g. medical / mining)</option></select></div>
+        <div class="input-group"><label for="sysVolt">Nominal Voltage</label>
+          <select id="sysVolt"><option value="230" selected>230/400 V 3-phase</option><option value="230s">230 V single-phase</option><option value="240">240/415 V 3-phase</option></select></div>
+        <div class="input-group"><label for="overVolt">Supply Overvoltage Prone?</label>
+          <select id="overVolt"><option value="no" selected>No &mdash; normal network</option><option value="yes">Yes &mdash; SWER / long rural line / generator</option></select></div>
+      </div>
+      <div id="earthResult"></div>
+    </div>
+
+    <div class="calc-section">
+      <h2>Connection Lead Length &amp; Effective U<sub>p</sub></h2>
+      <div class="info-box"><strong>IEC 60364-5-53 cl. 534 / AS/NZS 1768:</strong> U<sub>p,eff</sub> = U<sub>p</sub> + &Delta;U, where &Delta;U &asymp; L&middot;di/dt &asymp; 1 kV per metre of total lead (a + b) for an 8/20 &micro;s surge. Total lead length should be &le; 0.5 m and U<sub>p,eff</sub> must not exceed equipment U<sub>w</sub>. Where protected equipment is &gt; 10 m from the SPD, oscillation can double the voltage &mdash; add a further SPD close to the equipment.</div>
+      <div class="input-row three">
+        <div class="input-group"><label for="spdUp">SPD Protection Level U<sub>p</sub> (kV)</label><input type="number" id="spdUp" value="1.5" min="0.1" step="0.1" /><small style="color:var(--text-secondary);">From datasheet (typical Type 2: 1.2&ndash;1.8 kV)</small></div>
+        <div class="input-group"><label for="leadLen">Total Lead Length a + b (m)</label><input type="number" id="leadLen" value="0.5" min="0" step="0.05" /></div>
+        <div class="input-group"><label for="leadKVm">Inductive Drop (kV/m)</label><input type="number" id="leadKVm" value="1" min="0.1" step="0.1" /><small style="color:var(--text-secondary);">~1 &micro;H/m &times; di/dt; 1 kV/m typical</small></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="eqUw">Protected Equipment U<sub>w</sub></label>
+          <select id="eqUw"><option value="1.5">Cat I &mdash; 1.5 kV</option><option value="2.5" selected>Cat II &mdash; 2.5 kV</option><option value="4">Cat III &mdash; 4 kV</option><option value="6">Cat IV &mdash; 6 kV</option></select></div>
+        <div class="input-group"><label for="eqDist">SPD to Equipment Cable Length (m)</label><input type="number" id="eqDist" value="5" min="0" /></div>
+        <div class="input-group"><label for="t1t2Dist">Type 1 to Type 2 Cable Length (m)</label><input type="number" id="t1t2Dist" value="15" min="0" /><small style="color:var(--text-secondary);">&lt; 10 m needs a coordinated set or decoupling</small></div>
+      </div>
+      <button class="calc-button" onclick="calcLead()">Check Effective U<sub>p</sub></button>
+      <div id="leadResult"></div>
+    </div>
+
+    <div class="calc-section">
+      <h2>Backup Fuse / OCPD Coordination</h2>
+      <div class="info-box"><strong>IEC 61643-11 / IEC 60364-5-53 cl. 534:</strong> The SPD short-circuit current rating I<sub>SCCR</sub> (with its specified backup) must be &ge; the prospective fault current at the point of installation. If the upstream OCPD exceeds the manufacturer&rsquo;s maximum backup rating, a dedicated SPD backup fuse/MCB is required. Defaults are generic typical values &mdash; override with the selected product&rsquo;s datasheet.</div>
+      <div class="input-row three">
+        <div class="input-group"><label for="upOCPD">Upstream OCPD Rating (A)</label><input type="number" id="upOCPD" value="250" min="1" /></div>
+        <div class="input-group"><label for="pscc">Prospective Fault Current at SPD (kA)</label><input type="number" id="pscc" value="25" min="0" step="0.1" /></div>
+        <div class="input-group"><label for="spdIsccr">SPD I<sub>SCCR</sub> (kA)</label><input type="number" id="spdIsccr" value="25" min="0" step="0.1" /><small style="color:var(--text-secondary);">Typical 25&ndash;50 kA (datasheet)</small></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="maxBackup">Max Backup Fuse per Datasheet (A gG)</label><input type="number" id="maxBackup" value="125" min="1" /><small style="color:var(--text-secondary);">Typical: 125&ndash;315 A Type 1, 63&ndash;125 A Type 2</small></div>
+        <div class="input-group"><label for="backupSel">Dedicated Backup Fuse Fitted (A)</label><input type="number" id="backupSel" placeholder="blank = none" min="1" /></div>
+        <div class="input-group"><label for="continuity">Design Priority</label>
+          <select id="continuity"><option value="supply" selected>Continuity of supply (SPD on own fuse)</option><option value="protection">Continuity of protection</option></select></div>
+      </div>
+      <button class="calc-button" onclick="calcBackup()">Check Backup Protection</button>
+      <div id="backupResult"></div>
+    </div>
+
+    <div class="calc-section" id="pvSection" style="display:none;">
+      <h2>PV DC SPD Sizing (AS/NZS 5033)</h2>
+      <div class="info-box"><strong>AS/NZS 5033:2021 / IEC 61643-31:</strong> DC SPD U<sub>CPV</sub> &ge; maximum array voltage V<sub>oc,max</sub> = N &times; V<sub>oc,STC</sub> &times; [1 + &beta;<sub>Voc</sub>(T<sub>min</sub> &minus; 25)]. Where the array-to-inverter cable exceeds 10 m, SPDs are recommended at both ends (IEC 60364-7-712 / CLC/TS 50539-12 guidance). Many inverters include internal Type 2 DC SPDs &mdash; check the datasheet.</div>
+      <div class="input-row three">
+        <div class="input-group"><label for="pvVoc">Module V<sub>oc</sub> at STC (V)</label><input type="number" id="pvVoc" value="49.5" min="1" step="0.1" /></div>
+        <div class="input-group"><label for="pvN">Modules in Series</label><input type="number" id="pvN" value="14" min="1" step="1" /></div>
+        <div class="input-group"><label for="pvBeta">V<sub>oc</sub> Temp. Coefficient (%/&deg;C)</label><input type="number" id="pvBeta" value="-0.27" step="0.01" /></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="pvTmin">Min. Cell Temperature (&deg;C)</label><input type="number" id="pvTmin" value="-5" step="1" /><small style="color:var(--text-secondary);">Lowest expected daytime temperature at site</small></div>
+        <div class="input-group"><label for="pvCable">Array to Inverter Cable Length (m)</label><input type="number" id="pvCable" value="25" min="0" /></div>
+        <div class="input-group"><label for="pvUcpv">Proposed SPD U<sub>CPV</sub> (V DC)</label><input type="number" id="pvUcpv" value="1000" min="1" /><small style="color:var(--text-secondary);">Common: 600, 1000, 1100, 1500 V</small></div>
+      </div>
+      <button class="calc-button" onclick="calcPV()">Size DC SPD</button>
+      <div id="pvResult"></div>
+    </div>
+
+    <div class="calc-section">
+      <h2>SPD Schedule</h2>
+      <div class="input-group"><label for="boardList">Boards (one per line: name, MSB / DB / EQ)</label><textarea id="boardList" rows="4" style="width:100%;box-sizing:border-box;">MSB, MSB
+DB-G1, DB
+DB-L1, DB
+Comms Rack, EQ</textarea></div>
+      <button class="calc-button" onclick="buildSchedule()">Generate Schedule</button>
+      <button class="btn-export" onclick="exportSPDResult()">Export CSV</button>
+      <button class="btn-export" onclick="window.print()">Print / PDF</button>
+      <button class="btn-export" onclick="saveJSON()">Save JSON</button>
+      <button class="btn-export" onclick="document.getElementById('jsonFile').click()">Load JSON</button>
+      <input type="file" id="jsonFile" accept=".json,application/json" style="display:none" onchange="loadJSON(this)" />
+      <div id="scheduleResult"></div>
+    </div>
+
+    <div class="calc-section">
       <h2>SPD Zone Protection Concept</h2>
       <div class="zone-diagram">
-        <div class="zone-card"><h4>Zone 0 &#8594; 1</h4><p><strong>Type 1 (Class I)</strong><br>At MSB / main switchboard<br>Iimp &#8805; 12.5 kA (10/350 &micro;s)<br>Handles direct lightning current</p></div>
+        <div class="zone-card"><h4>Zone 0 &#8594; 1</h4><p><strong>Type 1 (Class I)</strong><br>At MSB / main switchboard<br>Iimp &#8805; 12.5&ndash;25 kA/pole by LPL (10/350 &micro;s)<br>Handles direct lightning current</p></div>
         <div class="zone-card"><h4>Zone 1 &#8594; 2</h4><p><strong>Type 2 (Class II)</strong><br>At sub-distribution boards<br>In &#8805; 20 kA (8/20 &micro;s)<br>Handles indirect surges</p></div>
-        <div class="zone-card"><h4>Zone 2 &#8594; 3</h4><p><strong>Type 3 (Class III)</strong><br>At point of use / GPO<br>Imax &#8805; 10 kA (8/20 &micro;s)<br>Fine protection for sensitive equipment</p></div>
+        <div class="zone-card"><h4>Zone 2 &#8594; 3</h4><p><strong>Type 3 (Class III)</strong><br>At point of use / GPO<br>U<sub>oc</sub> combination wave (1.2/50&ndash;8/20 &micro;s)<br>Fine protection for sensitive equipment</p></div>
       </div>
       <div class="info-box"><strong>Coordination:</strong> SPDs at different zones must be coordinated. Minimum 10m cable between Type 1 and Type 2 SPDs, or use coordinated SPD sets. Many manufacturers offer combined Type 1+2 devices.</div>
     </div>
@@ -65,11 +177,11 @@
         <thead><tr><th>Parameter</th><th>Type 1 (Class I)</th><th>Type 2 (Class II)</th><th>Type 3 (Class III)</th></tr></thead>
         <tbody>
           <tr><td>Location</td><td>MSB / MEN point</td><td>Sub-distribution boards</td><td>Point of use</td></tr>
-          <tr><td>Lightning Current (Iimp)</td><td>&#8805; 12.5 kA per pole (10/350&micro;s)</td><td>N/A</td><td>N/A</td></tr>
+          <tr><td>Lightning Current (Iimp)</td><td>&#8805; 12.5 kA/pole (LPL III&ndash;IV), 18.75 kA (LPL II), 25 kA (LPL I) &mdash; 10/350&micro;s</td><td>N/A</td><td>N/A</td></tr>
           <tr><td>Discharge Current (In)</td><td>&mdash;</td><td>&#8805; 20 kA (8/20&micro;s)</td><td>&mdash;</td></tr>
-          <tr><td>Max Discharge (Imax)</td><td>&mdash;</td><td>&#8805; 40 kA (8/20&micro;s)</td><td>&#8805; 10 kA (8/20&micro;s)</td></tr>
+          <tr><td>Max Discharge (Imax)</td><td>&mdash;</td><td>&#8805; 40 kA (8/20&micro;s)</td><td>Tested by U<sub>oc</sub> (combination wave), e.g. 6 kV</td></tr>
           <tr><td>Voltage Protection (Up)</td><td>&#8804; 4 kV</td><td>&#8804; 2.5 kV</td><td>&#8804; 1.5 kV</td></tr>
-          <tr><td>Uc (Max continuous V)</td><td colspan="3">&#8805; 275 V (L-N) for 230V systems, &#8805; 440V (L-L) for 400V systems</td></tr>
+          <tr><td>Uc (Max continuous V)</td><td colspan="3">MEN/TN: &#8805; 275 V; TT: 275 V L-N + 255 V N-PE (3+1); IT: &#8805; 440 V L-PE (400 V system)</td></tr>
           <tr><td>Backup Protection</td><td>Fuse/MCB per manufacturer</td><td>Fuse/MCB per manufacturer</td><td>Upstream OCPD</td></tr>
           <tr><td>Status Indication</td><td>Required (green/red)</td><td>Required</td><td>Recommended</td></tr>
           <tr><td>Standard</td><td>AS/NZS 1768, IEC 61643-11</td><td>AS/NZS 1768, IEC 61643-11</td><td>IEC 61643-11</td></tr>
@@ -78,114 +190,283 @@
     </div>
   </div>
   <script>
-    function exportSPDResult() {
-      var rs = document.getElementById('resultSection');
-      if (!rs || rs.style.display === 'none') { OmniToast.show('Calculate first', 'warn'); return; }
-      OmniExport.toCSV(['Parameter','Value'],[
-        ['Result', rs.innerText.substring(0, 500)]
-      ], 'spd-sizing');
+    var SPD = { risk: null, earth: null, lead: null, backup: null, pv: null, schedule: [] };
+    function $v(id) { return document.getElementById(id).value; }
+    function $n(id) { return parseFloat(document.getElementById(id).value); }
+    function sci(x) { return x === 0 ? '0' : x.toExponential(2); }
+    function box(cls, html) { return '<div class="' + cls + '">' + html + '</div>'; }
+
+    // ---------- Risk R1 per IEC 62305-2 (adopted by AS/NZS 1768:2021) ----------
+    var PB_LPS = { none: 1, IV: 0.2, III: 0.1, II: 0.05, I: 0.02 };      // Table B.2
+    var P_SPD  = { none: 1, 'III-IV': 0.05, II: 0.02, I: 0.01 };         // Tables B.3 / B.7
+    var PLD_UW = { 1: 1, 1.5: 1, 2.5: 0.95, 4: 0.9, 6: 0.8 };           // Table B.8 (unshielded line ~1)
+    var PLI_UW = { 1: 1, 1.5: 0.6, 2.5: 0.3, 4: 0.16, 6: 0.1 };          // Table B.9 (power line)
+    var LPL_IIMP = { I: 25, II: 18.75, III: 12.5, IV: 12.5 };            // 200/150/100 kA x 50% / 4 poles
+    // Typical loss values (IEC 62305-2 Table C.2) and hazard factor hz (Table C.6)
+    var BLD = {
+      hospital:    { LF: 0.1,  hz: 10, LO: 1e-3, name: 'Hospital' },
+      data_centre: { LF: 0.02, hz: 1,  LO: 0,    name: 'Data centre' },
+      high_rise:   { LF: 0.1,  hz: 5,  LO: 0,    name: 'High-rise' },
+      industrial:  { LF: 0.02, hz: 1,  LO: 0,    name: 'Industrial' },
+      commercial:  { LF: 0.02, hz: 2,  LO: 0,    name: 'Commercial' },
+      school:      { LF: 0.1,  hz: 5,  LO: 0,    name: 'School' },
+      retail:      { LF: 0.02, hz: 5,  LO: 0,    name: 'Retail' },
+      residential: { LF: 0.01, hz: 1,  LO: 0,    name: 'Residential' }
+    };
+    var RT = 1e-5;
+
+    function riskR1(p, lps, spd) {
+      var LT = 1e-2;
+      var PB = PB_LPS[lps], Pspd = P_SPD[spd], PEB = P_SPD[spd];
+      var PA = 1 * PB;                                  // PTA = 1 (no touch/step measures)
+      var PC = Pspd * 1;                                // CLD = 1
+      var PMS = Math.min(1, Math.pow(1.5 / p.uw, 2));   // KS1=KS2=KS3=1, KS4 = 1/Uw (Uw in kV)
+      var PM = Pspd * PMS;
+      var PLD = PLD_UW[p.uw] || 1, PLI = PLI_UW[p.uw] || 0.3;
+      var PU = 1 * PEB * PLD, PV = PEB * PLD, PW = Pspd * PLD, PZ = Pspd * PLI;
+      var LA = p.rt * LT, LU = LA, LB = p.rp * p.rf * p.hz * p.LF, LV = LB, LO = p.LO;
+      var c = {
+        RA: p.ND * PA * LA, RB: p.ND * PB * LB, RC: p.ND * PC * LO, RM: p.NM * PM * LO,
+        RU: p.NL * PU * LU, RV: p.NL * PV * LV, RW: p.NL * PW * LO, RZ: p.NI * PZ * LO
+      };
+      var R1 = 0; for (var k in c) R1 += c[k];
+      return { c: c, R1: R1 };
     }
 
     function assessRisk() {
-      const buildingType = document.getElementById('buildingType').value;
-      const td = parseFloat(document.getElementById('thunderDays').value);
+      var buildingType = $v('buildingType');
+      var td = $n('thunderDays');
       if (!isFinite(td) || td < 0 || td > 300) { OmniToast.show('Enter thunderstorm days between 0 and 300', 'warn'); return; }
-      const supplyType = document.getElementById('supplyType').value;
-      const sensitive = document.getElementById('sensitiveLoads').value === 'yes';
-      const lps = document.getElementById('lightningProtection').value === 'yes';
-      const solar = document.getElementById('solarPV').value === 'yes';
+      var ngIn = $n('ngOverride');
+      var Ng = isFinite(ngIn) && ngIn > 0 ? ngIn : 0.01 * Math.pow(td, 1.4);
+      var L = $n('bldL'), W = $n('bldW'), H = $n('bldH'), LL = $n('lineLen');
+      if (![L, W, H, LL].every(function (x) { return isFinite(x) && x > 0; })) { OmniToast.show('Enter positive building dimensions and line length', 'warn'); return; }
+      var supplyType = $v('supplyType');
+      var CD = $n('locFactor'), CI = supplyType === 'underground' ? 0.5 : 1;
+      var CE = supplyType === 'overhead_exposed' ? 1 : $n('lineEnv'), CT = $n('lineTx');
+      var sensitive = $v('sensitiveLoads') === 'yes';
+      var lpsSel = $v('lightningProtection');
+      var lps = lpsSel === 'yes' ? 'III' : (lpsSel === 'no' ? 'none' : lpsSel);
+      var solar = $v('solarPV') === 'yes';
+      var b = BLD[buildingType] || BLD.commercial;
+      var uw = $n('uwCat');
 
-      // Risk scoring (simplified AS/NZS 1768 Annex risk assessment)
-      let riskScore = 0;
+      // Collection areas (IEC 62305-2 Annex A)
+      var AD = L * W + 2 * (3 * H) * (L + W) + Math.PI * Math.pow(3 * H, 2);
+      var AM = 2 * 500 * (L + W) + Math.PI * 500 * 500;
+      var AL = 40 * LL, AI = 4000 * LL;
+      var ND = Ng * AD * CD * 1e-6, NM = Ng * AM * 1e-6;
+      var NL = Ng * AL * CI * CE * CT * 1e-6, NI = Ng * AI * CI * CE * CT * 1e-6;
+      var p = { ND: ND, NM: NM, NL: NL, NI: NI, uw: uw, rt: $n('floorType'), rp: $n('fireProv'), rf: $n('fireRisk'), hz: b.hz, LF: b.LF, LO: $v('lossLO') === 'auto' ? b.LO : $n('lossLO') };
 
-      // Thunder days contribution
-      if (td >= 40) riskScore += 4;
-      else if (td >= 20) riskScore += 3;
-      else if (td >= 10) riskScore += 2;
-      else riskScore += 1;
+      var existing = riskR1(p, lps, 'none');
+      // Search least-onerous protection combination meeting RT
+      var lpsOrder = ['none', 'IV', 'III', 'II', 'I'], spdOrder = ['none', 'III-IV', 'II', 'I'];
+      var startIdx = lpsOrder.indexOf(lps), sol = null;
+      for (var i = startIdx; i < lpsOrder.length && !sol; i++)
+        for (var j = 0; j < spdOrder.length && !sol; j++) {
+          var r = riskR1(p, lpsOrder[i], spdOrder[j]);
+          if (r.R1 <= RT) sol = { lps: lpsOrder[i], spd: spdOrder[j], r: r };
+        }
+      var best = sol || { lps: 'I', spd: 'I', r: riskR1(p, 'I', 'I') };
 
-      // Building type
-      const buildingRisk = { hospital: 5, data_centre: 5, high_rise: 4, industrial: 3, commercial: 3, school: 3, retail: 2, residential: 1 };
-      riskScore += buildingRisk[buildingType] || 2;
+      var lpsReq = best.lps !== 'none';
+      var spdReq = best.spd !== 'none';
+      var overhead = supplyType !== 'underground';
+      var type1 = lpsReq || (spdReq && overhead) || lps !== 'none';
+      var type2 = true; // good practice minimum at MSB / DBs
+      var type3 = sensitive || uw <= 1.5;
+      var lplForIimp = lpsReq ? best.lps : (lps !== 'none' ? lps : null);
+      var iimp = lplForIimp ? LPL_IIMP[lplForIimp] : (type1 ? 12.5 : 0);
+      var rec = [];
+      if (lps !== 'none' || lpsReq) rec.push('Type 1 SPD is MANDATORY at the service entrance where an external LPS is installed (equipotential bonding of incoming services, AS/NZS 1768 / IEC 62305-3). Iimp &#8805; ' + iimp + ' kA per pole (10/350 &micro;s) for LPL ' + lplForIimp + ' &mdash; based on 50% of the LPL peak current entering the services, shared over 4 conductors (IEC 62305-1 Annex E simplified).');
+      else if (type1) rec.push('Type 1 (or Type 1+2) SPD at MSB for overhead supply exposed to direct line strikes. Iimp &#8805; 12.5 kA per pole is a common conservative minimum.');
+      if (lpsReq && lps === 'none') rec.push('Risk exceeds R<sub>T</sub> without structural protection: an external LPS of Class ' + best.lps + ' is indicated. Engage an LPS designer per AS/NZS 1768.');
+      if (spdReq) rec.push('Coordinated SPD system meeting LPL ' + best.spd + ' (P<sub>SPD</sub> = ' + P_SPD[best.spd] + ') required to bring R1 below R<sub>T</sub>.');
+      else rec.push('R1 is within R<sub>T</sub> without SPDs. Type 2 SPD at MSB is still recommended as good practice (economic loss / equipment protection, R4).');
+      rec.push(type1 ? 'Type 2 SPDs at all sub-distribution boards (In &#8805; 20 kA).' : 'Type 2 SPD at MSB and critical sub-boards (In &#8805; 20 kA).');
+      if (type3) rec.push('Type 3 SPDs at sensitive equipment (combination-wave tested, Up &#8804; 1.5 kV), within 10 m of the equipment.');
+      if (solar) rec.push('PV: DC SPDs per AS/NZS 5033 &mdash; see PV DC SPD Sizing section below. AC SPD at inverter output also recommended.');
+      if (!sol) rec.unshift('<strong>Even LPS Class I with LPL I SPDs does not achieve R1 &le; R<sub>T</sub></strong> &mdash; additional measures needed (fire protection, evacuation provisions, shielding). Full IEC 62305-2 assessment required.');
 
-      // Supply type
-      if (supplyType === 'overhead_exposed') riskScore += 3;
-      else if (supplyType === 'overhead') riskScore += 2;
-      else riskScore += 1;
+      var pass = existing.R1 <= RT;
+      SPD.risk = { Ng: Ng, AD: AD, ND: ND, NL: NL, R1: existing.R1, best: best, sol: !!sol, type1: type1, type2: type2, type3: type3, iimp: iimp, overhead: overhead };
 
-      // Sensitive loads
-      if (sensitive) riskScore += 2;
+      var html = '<div class="result-box"><h3>Risk Assessment Result (R1)</h3><div class="result-grid">' +
+        ri('Ng (flashes/km&sup2;/yr)', Ng.toFixed(2)) + ri('A<sub>D</sub> (m&sup2;)', Math.round(AD)) +
+        ri('N<sub>D</sub> / N<sub>L</sub> (/yr)', sci(ND) + ' / ' + sci(NL)) +
+        ri('R1 (as existing)', sci(existing.R1)) + ri('R<sub>T</sub>', '1.00e-5') +
+        ri('Protection Needed?', pass ? 'NO' : 'YES') +
+        ri('Required LPS', best.lps === 'none' ? 'None' : 'Class ' + best.lps) +
+        ri('Required SPD LPL', best.spd === 'none' ? 'None' : best.spd) +
+        ri('R1 (protected)', sci(best.r.R1)) +
+        ri('Type 1 Iimp/pole', type1 ? iimp + ' kA' : '&mdash;') +
+        ri('Type 1 / 2 / 3', (type1 ? 'YES' : 'NO') + ' / ' + (type2 ? 'YES' : 'NO') + ' / ' + (type3 ? 'YES' : 'NO')) +
+        '</div></div>';
+      html += '<div class="calc-section" style="margin-top:16px;"><h2>Risk Components</h2><div style="overflow-x:auto;"><table class="ref-table"><thead><tr><th>Component</th><th>Existing</th><th>Protected</th></tr></thead><tbody>';
+      ['RA', 'RB', 'RC', 'RM', 'RU', 'RV', 'RW', 'RZ'].forEach(function (k) {
+        html += '<tr><td>' + k + '</td><td>' + sci(existing.c[k]) + '</td><td>' + sci(best.r.c[k]) + '</td></tr>';
+      });
+      html += '<tr><td><strong>R1</strong></td><td><strong>' + sci(existing.R1) + '</strong></td><td><strong>' + sci(best.r.R1) + '</strong></td></tr></tbody></table></div>' +
+        '<p style="font-size:0.85em;color:var(--text-secondary);">Loss factors for ' + b.name + ': L<sub>F</sub> = ' + b.LF + ', h<sub>z</sub> = ' + b.hz + ', L<sub>O</sub> = ' + p.LO + ' (IEC 62305-2 Annex C typical values). Ng auto-estimate 0.01&middot;Td<sup>1.4</sup> is approximate &mdash; prefer the AS/NZS 1768 Ng map.</p></div>';
 
-      // Solar PV
-      if (solar) riskScore += 1;
-
-      // LPS
-      if (lps) riskScore += 1; // LPS present means Type 1 is essential
-
-      // Determine SPD requirements
-      let type1 = false, type2 = false, type3 = false;
-      let riskLevel = '';
-      let recommendations = [];
-
-      if (riskScore >= 12) {
-        riskLevel = 'VERY HIGH';
-        type1 = true; type2 = true; type3 = true;
-        recommendations.push('Install Type 1 SPD at MSB with Iimp &#8805; 25 kA per pole.');
-        recommendations.push('Install Type 2 SPDs at ALL sub-distribution boards.');
-        recommendations.push('Install Type 3 SPDs at sensitive equipment locations.');
-      } else if (riskScore >= 8) {
-        riskLevel = 'HIGH';
-        type1 = true; type2 = true; type3 = sensitive;
-        recommendations.push('Install Type 1 SPD at MSB (mandatory per risk assessment).');
-        recommendations.push('Install Type 2 SPDs at sub-distribution boards.');
-        if (sensitive) recommendations.push('Install Type 3 fine protection at IT/medical equipment.');
-      } else if (riskScore >= 5) {
-        riskLevel = 'MODERATE';
-        type1 = false; type2 = true; type3 = sensitive;
-        recommendations.push('Install Type 2 SPDs at MSB and critical sub-boards.');
-        if (sensitive) recommendations.push('Consider Type 3 at sensitive loads.');
-      } else {
-        riskLevel = 'LOW';
-        type2 = true;
-        recommendations.push('Minimum Type 2 SPD at MSB recommended as good practice.');
-      }
-
-      // Mandatory cases
-      if (lps) {
-        type1 = true;
-        recommendations.unshift('Type 1 SPD is MANDATORY when external lightning protection system (LPS) is installed per AS/NZS 1768 cl. 4.3.');
-      }
-      if (solar) {
-        recommendations.push('DC side SPD (Type 2) required at PV array combiner box per AS/NZS 5033. AC side SPD at inverter output also recommended.');
-      }
-
-      // Build output
-      const riskColor = riskScore >= 12 ? '#c62828' : riskScore >= 8 ? '#ff9800' : riskScore >= 5 ? '#1976d2' : '#2e7d32';
-      let html = `<div class="result-box"><h3>Risk Assessment Result</h3>
-        <div class="result-grid">
-          <div class="result-item"><div class="result-label">Risk Score</div><div class="result-value">${riskScore}/16</div></div>
-          <div class="result-item"><div class="result-label">Risk Level</div><div class="result-value" style="color:${riskColor === '#c62828' ? '#ffcdd2' : '#fff'}">${riskLevel}</div></div>
-          <div class="result-item"><div class="result-label">Type 1 Required</div><div class="result-value">${type1 ? 'YES' : 'NO'}</div></div>
-          <div class="result-item"><div class="result-label">Type 2 Required</div><div class="result-value">${type2 ? 'YES' : 'NO'}</div></div>
-          <div class="result-item"><div class="result-label">Type 3 Required</div><div class="result-value">${type3 ? 'YES' : 'NO'}</div></div>
-        </div></div>`;
-
-      // Zoned diagram with active zones
-      html += `<div class="calc-section" style="margin-top:16px;"><h2>Required Protection Zones</h2><div class="zone-diagram">
-        <div class="zone-card ${type1?'active':''}"><h4>Type 1 ${type1?'&#10003; REQUIRED':'&mdash; Not required'}</h4><p>${type1?'Install at MSB. Iimp &#8805; 12.5 kA (10/350&micro;s). Up &#8804; 4 kV.':'Low risk &mdash; Type 1 not needed for this installation.'}</p></div>
-        <div class="zone-card ${type2?'active':''}"><h4>Type 2 ${type2?'&#10003; REQUIRED':'&mdash; Not required'}</h4><p>${type2?(type1?'Install at sub-DBs':'Install at MSB and sub-DBs')+'. In &#8805; 20 kA (8/20&micro;s). Up &#8804; 2.5 kV.':'Not required based on risk assessment.'}</p></div>
-        <div class="zone-card ${type3?'active':''}"><h4>Type 3 ${type3?'&#10003; REQUIRED':'&mdash; Optional'}</h4><p>${type3?'Install at sensitive equipment. Imax &#8805; 10 kA. Up &#8804; 1.5 kV.':'Optional &mdash; no critical sensitive loads identified.'}</p></div>
-      </div></div>`;
-
-      // Recommendations
-      const boxClass = riskScore >= 8 ? 'warn-box' : 'info-box';
-      html += `<div class="${boxClass}"><strong>Recommendations:</strong><ul>`;
-      recommendations.forEach(r => html += `<li>${r}</li>`);
-      html += `</ul><p><em>Ensure SPD Uc &#8805; 275V for 230V L-N systems. Use SPD backup fuses as specified by manufacturer (typically 125A gG for Type 1, 63-125A for Type 2). All SPDs must have remote status indication to BMS where fitted.</em></p></div>`;
+      html += '<div class="calc-section" style="margin-top:16px;"><h2>Required Protection Zones</h2><div class="zone-diagram">' +
+        '<div class="zone-card ' + (type1 ? 'active' : '') + '"><h4>Type 1 ' + (type1 ? '&#10003; REQUIRED' : '&mdash; Not required') + '</h4><p>' + (type1 ? 'Install at MSB. Iimp &#8805; ' + iimp + ' kA/pole (10/350&micro;s). Up &#8804; 4 kV.' : 'Type 1 not needed for this installation.') + '</p></div>' +
+        '<div class="zone-card ' + (type2 ? 'active' : '') + '"><h4>Type 2 &#10003; ' + (spdReq ? 'REQUIRED' : 'RECOMMENDED') + '</h4><p>' + (type1 ? 'Install at sub-DBs' : 'Install at MSB and sub-DBs') + '. In &#8805; 20 kA (8/20&micro;s). Up &#8804; 2.5 kV.</p></div>' +
+        '<div class="zone-card ' + (type3 ? 'active' : '') + '"><h4>Type 3 ' + (type3 ? '&#10003; REQUIRED' : '&mdash; Optional') + '</h4><p>' + (type3 ? 'Install at sensitive equipment. Combination wave (Uoc) tested. Up &#8804; 1.5 kV.' : 'Optional &mdash; no critical sensitive loads identified.') + '</p></div>' +
+        '</div></div>';
+      html += '<div class="' + (pass ? 'info-box' : 'warn-box') + '"><strong>Recommendations:</strong><ul>' + rec.map(function (r) { return '<li>' + r + '</li>'; }).join('') + '</ul>' +
+        '<p><em>See the Earthing, Lead Length and Backup sections below for U<sub>c</sub>, conductor size and backup fuse. All SPDs should have status indication (remote to BMS where fitted).</em></p></div>';
 
       document.getElementById('resultSection').innerHTML = html;
       document.getElementById('resultSection').style.display = 'block';
+      calcEarth();
+      buildSchedule(true);
     }
+    function ri(l, v) { return '<div class="result-item"><div class="result-label">' + l + '</div><div class="result-value">' + v + '</div></div>'; }
+
+    // ---------- Earthing-aware Uc / configuration (IEC 60364-5-53 Table 534.2) ----------
+    function calcEarth() {
+      var es = $v('earthSys'), sv = $v('sysVolt'), ov = $v('overVolt') === 'yes';
+      var U0 = sv === '240' ? 240 : 230, ULL = Math.round(U0 * Math.sqrt(3)), single = sv === '230s';
+      var minLN = 1.1 * U0, uc, ucNPE = null, cfg, cfgSub, note;
+      var pick = function (v) { return [275, 320, 385, 440, 480].filter(function (x) { return x >= v; })[0]; };
+      if (es === 'IT') {
+        uc = pick(ULL * 1.1 > 440 ? ULL * 1.1 : ULL); // L-PE >= line voltage (√3·U0)
+        cfg = single ? '1+0 L-PE (+N-PE if neutral distributed)' : '3+0 L-PE (+N-PE if N distributed: 4+0)';
+        cfgSub = cfg; note = 'IT: an earth fault on one phase raises the healthy phases to line voltage, so L-PE Uc &#8805; ' + ULL + ' V.';
+      } else if (es === 'TT') {
+        uc = pick(Math.max(minLN, ov ? 300 : 0)); ucNPE = 255;
+        cfg = single ? '1+1 (L-N + N-PE spark gap, CT2)' : '3+1 (L-N + N-PE spark gap, CT2) upstream of RCD';
+        cfgSub = cfg; note = 'TT: use 3+1 (CT2) so a varistor failure L-PE cannot occur upstream of the RCD; N-PE gap Uc &#8805; 255 V.';
+      } else {
+        uc = pick(Math.max(minLN, ov ? 300 : 0));
+        cfg = single ? '1+0 L-PEN at MEN point (or 1+1)' : '3+0 L-PEN at MEN point, or 4+0 / 3+1';
+        cfgSub = single ? '1+1 (L-N + N-PE)' : '3+1 or 4+0 (TN-S downstream of MEN link)';
+        note = 'MEN: at the MEN point N and PE are bonded so N-PE protection is not needed; downstream boards are TN-S and require N-PE protection.';
+      }
+      if (ov && es !== 'IT') note += ' Overvoltage-prone supply: Uc raised to ' + uc + ' V to avoid thermal runaway from sustained overvoltage (AS 60038 permits +10%).';
+      SPD.earth = { es: es, uc: uc, ucNPE: ucNPE, cfg: cfg, cfgSub: cfgSub };
+      document.getElementById('earthResult').innerHTML = '<div class="result-box"><h3>Configuration</h3><div class="result-grid">' +
+        ri('Min Uc required', (es === 'IT' ? ULL : Math.round(minLN)) + ' V') + ri('Selected Uc', uc + ' V' + (ucNPE ? ' (N-PE ' + ucNPE + ' V)' : '')) +
+        ri('MSB config', cfg) + ri('Sub-DB config', cfgSub) +
+        ri('Type 1 PE conductor', '&#8805; 16 mm&sup2; Cu') + ri('Type 2 PE conductor', '&#8805; 6 mm&sup2; Cu') +
+        '</div></div>' + box('info-box', note + ' Conductor minimums per IEC 60364-5-53 cl. 534.4.10; also &#8805; the SPD manufacturer&rsquo;s stated size. AS/NZS 3000 installation rules apply.');
+    }
+
+    // ---------- Lead length / effective Up ----------
+    function calcLead() {
+      var up = $n('spdUp'), len = $n('leadLen'), kvm = $n('leadKVm'), uw = $n('eqUw'), d = $n('eqDist'), d12 = $n('t1t2Dist');
+      if (![up, len, kvm, d, d12].every(function (x) { return isFinite(x) && x >= 0; }) || up <= 0) { OmniToast.show('Enter valid lead-length inputs', 'warn'); return; }
+      var dU = len * kvm, upEff = up + dU, far = d > 10, upAtEq = far ? 2 * upEff : upEff;
+      var ok = upAtEq <= uw, okLead = len <= 0.5, okCoord = d12 >= 10;
+      var maxLen = Math.max(0, (uw / (far ? 2 : 1) - up) / kvm);
+      SPD.lead = { up: up, len: len, upEff: upEff, uw: uw, ok: ok };
+      var h = '<div class="result-box"><h3>Effective Protection Level</h3><div class="result-grid">' +
+        ri('&Delta;U leads', dU.toFixed(2) + ' kV') + ri('U<sub>p,eff</sub>', upEff.toFixed(2) + ' kV') +
+        ri('At equipment' + (far ? ' (&times;2, &gt;10 m)' : ''), upAtEq.toFixed(2) + ' kV') + ri('Equipment U<sub>w</sub>', uw + ' kV') +
+        ri('Max lead for U<sub>w</sub>', maxLen.toFixed(2) + ' m') + ri('Result', ok ? 'PASS' : 'FAIL') + '</div></div>';
+      var msgs = [];
+      msgs.push(ok ? 'Effective protection level is within equipment withstand U<sub>w</sub>.' : 'U<sub>p,eff</sub> exceeds U<sub>w</sub>: shorten leads (Kelvin / V-connection), choose a lower-Up SPD, or add a Type 3 SPD near the equipment.');
+      if (!okLead) msgs.push('Total lead length ' + len + ' m exceeds the 0.5 m recommendation (IEC 60364-5-53 cl. 534.4.8).');
+      if (far) msgs.push('Equipment is ' + d + ' m from the SPD (&gt; 10 m): oscillation may double U<sub>p</sub> &mdash; install an additional SPD close to the equipment.');
+      if (!okCoord) msgs.push('Type 1 to Type 2 cable length ' + d12 + ' m &lt; 10 m: use a manufacturer-coordinated SPD set, a Type 1+2 combined device, or a decoupling inductor.');
+      document.getElementById('leadResult').innerHTML = h + box(ok && okLead && okCoord && !far ? 'pass-box' : (ok ? 'warn-box' : 'fail-box'), '<ul>' + msgs.map(function (m) { return '<li>' + m + '</li>'; }).join('') + '</ul>');
+    }
+
+    // ---------- Backup fuse ----------
+    function calcBackup() {
+      var oc = $n('upOCPD'), ik = $n('pscc'), sc = $n('spdIsccr'), mx = $n('maxBackup'), sel = $n('backupSel'), pri = $v('continuity');
+      if (![oc, ik, sc, mx].every(function (x) { return isFinite(x) && x > 0; })) { OmniToast.show('Enter valid backup protection inputs', 'warn'); return; }
+      var hasSel = isFinite(sel) && sel > 0;
+      var needDedicated = oc > mx || pri === 'supply';
+      var fuse = hasSel ? sel : (needDedicated ? mx : null);
+      var okSc = ik <= sc, okFuse = !hasSel || sel <= mx, okSel = !fuse || fuse < oc || !needDedicated || oc <= mx;
+      var issues = [];
+      if (!okSc) issues.push('Prospective fault current ' + ik + ' kA exceeds SPD I<sub>SCCR</sub> ' + sc + ' kA &mdash; select an SPD with higher rating or current-limiting backup fuse as tested by manufacturer.');
+      if (!okFuse) issues.push('Fitted backup fuse ' + sel + ' A exceeds manufacturer maximum ' + mx + ' A.');
+      if (oc > mx && !hasSel) issues.push('Upstream OCPD ' + oc + ' A exceeds max backup ' + mx + ' A &mdash; <strong>dedicated SPD backup fuse &le; ' + mx + ' A gG required</strong>.');
+      if (fuse && fuse >= oc && oc > mx) issues.push('Backup fuse should be smaller than the upstream OCPD for selectivity.');
+      var ok = okSc && okFuse && !(oc > mx && !hasSel);
+      SPD.backup = { fuse: fuse ? fuse + ' A gG' : 'Upstream ' + oc + ' A OCPD', ok: ok, isccr: sc };
+      document.getElementById('backupResult').innerHTML = '<div class="result-box"><h3>Backup Protection</h3><div class="result-grid">' +
+        ri('I<sub>SCCR</sub> check', okSc ? 'PASS' : 'FAIL') + ri('Dedicated fuse required', oc > mx ? 'YES' : (pri === 'supply' ? 'RECOMMENDED' : 'NO')) +
+        ri('Backup device', SPD.backup.fuse) + ri('Overall', ok ? 'PASS' : 'FAIL') + '</div></div>' +
+        (issues.length ? box(ok ? 'warn-box' : 'fail-box', '<ul>' + issues.map(function (m) { return '<li>' + m + '</li>'; }).join('') + '</ul>') : box('pass-box', 'SPD and backup protection are coordinated with the upstream OCPD and prospective fault level.' + (pri === 'supply' ? ' A dedicated backup fuse keeps the main supply on if the SPD fails short-circuit.' : '')));
+    }
+
+    // ---------- PV DC ----------
+    function togglePV() { document.getElementById('pvSection').style.display = $v('solarPV') === 'yes' ? 'block' : 'none'; }
+    function calcPV() {
+      var voc = $n('pvVoc'), n = $n('pvN'), beta = $n('pvBeta'), tmin = $n('pvTmin'), cab = $n('pvCable'), ucpv = $n('pvUcpv');
+      if (![voc, n, beta, tmin, cab, ucpv].every(isFinite) || voc <= 0 || n < 1) { OmniToast.show('Enter valid PV inputs', 'warn'); return; }
+      var vmax = n * voc * (1 + beta / 100 * (tmin - 25));
+      var ok = ucpv >= vmax, both = cab > 10;
+      var std = [600, 1000, 1100, 1200, 1500].filter(function (x) { return x >= vmax; })[0];
+      SPD.pv = { vmax: vmax, ucpv: ucpv, ok: ok, both: both };
+      document.getElementById('pvResult').innerHTML = '<div class="result-box"><h3>DC SPD</h3><div class="result-grid">' +
+        ri('V<sub>oc,max</sub> at ' + tmin + '&deg;C', vmax.toFixed(0) + ' V') + ri('Min standard U<sub>CPV</sub>', std ? std + ' V' : '&gt;1500 V') +
+        ri('Proposed U<sub>CPV</sub>', ucpv + ' V &mdash; ' + (ok ? 'PASS' : 'FAIL')) + ri('SPD locations', both ? 'Array + inverter ends' : 'One end (inverter)') + '</div></div>' +
+        box(ok ? 'info-box' : 'fail-box', (ok ? '' : 'Proposed U<sub>CPV</sub> is below the maximum array voltage. ') + (both ? 'Cable run ' + cab + ' m &gt; 10 m: install DC SPDs at both the array (combiner/isolator) and inverter ends.' : 'Cable run &le; 10 m: a single DC SPD at the inverter end (or inverter-integrated) is generally adequate.') + ' Use PV-rated DC SPDs (IEC 61643-31), Type 2, In &#8805; 5 kA typical; Type 1 where an LPS is installed and separation distance cannot be maintained.');
+    }
+
+    // ---------- Schedule / export ----------
+    function buildSchedule(silent) {
+      var r = SPD.risk;
+      if (!r) { if (!silent) OmniToast.show('Run the risk assessment first', 'warn'); return; }
+      if (!SPD.earth) calcEarth();
+      var e = SPD.earth, up = $n('spdUp');
+      var bk = SPD.backup ? SPD.backup.fuse : ((isFinite($n('maxBackup')) ? '&le; ' + $n('maxBackup') : 'per datasheet') + ' A gG');
+      bk = bk.replace('&le; ', '<= ');
+      var rows = [];
+      $v('boardList').split('\n').forEach(function (line) {
+        var parts = line.split(','), name = (parts[0] || '').trim(), kind = ((parts[1] || 'DB').trim() || 'DB').toUpperCase();
+        if (!name) return;
+        if (kind === 'MSB') rows.push([name, r.type1 ? 'Type 1+2' : 'Type 2', r.type1 ? 'Iimp ' + r.iimp + ' kA / In 20 kA' : 'In 20 kA', r.type1 ? '<= 2.5 kV (Up,eff)' : '<= 2.5 kV', e.uc + ' V', e.cfg, bk, r.type1 ? '16 mm2 Cu' : '6 mm2 Cu']);
+        else if (kind === 'EQ') rows.push([name, 'Type 3', 'Uoc 6 kV (combination wave)', '<= 1.5 kV', e.uc + ' V', e.cfgSub, 'Upstream circuit OCPD', '2.5 mm2 Cu min / per mfr']);
+        else rows.push([name, 'Type 2', 'In 20 kA / Imax 40 kA', isFinite(up) ? '<= ' + up + ' kV' : '<= 1.5 kV', e.uc + ' V', e.cfgSub, '63-125 A gG (per datasheet)', '6 mm2 Cu']);
+      });
+      if (SPD.pv && $v('solarPV') === 'yes') rows.push(['PV array / inverter DC', 'Type 2 DC (PV)', 'In 5 kA typ.', 'per datasheet', 'Ucpv ' + SPD.pv.ucpv + ' V DC', SPD.pv.both ? 'Both ends' : 'Inverter end', 'per datasheet', '6 mm2 Cu']);
+      SPD.schedule = rows;
+      var hdr = ['Location', 'Type', 'Iimp / In', 'Up', 'Uc', 'Configuration', 'Backup', 'PE conductor'];
+      var h = '<div style="overflow-x:auto;"><table class="ref-table" id="spdSchedule"><thead><tr>' + hdr.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>';
+      rows.forEach(function (row) { h += '<tr>' + row.map(function (c) { return '<td>' + String(c).replace(/</g, '&lt;') + '</td>'; }).join('') + '</tr>'; });
+      document.getElementById('scheduleResult').innerHTML = h + '</tbody></table></div>';
+    }
+    function exportSPDResult() {
+      if (!SPD.risk) { OmniToast.show('Calculate first', 'warn'); return; }
+      buildSchedule(true);
+      var r = SPD.risk, rows = [
+        ['Summary', 'Ng (flashes/km2/yr)', r.Ng.toFixed(2), '', '', '', '', ''],
+        ['Summary', 'R1 existing', r.R1.toExponential(2), 'RT 1e-5', '', '', '', ''],
+        ['Summary', 'Required LPS', r.best.lps, 'SPD LPL', r.best.spd, 'R1 protected', r.best.r.R1.toExponential(2), '']
+      ].concat(SPD.schedule);
+      OmniExport.toCSV(['Location', 'Type', 'Iimp / In', 'Up', 'Uc', 'Configuration', 'Backup', 'PE conductor'], rows, 'spd-schedule');
+    }
+    function saveJSON() {
+      var state = {};
+      document.querySelectorAll('.main-content input, .main-content select, .main-content textarea').forEach(function (el) { if (el.id && el.type !== 'file') state[el.id] = el.value; });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ page: 'spdsizing', v: 1, data: state }, null, 2)], { type: 'application/json' }));
+      a.download = 'spd-sizing.json'; a.click(); URL.revokeObjectURL(a.href);
+    }
+    function loadJSON(inp) {
+      var f = inp.files[0]; if (!f) return;
+      f.text().then(function (t) {
+        try {
+          var d = JSON.parse(t).data || {};
+          Object.keys(d).forEach(function (k) { var el = document.getElementById(k); if (el && el.type !== 'file') el.value = d[k]; });
+          togglePV(); SPD.pv = null; SPD.backup = null;
+          calcLead(); calcBackup(); if ($v('solarPV') === 'yes') calcPV();
+          OmniToast.show('Loaded'); assessRisk();
+        } catch (err) { OmniToast.show('Invalid JSON file', 'warn'); }
+        inp.value = '';
+      });
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+      setTimeout(function () { var l = document.getElementById('lightningProtection'); if (l.value === '') l.value = 'no'; togglePV(); calcEarth(); }, 50);
+      ['earthSys', 'sysVolt', 'overVolt'].forEach(function (id) { document.getElementById(id).addEventListener('change', function () { calcEarth(); if (SPD.risk) buildSchedule(true); }); });
+    });
   </script>
   <script src="omni-utils.js"></script></body>
 </html>

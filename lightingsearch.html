@@ -414,6 +414,17 @@
     .batch-links a { font-size: 14px; padding: 6px 10px; border: 1px solid #90caf9; border-radius: 6px; text-decoration: none; }
     .batch-links a.opened { opacity: 0.6; }
     [data-theme="dark"] .batch-panel { border-color: #444; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+    .chip-row .chip-label { font-size: 13px; color: var(--text-secondary); align-self: center; margin-right: 2px; }
+    .spec-chip, .cat-btn { font-size: 13px; padding: 5px 10px; border: 1px solid #90caf9; border-radius: 14px; background: transparent; color: inherit; cursor: pointer; }
+    .spec-chip.active, .cat-btn.active { background: #1976d2; border-color: #1976d2; color: #fff; }
+    .cat-note { font-size: 13px; line-height: 1.5; margin: 0 0 12px; padding: 8px 12px; border-left: 4px solid #1976d2; background: rgba(25,118,210,0.07); border-radius: 4px; }
+    .search-msg { font-size: 14px; color: #c62828; margin: 0 0 10px; }
+    .supplier-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+    .supplier-tools input[type="text"], .supplier-tools select { padding: 7px 10px; font-size: 14px; border: 1px solid #ccc; border-radius: 6px; min-width: 0; max-width: 100%; background: var(--bg-input, inherit); color: inherit; }
+    .supplier-tools input[type="text"] { flex: 1 1 180px; }
+    .supplier-tools label { font-size: 14px; display: inline-flex; gap: 5px; align-items: center; }
+    .supplier-checkbox.filtered-out { display: none !important; }
   </style>
 </head>
 <body>
@@ -429,6 +440,10 @@
         <button onclick="performSearch()">Search Products</button>
       </div>
       <label class="datasheet-option"><input type="checkbox" id="datasheetOnly" /> Datasheet/IES only</label>
+      <p class="search-msg" id="searchMsg" hidden></p>
+      <div class="chip-row" id="catRow"><span class="chip-label">Category:</span></div>
+      <div class="cat-note" id="catNote" hidden></div>
+      <div class="chip-row" id="chipRow"><span class="chip-label">Spec chips:</span></div>
       <div class="batch-panel" id="batchPanel" hidden>
         <div class="batch-header">
           <span id="batchInfo"></span>
@@ -438,6 +453,16 @@
       </div>
 
       <h3 class="section-heading">Select Suppliers</h3>
+      <div class="supplier-tools">
+        <input type="text" id="supplierFilter" placeholder="Filter suppliers..." oninput="applySupplierFilter()" aria-label="Filter suppliers" />
+        <label><input type="checkbox" id="onlySelected" onchange="applySupplierFilter()" /> Only selected</label>
+      </div>
+      <div class="supplier-tools">
+        <select id="presetSelect" aria-label="Supplier presets"><option value="">-- Saved presets --</option></select>
+        <button type="button" class="select-all-btn" onclick="loadPreset()">Load</button>
+        <button type="button" class="select-all-btn" onclick="savePreset()">Save current</button>
+        <button type="button" class="deselect-all-btn" onclick="deletePreset()">Delete</button>
+      </div>
       <div class="global-controls">
         <button class="select-all-btn" onclick="selectAllGlobal()">Select All Suppliers</button>
         <button class="deselect-all-btn" onclick="deselectAllGlobal()">Deselect All Suppliers</button>
@@ -712,10 +737,11 @@
       const searchTerm = document.getElementById('searchInput').value.trim();
       
       if (!searchTerm) {
-        alert('Please enter a search term');
+        showMsg('Please enter a search term');
         return;
       }
 
+      showMsg('');
       // Button animation
       const btn = document.querySelector('.search-box button');
       btn.classList.add('searching');
@@ -726,12 +752,12 @@
       const selectedDomains = Array.from(allCheckboxes).map(cb => cb.dataset.domain);
 
       if (selectedDomains.length === 0) {
-        alert('Please select at least one supplier');
+        showMsg('Please select at least one supplier');
         return;
       }
 
       // Split into batches of <= 8 site: terms to respect Google query limits
-      const extra = document.getElementById('datasheetOnly').checked ? ' (filetype:pdf OR datasheet OR IES OR LDT)' : '';
+      const extra = (document.getElementById('datasheetOnly').checked ? ' (filetype:pdf OR datasheet OR IES OR LDT)' : '') + chipTerms();
       batchUrls = [];
       for (let i = 0; i < selectedDomains.length; i += BATCH_SIZE) {
         const siteQuery = selectedDomains.slice(i, i + BATCH_SIZE).map(domain => `site:${domain}`).join(' OR ');
@@ -784,6 +810,102 @@
       updateOpenAllBtn();
     }
 
+    function showMsg(t) { const m = document.getElementById('searchMsg'); m.textContent = t; m.hidden = !t; }
+
+    /* ---- Spec chips: appended to every batch query ---- */
+    const SPEC_CHIPS = [
+      ['IP65', 'IP65'], ['IP66', 'IP66'], ['IK08', 'IK08'], ['3000K', '3000K'], ['4000K', '4000K'],
+      ['CRI 90+', '(CRI90 OR "CRI 90" OR "Ra 90" OR "Ra>90")'], ['UGR<19', '(UGR19 OR "UGR<19" OR "UGR 19")'],
+      ['DALI-2', '"DALI-2"'], ['DSI', 'DSI'], ['Dimmable', 'dimmable'], ['Emergency (AS 2293)', '(emergency "AS 2293" OR "AS/NZS 2293")'],
+      ['Tri-colour (CCT select)', '("CCT selectable" OR "tri-colour" OR tricolour)']
+    ];
+    const activeChips = new Set();
+    function chipTerms() { return SPEC_CHIPS.filter(c => activeChips.has(c[0])).map(c => ' ' + c[1]).join(''); }
+    function renderChips() {
+      const row = document.getElementById('chipRow');
+      SPEC_CHIPS.forEach(([label]) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'spec-chip'; b.textContent = label;
+        b.onclick = () => { activeChips.has(label) ? activeChips.delete(label) : activeChips.add(label); b.classList.toggle('active', activeChips.has(label)); };
+        row.appendChild(b);
+      });
+    }
+
+    /* ---- Fitting category shortcuts with standards notes (guidance only - check current editions) ---- */
+    const CATEGORIES = [
+      { label: 'Downlights', q: 'LED downlight', note: 'AS/NZS 1680.2.2 (offices) typically recommends ~320 lx maintained for general office tasks, with glare control (UGR). Check insulation contact rating (IC-4) for installation in ceilings with insulation, per AS/NZS 60598.2.2 / AS/NZS 3000 clause 4.5.' },
+      { label: 'Battens / linear', q: 'LED batten linear', note: 'AS/NZS 1680.1 sets recommended maintained illuminance by task (e.g. ~160 lx simple, ~240 lx ordinary, ~400 lx moderately difficult tasks); confirm the applicable Table in the relevant 1680 part. NCC Section J6 limits illumination power density.' },
+      { label: 'High bay', q: 'LED high bay', note: 'AS/NZS 1680.2.4 (industrial) applies; warehouse/storage typically ~160 lx, fine assembly higher. Consider IP/IK rating and mounting height for spacing-to-height ratio from the photometric file.' },
+      { label: 'Exit / emergency', q: 'exit sign emergency luminaire', note: 'AS 2293.1 (system design) & 2293.3 (luminaires/signs); minimum 90-minute discharge duration, 0.2 lx min on the floor along the path of travel for classified luminaires. NCC Part E4 triggers when emergency lighting/exit signs are required.' },
+      { label: 'Street / area', q: 'LED street area floodlight', note: 'AS/NZS 1158 series: 1158.1.1 (Category V roads), 1158.3.1 (pedestrian areas, Category P). Lighting subcategory sets average/point illuminance & uniformity. Check AS/NZS 4282 for obtrusive light (spill/glare) limits.' }
+    ];
+    let activeCat = null;
+    function renderCategories() {
+      const row = document.getElementById('catRow');
+      CATEGORIES.forEach((c, i) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'cat-btn'; b.textContent = c.label;
+        b.onclick = () => {
+          const note = document.getElementById('catNote');
+          row.querySelectorAll('.cat-btn').forEach(x => x.classList.remove('active'));
+          if (activeCat === i) { activeCat = null; note.hidden = true; return; }
+          activeCat = i; b.classList.add('active');
+          document.getElementById('searchInput').value = c.q;
+          note.textContent = c.note + ' (Guidance only - verify against the current edition of the standard.)';
+          note.hidden = false;
+        };
+        row.appendChild(b);
+      });
+    }
+
+    /* ---- Supplier filter / only-selected view ---- */
+    function applySupplierFilter() {
+      const f = document.getElementById('supplierFilter').value.trim().toLowerCase();
+      const only = document.getElementById('onlySelected').checked;
+      document.querySelectorAll('.supplier-checkbox').forEach(div => {
+        const cb = div.querySelector('input');
+        const text = (div.textContent + ' ' + cb.dataset.domain).toLowerCase();
+        div.classList.toggle('filtered-out', (f && !text.includes(f)) || (only && !cb.checked));
+      });
+      Object.keys(SUPPLIER_TIERS).forEach(tier => {
+        const body = document.getElementById(`tierBody-${tier}`);
+        if (!body.classList.contains('collapsed')) body.style.maxHeight = body.scrollHeight + 'px';
+      });
+    }
+
+    /* ---- Saved supplier presets (localStorage) ---- */
+    const PRESET_KEY = 'lightingsearch.presets';
+    function getPresets() { try { return JSON.parse(localStorage.getItem(PRESET_KEY)) || {}; } catch (e) { return {}; } }
+    function setPresets(p) { try { localStorage.setItem(PRESET_KEY, JSON.stringify(p)); } catch (e) { showMsg('Could not save preset (storage unavailable)'); } }
+    function refreshPresetSelect(sel) {
+      const s = document.getElementById('presetSelect');
+      s.innerHTML = '<option value="">-- Saved presets --</option>';
+      Object.keys(getPresets()).sort().forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; s.appendChild(o); });
+      if (sel) s.value = sel;
+    }
+    function savePreset() {
+      const name = (prompt('Preset name (e.g. "Spec approved list - Project X"):') || '').trim();
+      if (!name) return;
+      const p = getPresets();
+      p[name] = Array.from(document.querySelectorAll('.supplier-grid input:checked')).map(cb => cb.dataset.domain);
+      setPresets(p); refreshPresetSelect(name);
+    }
+    function loadPreset() {
+      const name = document.getElementById('presetSelect').value;
+      const list = getPresets()[name];
+      if (!list) return;
+      document.querySelectorAll('.supplier-checkbox').forEach(div => {
+        div.querySelector('input').checked = list.includes(div.querySelector('input').dataset.domain);
+        syncCheckboxVisual(div);
+      });
+      updateSupplierCount(); applySupplierFilter();
+    }
+    function deletePreset() {
+      const name = document.getElementById('presetSelect').value;
+      if (!name || !confirm(`Delete preset "${name}"?`)) return;
+      const p = getPresets(); delete p[name]; setPresets(p); refreshPresetSelect();
+    }
+
     // Allow Enter key to trigger search
     document.getElementById('searchInput').addEventListener('keypress', function(e) {
       if (e.key === 'Enter') {
@@ -793,6 +915,9 @@
 
     // Initialize on page load
     generateSupplierCheckboxes();
+    renderChips();
+    renderCategories();
+    refreshPresetSelect();
   </script>
   <script src="omni-utils.js"></script></body>
 </html>

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -10,7 +10,7 @@
   <div class="top-tabs"></div>
   <div class="main-content">
     <h1>RCD Type Selector</h1>
-    <p>Select the correct RCD type per <strong>AS/NZS 3000:2018</strong> clause <a href="as3000viewer.html#cl-2.6.3" class="clause" target="_blank">2.6.3</a> (subclauses 2.6.3.1&ndash;2.6.3.5). Covers Type I (AC), Type II (A), Type III (B/B+), sensitivity, and application rules.</p>
+    <p>Select the correct RCD type per <strong>AS/NZS 3000:2018</strong> clause <a href="as3000viewer.html#cl-2.6.3" class="clause" target="_blank">2.6.3</a> (subclauses 2.6.3.1&ndash;2.6.3.5). Covers waveform type (AC / A / F / B per IEC 60755 / IEC 62423), sensitivity class (AS/NZS 3190 Type I &le; 10 mA, Type II &le; 30 mA) and application rules.</p>
     <div class="calc-section">
       <h2>Application Details</h2>
       <div class="input-row three">
@@ -53,6 +53,14 @@
           </select></div>
       </div>
       <div class="input-row three">
+        <div class="input-group"><label for="edition">AS/NZS 3000 edition</label>
+          <select id="edition" onchange="saveEdition()">
+            <option value="2018">AS/NZS 3000:2018</option>
+            <option value="2018A2">AS/NZS 3000:2018 + Amdt 1/2</option>
+            <option value="2018A3">AS/NZS 3000:2018 + Amdt 1/2/3</option>
+          </select></div>
+      </div>
+      <div class="input-row three">
         <div class="input-group"><label for="inverterLoad"><input type="checkbox" id="inverterLoad" onchange="toggleInverterInputs()" /> Inverter/VSD driven load</label></div>
         <div class="input-group"><label for="driveConfig">Electronics / Drive Configuration</label>
           <select id="driveConfig" disabled>
@@ -67,6 +75,56 @@
       <button class="btn-export" onclick="exportRCDResult()">Export CSV</button>
     </div>
     <div id="resultSection" style="display:none;"></div>
+    <div class="calc-section" id="plannerSection">
+      <h2>Multi-circuit RCD Allocation Planner</h2>
+      <p>Assign final subcircuits to RCDs. Checks AS/NZS 3000 cl. <a href="as3000viewer.html#cl-2.6.3.2" class="clause" target="_blank">2.6.3.2.2</a> (domestic): not more than 3 final subcircuits per RCD, and where there is more than one lighting circuit they are spread over at least 2 RCDs. Standing leakage per RCD is compared against 30% of I&#916;n (common design limit to avoid nuisance tripping; RCDs may trip anywhere between 50% and 100% of I&#916;n). Leakage defaults are <em>generic typical values</em> &mdash; override with measured or datasheet values.</p>
+      <div class="input-row three">
+        <div class="input-group"><label for="plRcdCount">Number of RCDs</label><input type="number" id="plRcdCount" min="1" max="12" value="2" onchange="plRender()" /></div>
+        <div class="input-group"><label for="plIdn">RCD I&#916;n (mA)</label><select id="plIdn" onchange="plCheck()"><option>10</option><option selected>30</option><option>100</option><option>300</option></select></div>
+        <div class="input-group"><label for="plDomestic"><input type="checkbox" id="plDomestic" checked onchange="plCheck()" /> Domestic installation (apply cl. 2.6.3.2.2 limits)</label></div>
+      </div>
+      <div style="overflow-x:auto;"><table class="ref-table" id="plTable">
+        <thead><tr><th>Circuit</th><th>Type</th><th>Standing leakage (mA)</th><th>RCD</th><th></th></tr></thead>
+        <tbody></tbody></table></div>
+      <button class="calc-button" onclick="plAdd()">+ Add circuit</button>
+      <button class="calc-button" onclick="plAuto()">Auto-allocate</button>
+      <button class="btn-export" onclick="plExport()">Export CSV</button>
+      <div id="plResult" style="margin-top:12px;"></div>
+    </div>
+    <div class="calc-section" id="discSection">
+      <h2>Upstream / Downstream RCD Discrimination</h2>
+      <p>Checks selectivity between an upstream RCD (e.g. 100/300 mA S-type) and a downstream RCD. Requires (1) current: upstream I&#916;n &ge; 3 &times; downstream I&#916;n (downstream trips at &le; I&#916;n, upstream may begin to trip at 0.5 I&#916;n) and (2) time: upstream minimum non-actuating time &gt; downstream maximum break time (AS/NZS 61008.1 / 61009.1 Table 1 limits: General 300/150/40 ms at 1/2/5 &times;I&#916;n; S-type min. 130/60/50 ms, max. 500/200/150 ms).</p>
+      <div class="input-row three">
+        <div class="input-group"><label for="dUpIdn">Upstream I&#916;n (mA)</label><select id="dUpIdn"><option>30</option><option>100</option><option selected>300</option><option>500</option><option>1000</option></select></div>
+        <div class="input-group"><label for="dUpType">Upstream time characteristic</label><select id="dUpType"><option value="G">General (instantaneous)</option><option value="S" selected>S-type (selective)</option><option value="ADJ">Adjustable delay (RCM/MCCB module)</option></select></div>
+        <div class="input-group"><label for="dUpDelay">Adjustable delay setting (ms)</label><input type="number" id="dUpDelay" value="300" min="0" step="10" /></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="dDnIdn">Downstream I&#916;n (mA)</label><select id="dDnIdn"><option>10</option><option selected>30</option><option>100</option><option>300</option></select></div>
+        <div class="input-group"><label for="dDnType">Downstream time characteristic</label><select id="dDnType"><option value="G" selected>General (instantaneous)</option><option value="S">S-type (selective)</option></select></div>
+      </div>
+      <button class="calc-button" onclick="discCheck()">Check Discrimination</button>
+      <div id="discResult" style="margin-top:12px;"></div>
+    </div>
+    <div class="calc-section" id="testSection">
+      <h2>RCD Test Record (AS/NZS 3017 / AS/NZS 3760)</h2>
+      <p>Record trip times at 1&times; and 5&times; I&#916;n and push-button results. Pass limits used: General type &le; 300 ms at 1&times;I&#916;n and &le; 40 ms at 5&times;I&#916;n; S-type 130&ndash;500 ms at 1&times; and 50&ndash;150 ms at 5&times;. AS/NZS 3760 in-service operating-time tests on 30 mA RCDs commonly use &le; 300 ms at I&#916;n (and &le; 40 ms where 10 mA Type I). Verify against the edition you are working to.</p>
+      <div class="input-row three">
+        <div class="input-group"><label for="trSite">Site / board</label><input type="text" id="trSite" placeholder="e.g. DB-G1" /></div>
+        <div class="input-group"><label for="trTester">Tester / licence no.</label><input type="text" id="trTester" /></div>
+        <div class="input-group"><label for="trDate">Test date</label><input type="date" id="trDate" /></div>
+      </div>
+      <div style="overflow-x:auto;"><table class="ref-table" id="trTable">
+        <thead><tr><th>RCD / circuit</th><th>I&#916;n (mA)</th><th>Type</th><th>t @1&times; (ms)</th><th>t @5&times; (ms)</th><th>Push-button</th><th>Result</th><th></th></tr></thead>
+        <tbody></tbody></table></div>
+      <button class="calc-button" onclick="trAdd()">+ Add RCD</button>
+      <button class="calc-button" onclick="trSave()">Save (browser)</button>
+      <button class="calc-button" onclick="trLoad()">Load saved</button>
+      <button class="btn-export" onclick="trExportCSV()">Export CSV</button>
+      <button class="btn-export" onclick="trExportJSON()">Export JSON</button>
+      <label class="btn-export" style="cursor:pointer;">Import JSON<input type="file" accept=".json" onchange="trImportJSON(this)" style="display:none;" /></label>
+      <div id="trSummary" style="margin-top:12px;"></div>
+    </div>
     <div class="calc-section">
       <h2>AS/NZS 3000:2018 RCD Requirements Quick Reference</h2>
       <div style="overflow-x:auto;"><table class="ref-table">
@@ -81,18 +139,163 @@
           <tr><td>Construction sites</td><td><strong>YES &mdash; Mandatory</strong></td><td>30</td><td><a href="as3000viewer.html#cl-2.6.3.2" class="clause" target="_blank">2.6.3.2</a></td><td>All circuits</td></tr>
           <tr><td>EV charging (Mode 3)</td><td><strong>YES &mdash; Mandatory</strong></td><td>30</td><td><a href="as3000viewer.html#cl-2.6.3.2" class="clause" target="_blank">2.6.3.2</a> + AS/NZS 3001</td><td>Type A or B per charger requirements</td></tr>
           <tr><td>VSD/Inverter circuits</td><td>If required by above</td><td>30</td><td><a href="as3000viewer.html#cl-2.6.3.2" class="clause" target="_blank">2.6.3.2</a></td><td>Type B/B+ required (DC fault current detection)</td></tr>
-          <tr><td>Medical &mdash; Body-protected</td><td><strong>YES &mdash; Mandatory</strong></td><td>10</td><td>AS/NZS 3003</td><td>Type II (A) minimum, all patient care areas</td></tr>
+          <tr><td>Medical &mdash; Body-protected</td><td><strong>YES &mdash; Mandatory</strong></td><td>10</td><td>AS/NZS 3003</td><td>AS/NZS 3190 Type I (10 mA), waveform Type A minimum</td></tr>
           <tr><td>Fire/Essential services</td><td>Generally exempt</td><td>&mdash;</td><td><a href="as3000viewer.html#cl-2.6.3.5" class="clause" target="_blank">2.6.3.5</a></td><td>RCD may cause nuisance trip; dedicated circuits</td></tr>
         </tbody>
       </table></div>
-      <div class="info-box"><strong>RCD Types per AS/NZS 61008.1 / AS/NZS 61009.1:</strong><br>
-        <strong>Type I (AC):</strong> Detects AC residual current only. Being phased out from new installations.<br>
-        <strong>Type II (A):</strong> Detects AC and pulsating DC residual current. Standard for most applications.<br>
-        <strong>Type III (B/B+):</strong> Detects AC, pulsating DC, and smooth DC. Required for VSD/inverter loads.<br>
+      <div class="info-box"><strong>Two separate classification systems &mdash; do not mix them:</strong><br>
+        <strong>Sensitivity class (AS/NZS 3190):</strong> Type I = I&#916;n &le; 10 mA (body-protected / medical); Type II = I&#916;n &le; 30 mA (general personal protection).<br>
+        <strong>Waveform type (IEC 60755 / AS/NZS 61008.1 / 61009.1 / IEC 62423):</strong><br>
+        &bull; <strong>Type AC:</strong> sinusoidal AC residual current only.<br>
+        &bull; <strong>Type A:</strong> AC + pulsating DC (tolerates up to 6 mA smooth DC). Standard for most applications.<br>
+        &bull; <strong>Type F:</strong> Type A + composite multi-frequency currents (single-phase frequency converters, up to 10 mA smooth DC).<br>
+        &bull; <strong>Type B / B+:</strong> AC, pulsating and smooth DC (B+ extends HF range to 20 kHz). For three-phase VSD, some EV/PV equipment.<br>
+        &bull; <strong>RDC-DD (IEC 62955):</strong> 6 mA DC detection used with Type A for EV charging.<br>
         <strong>I&#916;n ratings:</strong> 10 mA (medical), 30 mA (personal protection), 100/300 mA (fire protection), 500 mA (equipment protection).</div>
     </div>
   </div>
   <script>
+    // ---------- Edition selector ----------
+    const ED_LABELS = { '2018': 'AS/NZS 3000:2018', '2018A2': 'AS/NZS 3000:2018+A2', '2018A3': 'AS/NZS 3000:2018+A3' };
+    function edLabel() { return ED_LABELS[document.getElementById('edition').value] || 'AS/NZS 3000:2018'; }
+    // Clause numbering of cl. 2.6.3 is unchanged by the amendments to date; references are labelled with the selected edition.
+    function edClause(c) { return '<a href="as3000viewer.html#cl-' + c + '" class="clause" target="_blank">' + c + '</a>'; }
+    function saveEdition() { try { localStorage.setItem('rcdsel_edition', document.getElementById('edition').value); } catch (e) {} }
+    function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+    // ---------- Allocation planner ----------
+    const PL_TYPES = { lighting: ['Lighting', 0.5], gpo: ['Socket outlets', 1.0], appliance: ['Fixed appliance', 1.0], aircon: ['A/C (inverter)', 2.0], hws: ['Hot water', 0.5], it: ['IT / office equipment', 3.0], other: ['Other', 1.0] };
+    let plRows = [];
+    function plDefaults() {
+      plRows = [
+        { name: 'Lights 1', type: 'lighting', leak: 0.5, rcd: 1 }, { name: 'Lights 2', type: 'lighting', leak: 0.5, rcd: 2 },
+        { name: 'Power 1', type: 'gpo', leak: 1.0, rcd: 1 }, { name: 'Power 2', type: 'gpo', leak: 1.0, rcd: 2 },
+        { name: 'Oven', type: 'appliance', leak: 1.0, rcd: 1 }, { name: 'A/C', type: 'aircon', leak: 2.0, rcd: 2 }];
+    }
+    function plRender() {
+      const n = Math.max(1, parseInt(document.getElementById('plRcdCount').value) || 1);
+      const tb = document.querySelector('#plTable tbody'); tb.innerHTML = '';
+      plRows.forEach((r, i) => {
+        if (r.rcd > n) r.rcd = n;
+        const typeOpts = Object.keys(PL_TYPES).map(k => `<option value="${k}"${k === r.type ? ' selected' : ''}>${PL_TYPES[k][0]}</option>`).join('');
+        let rcdOpts = ''; for (let k = 1; k <= n; k++) rcdOpts += `<option value="${k}"${k === r.rcd ? ' selected' : ''}>RCD ${k}</option>`;
+        tb.insertAdjacentHTML('beforeend', `<tr><td><input type="text" value="${esc(r.name)}" onchange="plRows[${i}].name=this.value;plCheck()" style="min-width:90px;" /></td>
+          <td><select onchange="plRows[${i}].type=this.value;plRows[${i}].leak=PL_TYPES[this.value][1];plRender()">${typeOpts}</select></td>
+          <td><input type="number" step="0.1" min="0" value="${r.leak}" onchange="plRows[${i}].leak=parseFloat(this.value)||0;plCheck()" style="width:70px;" /></td>
+          <td><select onchange="plRows[${i}].rcd=parseInt(this.value);plCheck()">${rcdOpts}</select></td>
+          <td><button class="calc-button" style="padding:4px 10px;margin:0;" onclick="plRows.splice(${i},1);plRender()">&times;</button></td></tr>`);
+      });
+      plCheck();
+    }
+    function plAdd() { plRows.push({ name: 'Circuit ' + (plRows.length + 1), type: 'gpo', leak: 1.0, rcd: 1 }); plRender(); }
+    function plAuto() {
+      const n = Math.max(1, parseInt(document.getElementById('plRcdCount').value) || 1);
+      const need = Math.max(Math.ceil(plRows.length / 3), plRows.filter(r => r.type === 'lighting').length > 1 ? 2 : 1);
+      const m = document.getElementById('plDomestic').checked ? Math.max(n, need) : n;
+      document.getElementById('plRcdCount').value = m;
+      // lighting first round-robin, then others by descending leakage to least-loaded RCD with < 3 circuits
+      const load = Array(m).fill(0), cnt = Array(m).fill(0);
+      const order = plRows.slice().sort((a, b) => (b.type === 'lighting') - (a.type === 'lighting') || b.leak - a.leak);
+      order.forEach(r => {
+        let best = -1;
+        for (let k = 0; k < m; k++) { if (cnt[k] >= 3 && document.getElementById('plDomestic').checked) continue; if (best < 0 || cnt[k] < cnt[best] || (cnt[k] === cnt[best] && load[k] < load[best])) best = k; }
+        if (best < 0) best = cnt.indexOf(Math.min(...cnt));
+        r.rcd = best + 1; cnt[best]++; load[best] += r.leak;
+      });
+      plRender();
+    }
+    function plCheck() {
+      const n = Math.max(1, parseInt(document.getElementById('plRcdCount').value) || 1);
+      const idn = parseFloat(document.getElementById('plIdn').value), lim = 0.3 * idn;
+      const dom = document.getElementById('plDomestic').checked;
+      const issues = []; let rows = '';
+      const lightRcds = new Set(plRows.filter(r => r.type === 'lighting').map(r => r.rcd));
+      const nLight = plRows.filter(r => r.type === 'lighting').length;
+      for (let k = 1; k <= n; k++) {
+        const c = plRows.filter(r => r.rcd === k), leak = c.reduce((a, r) => a + (r.leak || 0), 0);
+        const okCnt = !dom || c.length <= 3, okLeak = leak <= lim;
+        if (!okCnt) issues.push(`RCD ${k} protects ${c.length} final subcircuits (max 3, cl. ${edClause('2.6.3.2.2')}).`);
+        if (!okLeak) issues.push(`RCD ${k} standing leakage ${leak.toFixed(1)} mA exceeds 30% of I&#916;n (${lim.toFixed(1)} mA) &mdash; nuisance tripping risk.`);
+        rows += `<tr><td>RCD ${k}</td><td>${c.length}</td><td>${leak.toFixed(1)} / ${lim.toFixed(1)}</td><td>${okCnt && okLeak ? 'OK' : '<strong>CHECK</strong>'}</td><td>${c.map(r => esc(r.name)).join(', ') || '&mdash;'}</td></tr>`;
+      }
+      if (dom && nLight > 1 && lightRcds.size < 2) issues.push(`All ${nLight} lighting circuits are on one RCD &mdash; spread over at least 2 RCDs (cl. ${edClause('2.6.3.2.2')}).`);
+      if (dom && plRows.length > 1 && n < 2) issues.push('Domestic installations with more than one final subcircuit need at least 2 RCDs.');
+      const box = issues.length ? 'fail-box' : 'pass-box';
+      document.getElementById('plResult').innerHTML = `<div style="overflow-x:auto;"><table class="ref-table"><thead><tr><th>RCD</th><th>Circuits</th><th>Leakage / limit (mA)</th><th>Status</th><th>Protects</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="${box}" style="margin-top:8px;"><strong>${issues.length ? 'Allocation issues:' : 'Allocation complies with the checks above.'}</strong>${issues.length ? '<ul>' + issues.map(x => '<li>' + x + '</li>').join('') + '</ul>' : ''}</div>`;
+    }
+    function plExport() { OmniExport.toCSV(['Circuit', 'Type', 'Leakage mA', 'RCD'], plRows.map(r => [r.name, PL_TYPES[r.type][0], r.leak, 'RCD ' + r.rcd]), 'rcd-allocation'); }
+
+    // ---------- Discrimination ----------
+    const RCD_T = { G: { min1: 0, max1: 300, min5: 0, max5: 40 }, S: { min1: 130, max1: 500, min5: 50, max5: 150 } };
+    function discCheck() {
+      const uI = parseFloat(document.getElementById('dUpIdn').value), dI = parseFloat(document.getElementById('dDnIdn').value);
+      const uT = document.getElementById('dUpType').value, dT = document.getElementById('dDnType').value;
+      const delay = parseFloat(document.getElementById('dUpDelay').value) || 0;
+      const ratio = uI / dI, okI = ratio >= 3;
+      const dnMax = RCD_T[dT].max1; // worst-case downstream clearing time at fault currents near its I∆n
+      const upMinNon = uT === 'ADJ' ? delay : RCD_T[uT].min1;
+      const okT = upMinNon > dnMax || (uT === 'S' && dT === 'G');
+      const lines = [];
+      lines.push(`I&#916;n ratio ${ratio.toFixed(1)} : 1 &rarr; ${okI ? 'OK (&ge; 3)' : 'FAIL (&lt; 3): upstream may trip at 0.5 &times; ' + uI + ' = ' + (uI / 2) + ' mA, before or with downstream.'}`);
+      if (uT === 'S' && dT === 'G') lines.push('Time: S-type upstream (min. non-actuating 130 ms at I&#916;n, 50 ms at 5&times;) is designed to discriminate with General-type downstream (max. 300 ms at I&#916;n, 40 ms at 5&times;) per AS/NZS 61008.1 / IEC 61008-1.');
+      else if (uT === 'ADJ') lines.push(`Time: upstream delay ${delay} ms vs downstream max break time ${dnMax} ms &rarr; ${okT ? 'OK' : 'FAIL &mdash; set delay above ' + dnMax + ' ms (plus relay/breaker margin).'}`);
+      else lines.push(`Time: upstream ${uT === 'G' ? 'General' : 'S-type'} min. non-actuating time ${upMinNon} ms vs downstream max. break time ${dnMax} ms &rarr; ${okT ? 'OK' : 'FAIL &mdash; no time discrimination; use an S-type or delayed upstream device.'}`);
+      if (dT === 'S' && uT === 'S') lines.push('Two S-type devices in series do not discriminate on time.');
+      const ok = okI && okT;
+      document.getElementById('discResult').innerHTML = `<div class="${ok ? 'pass-box' : 'fail-box'}"><strong>${ok ? 'DISCRIMINATING' : 'NOT DISCRIMINATING'}</strong><ul>${lines.map(l => '<li>' + l + '</li>').join('')}</ul>
+        <small>Upstream personal/fire protection times must still satisfy the disconnection requirements for the circuits it protects (AS/NZS 3000 cl. 1.5.5.3 / 5.7).</small></div>`;
+    }
+
+    // ---------- Test record ----------
+    let trRows = [];
+    function trEval(r) {
+      const L = RCD_T[r.type] || RCD_T.G, t1 = parseFloat(r.t1), t5 = parseFloat(r.t5);
+      if (isNaN(t1) && isNaN(t5) && !r.pb) return '';
+      const f = [];
+      if (isNaN(t1)) f.push('no 1&times; result'); else if (t1 > L.max1 || t1 < L.min1) f.push('1&times; ' + t1 + ' ms outside ' + (L.min1 ? L.min1 + '&ndash;' : '&le; ') + L.max1);
+      if (!isNaN(t5) && (t5 > L.max5 || t5 < L.min5)) f.push('5&times; ' + t5 + ' ms outside ' + (L.min5 ? L.min5 + '&ndash;' : '&le; ') + L.max5);
+      if (r.pb === 'fail') f.push('push-button failed');
+      if (!r.pb) f.push('push-button not recorded');
+      return f.length ? 'FAIL: ' + f.join('; ') : 'PASS';
+    }
+    function trRender() {
+      const tb = document.querySelector('#trTable tbody'); tb.innerHTML = '';
+      trRows.forEach((r, i) => {
+        const res = trEval(r);
+        tb.insertAdjacentHTML('beforeend', `<tr><td><input type="text" value="${esc(r.name)}" onchange="trRows[${i}].name=this.value" style="min-width:80px;" /></td>
+          <td><select onchange="trRows[${i}].idn=this.value">${[10, 30, 100, 300].map(v => `<option${String(v) === String(r.idn) ? ' selected' : ''}>${v}</option>`).join('')}</select></td>
+          <td><select onchange="trRows[${i}].type=this.value;trRender()"><option value="G"${r.type === 'G' ? ' selected' : ''}>General</option><option value="S"${r.type === 'S' ? ' selected' : ''}>S</option></select></td>
+          <td><input type="number" min="0" value="${esc(r.t1)}" onchange="trRows[${i}].t1=this.value;trRender()" style="width:65px;" /></td>
+          <td><input type="number" min="0" value="${esc(r.t5)}" onchange="trRows[${i}].t5=this.value;trRender()" style="width:65px;" /></td>
+          <td><select onchange="trRows[${i}].pb=this.value;trRender()"><option value=""></option><option value="pass"${r.pb === 'pass' ? ' selected' : ''}>Pass</option><option value="fail"${r.pb === 'fail' ? ' selected' : ''}>Fail</option></select></td>
+          <td class="tr-res">${res.startsWith('FAIL') ? '<strong style="color:var(--danger,#c0392b);">' + res + '</strong>' : res}</td>
+          <td><button class="calc-button" style="padding:4px 10px;margin:0;" onclick="trRows.splice(${i},1);trRender()">&times;</button></td></tr>`);
+      });
+      const done = trRows.map(trEval).filter(Boolean), fails = done.filter(x => x.startsWith('FAIL')).length;
+      document.getElementById('trSummary').innerHTML = trRows.length ? `<div class="${fails ? 'fail-box' : 'pass-box'}">${done.length} of ${trRows.length} RCDs tested &mdash; ${done.length - fails} pass, ${fails} fail.</div>` : '';
+    }
+    function trAdd() { trRows.push({ name: 'RCD ' + (trRows.length + 1), idn: 30, type: 'G', t1: '', t5: '', pb: '' }); trRender(); }
+    function trData() { return { site: document.getElementById('trSite').value, tester: document.getElementById('trTester').value, date: document.getElementById('trDate').value, rows: trRows }; }
+    function trApply(d) { if (!d || !Array.isArray(d.rows)) throw new Error('bad'); document.getElementById('trSite').value = d.site || ''; document.getElementById('trTester').value = d.tester || ''; document.getElementById('trDate').value = d.date || ''; trRows = d.rows; trRender(); }
+    function trSave() { try { localStorage.setItem('rcdsel_testrecord', JSON.stringify(trData())); OmniToast.show('Test record saved', 'success'); } catch (e) { OmniToast.show('Could not save', 'warn'); } }
+    function trLoad() { try { const d = JSON.parse(localStorage.getItem('rcdsel_testrecord')); if (!d) { OmniToast.show('No saved record', 'warn'); return; } trApply(d); } catch (e) { OmniToast.show('Could not load', 'warn'); } }
+    function trExportCSV() {
+      const d = trData(); const strip = s => s.replace(/&times;/g, 'x').replace(/&ndash;/g, '-').replace(/&le; /g, '<=').replace(/<[^>]+>/g, '');
+      OmniExport.toCSV(['Site', 'Tester', 'Date', 'RCD/circuit', 'IΔn mA', 'Type', 't@1x ms', 't@5x ms', 'Push-button', 'Result'],
+        trRows.map(r => [d.site, d.tester, d.date, r.name, r.idn, r.type === 'S' ? 'S' : 'General', r.t1, r.t5, r.pb, strip(trEval(r))]), 'rcd-test-record');
+    }
+    function trExportJSON() {
+      const blob = new Blob([JSON.stringify(trData(), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'rcd-test-record.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    function trImportJSON(inp) { const f = inp.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { try { trApply(JSON.parse(rd.result)); } catch (e) { OmniToast.show('Invalid JSON file', 'warn'); } }; rd.readAsText(f); inp.value = ''; }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      try { const e = localStorage.getItem('rcdsel_edition'); if (e && ED_LABELS[e]) document.getElementById('edition').value = e; } catch (x) {}
+      plDefaults(); plRender(); trAdd();
+    });
+
     function toggleInverterInputs() {
       const on = document.getElementById('inverterLoad').checked;
       document.getElementById('driveConfig').disabled = !on;
@@ -106,19 +309,19 @@
       if (circType === 'ev_charger') {
         reasons.push('EV charger: DC fault currents possible from on-board charger rectifier. Use Type A + 6 mA RDC-DD (IEC 62955) or Type B.');
         if (hasDc && dcLeak > 6) reasons.push('Declared DC leakage ' + dcLeak + ' mA exceeds 6 mA &mdash; RDC-DD would trip; Type B required.');
-        return { type: (hasDc && dcLeak > 6) ? 'Type III (B)' : 'Type II (A) + 6 mA RDC-DD, or Type III (B)', reasons: reasons };
+        return { type: (hasDc && dcLeak > 6) ? 'Type B' : 'Type A + 6 mA RDC-DD, or Type B', reasons: reasons };
       }
       if (!inverter) {
         reasons.push('No power electronics: residual current is sinusoidal AC only &rarr; Type AC is technically sufficient (Type A preferred for new work).');
-        return { type: 'Type I (AC)', reasons: reasons };
+        return { type: 'Type AC', reasons: reasons };
       }
       if (hasDc && dcLeak > 6) {
         reasons.push('Smooth DC leakage ' + dcLeak + ' mA exceeds 6 mA: saturates Type A/F magnetic cores &rarr; Type B required.');
-        return { type: 'Type III (B)', reasons: reasons };
+        return { type: 'Type B', reasons: reasons };
       }
       if (config === 'three_vsd') {
         reasons.push('Three-phase VSD: rectifier produces smooth DC fault current &rarr; Type B required.');
-        return { type: 'Type III (B)', reasons: reasons };
+        return { type: 'Type B', reasons: reasons };
       }
       if (config === 'single_vsd') {
         reasons.push('Single-phase frequency-mixing VSD: composite multi-frequency residual current &rarr; Type F.');
@@ -127,7 +330,7 @@
       }
       reasons.push('Single-phase electronics: pulsating DC residual current &rarr; Type A.');
       if (hasDc) reasons.push('Declared DC leakage ' + dcLeak + ' mA &le; 6 mA: within Type A smooth-DC tolerance.');
-      return { type: 'Type II (A)', reasons: reasons };
+      return { type: 'Type A', reasons: reasons };
     }
 
     function selectRCD() {
@@ -137,7 +340,7 @@
 
       let required = true;
       let sensitivity = 30;
-      let rcdType = 'Type II (A)';
+      let rcdType = 'Type A';
       let clause = '<a href="as3000viewer.html#cl-2.6.3.2" target="_blank">2.6.3.2</a>';
       let notes = [];
       let priority = 'required'; // required, recommended, optional
@@ -171,23 +374,25 @@
         case 'aircon':
           if (location === 'residential') { required = true; notes.push('Residential A/C: RCD required on dedicated circuit.'); }
           else { priority = 'recommended'; notes.push('Commercial A/C with VSD: consider Type B.'); }
-          if (true) { rcdType = 'Type II (A) minimum'; notes.push('If inverter-type A/C (VSD compressor), Type III (B) is STRONGLY recommended to detect DC fault currents.'); }
+          rcdType = 'Type A minimum';
+          if (document.getElementById('inverterLoad').checked) notes.push('Inverter-type A/C (VSD compressor): waveform type selected from drive configuration below (Type F for single-phase, Type B for three-phase).');
+          else notes.push('If the A/C has an inverter compressor, tick "Inverter/VSD driven load" to check for Type F/B.');
           break;
         case 'ev_charger':
           required = true; sensitivity = 30;
-          rcdType = 'Type III (B) or Type II (A) with DC 6 mA detection';
+          rcdType = 'Type B or Type A with DC 6 mA detection';
           clause = '<a href="as3000viewer.html#cl-2.6.3.2" target="_blank">2.6.3.2</a> + AS/NZS 3001';
           notes.push('EV chargers (Mode 3) MUST have RCD with DC fault current detection. Type B RCD or Type A with integrated 6 mA DC detection per IEC 62955.');
           break;
         case 'vsd_motor':
-          rcdType = 'Type III (B/B+)';
+          rcdType = 'Type B/B+';
           notes.push('VSD loads produce smooth DC fault currents that Type A/AC RCDs cannot detect. Type B or B+ is REQUIRED where RCD protection is applied.');
           if (rating <= 32 || location === 'construction' || location === 'outdoor') { required = true; }
           else { priority = 'recommended'; }
           break;
         case 'medical':
           required = true; sensitivity = 10;
-          rcdType = 'Type II (A) minimum (AS/NZS 3003)';
+          rcdType = 'Type A minimum (AS/NZS 3003)';
           clause = 'AS/NZS 3003 cl. 5.2';
           notes.push('Medical patient care areas: 10 mA body-protected RCD required. Group 2 medical: consider isolated power supply (IPS) with insulation monitoring device (IMD).');
           break;
@@ -199,13 +404,17 @@
           notes.push('Where RCD is unavoidable, use 300 mA time-delayed type to minimise nuisance trips.');
           break;
         case 'solar_inverter':
-          rcdType = 'Type III (B) or Type II (A) per inverter manufacturer';
+          rcdType = 'Type B or Type A per inverter manufacturer';
           clause = 'AS/NZS 5033 + 4777.1';
           required = true; sensitivity = 30;
           notes.push('Solar inverters may produce DC fault currents. Check inverter datasheet &mdash; many have internal RCM (residual current monitoring) allowing Type A external RCD.');
           break;
       }
 
+      if (location === 'residential' && circType !== 'fire_essential' && !notes.some(n => /domestic|Residential|residential/.test(n))) {
+        notes.push('Domestic installations: every final subcircuit requires 30 mA RCD protection (cl. ' + edClause('2.6.3.2.2') + '). Use the allocation planner below to check circuit grouping.');
+      }
+      const wasExempt = circType === 'fire_essential';
       // Location overrides
       if (location === 'wet_area' || location === 'pool') {
         required = true; sensitivity = 30; clause = '<a href="as3000viewer.html#cl-2.6.3.4" target="_blank">2.6.3.4</a>';
@@ -220,6 +429,10 @@
         notes.push('Outdoor installations: 30 mA RCD required.');
       }
 
+      if (wasExempt && required) {
+        sensitivity = 30; priority = 'required';
+        notes.push('<strong>Conflict:</strong> the location rule overrides the fire/essential exemption. Where a fire/essential circuit is in a wet/outdoor/construction location, resolve by relocating the equipment or obtaining a specific design/authority decision &mdash; do not simply omit the RCD.');
+      }
       // Inverter/VSD waveform check
       const inverter = document.getElementById('inverterLoad').checked;
       const dcLeak = parseFloat(document.getElementById('dcLeakage').value);
@@ -232,8 +445,8 @@
         <div class="result-grid">
           <div class="result-item"><div class="result-label">RCD Required?</div><div class="result-value">${required ? 'YES' : (priority==='recommended' ? 'RECOMMENDED' : 'NOT REQUIRED')}</div></div>
           <div class="result-item"><div class="result-label">RCD Type</div><div class="result-value" style="font-size:1.2em;">${sensitivity > 0 ? rcdType : 'N/A'}</div></div>
-          <div class="result-item"><div class="result-label">Sensitivity (I&#916;n)</div><div class="result-value">${sensitivity > 0 ? sensitivity + ' mA' : 'N/A'}</div></div>
-          <div class="result-item"><div class="result-label">Reference</div><div class="result-value" style="font-size:1.1em;">${/^AS\/NZS/.test(clause) ? '' : 'AS/NZS 3000 '}${clause}</div></div>
+          <div class="result-item"><div class="result-label">Sensitivity (I&#916;n)</div><div class="result-value">${sensitivity > 0 ? sensitivity + ' mA' + (sensitivity <= 10 ? ' (AS/NZS 3190 Type I)' : sensitivity <= 30 ? ' (AS/NZS 3190 Type II)' : '') : 'N/A'}</div></div>
+          <div class="result-item"><div class="result-label">Reference</div><div class="result-value" style="font-size:1.1em;">${/^AS\/NZS/.test(clause) ? '' : edLabel() + ' cl. '}${clause}</div></div>
         </div></div>`;
 
       // Notes
@@ -249,10 +462,10 @@
 
       // Additional guidance
       html += `<div class="calc-section" style="margin-top:16px;"><h2>Selection Guidance</h2>`;
-      html += `<div class="rcd-card"><h4>Type II (A) &mdash; Standard</h4>
+      html += `<div class="rcd-card"><h4>Type A &mdash; Standard</h4>
         <span class="tag tag-required">Most common</span>
         <p>Detects AC and pulsating DC residual currents. Suitable for resistive loads, standard motors, lighting, GPOs. This is the default selection for most circuits in AS/NZS 3000.</p></div>`;
-      html += `<div class="rcd-card"><h4>Type III (B/B+) &mdash; VSD / DC Fault</h4>
+      html += `<div class="rcd-card"><h4>Type B/B+ &mdash; VSD / DC Fault</h4>
         <span class="tag tag-recommended">Required for VSD/EV/inverter</span>
         <p>Detects smooth DC residual currents in addition to AC and pulsating DC. Required where variable speed drives, EV chargers, or PV inverters could produce DC fault current. Also called Type B per IEC 62423.</p></div>`;
       html += `<div class="rcd-card"><h4>30 mA &mdash; Personal Protection</h4>

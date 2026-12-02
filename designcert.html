@@ -18,7 +18,22 @@
         .cert-preview .signature { margin-top: 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
         .cert-preview .sig-line { border-top: 1px solid var(--text-primary); padding-top: 4px; margin-top: 40px; font-size: 0.9em; }
         @media (max-width: 600px) { .cert-preview { padding: 16px; } .cert-preview .cert-label, .cert-preview .cert-value { min-width: 0; display: block; } .cert-preview .signature { grid-template-columns: 1fr; gap: 0; } }
-        @media print { .top-tabs, .calc-button, .btn-export, .calc-section { display: none !important; } .cert-preview { border: none; padding: 20px; margin: 0; } }
+        .dc-table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+        .dc-table th, .dc-table td { border: 1px solid var(--border, #444); padding: 4px; text-align: left; vertical-align: top; }
+        .dc-table input, .dc-table select, .dc-table textarea { width: 100%; box-sizing: border-box; min-width: 0; }
+        .dc-scroll { overflow-x: auto; max-width: 100%; }
+        .dc-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+        .dc-note { font-size: 0.85em; color: var(--text-secondary); margin: 6px 0; }
+        .dc-std-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+        .input-group input[type=file] { max-width: 100%; min-width: 0; width: 100%; box-sizing: border-box; }
+        .input-row > .input-group { min-width: 0; }
+        .dc-img-prev { max-height: 60px; max-width: 200px; display: block; margin-top: 4px; }
+        .cert-preview .cert-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+        .cert-preview .cert-logo { max-height: 70px; max-width: 220px; }
+        .cert-preview .cert-sig-img { max-height: 60px; max-width: 220px; display: block; }
+        .cert-preview .cert-no { text-align: right; font-size: 0.9em; }
+        @media (max-width: 600px) { .dc-std-grid { grid-template-columns: 1fr; } .dc-table thead { display: none; } .dc-table tr { display: block; border: 1px solid var(--border, #444); margin-bottom: 8px; } .dc-table td { display: block; border: none; } }
+        @media print { .top-tabs, .calc-button, .btn-export, .calc-section, .dc-btns, .dc-hide-print { display: none !important; } .cert-preview { border: none; padding: 20px; margin: 0; } }
   </style>
 </head>
 <body>
@@ -26,6 +41,17 @@
   <div class="main-content">
     <h1>Electrical Design Certificate Generator</h1>
     <p>Generate an electrical design compliance certificate per state regulations and <strong>AS/NZS 3000:2018</strong>. Suitable for certifying design intent for building approvals.</p>
+
+    <div class="calc-section">
+      <h2>Project File</h2>
+      <p class="dc-note">Inputs auto-save in this browser. Save a JSON file to reissue the certificate at later stages (DD &rarr; CD &rarr; FC) or move it to another computer.</p>
+      <div class="dc-btns">
+        <button class="btn-export" onclick="dcSaveJSON()">Save project (JSON)</button>
+        <button class="btn-export" onclick="document.getElementById('dcFile').click()">Load project (JSON)</button>
+        <button class="btn-export" onclick="dcClear()">New / clear</button>
+        <input type="file" id="dcFile" accept=".json,application/json" style="display:none" onchange="dcLoadJSON(this)" />
+      </div>
+    </div>
 
     <div class="calc-section">
       <h2>Project Details</h2>
@@ -42,37 +68,66 @@
     </div>
 
     <div class="calc-section">
+      <h2>Certificate Number &amp; Revision Register</h2>
+      <div class="input-row">
+        <div class="input-group"><label for="certNo">Certificate Number</label><input type="text" id="certNo" placeholder="Auto-assigned on first generate" /><span class="input-hint">Format &lt;Project No.&gt;-DC-NNN. Sequence is kept per browser; edit freely.</span></div>
+        <div class="input-group"><label>&nbsp;</label><button class="btn-export" onclick="dcNewCertNo(true)">Assign next number</button></div>
+      </div>
+      <div class="dc-scroll"><table class="dc-table" id="revTable"><thead><tr><th style="width:12%">Rev</th><th style="width:22%">Date</th><th>Description</th><th style="width:14%">By</th><th style="width:40px"></th></tr></thead><tbody id="revBody"></tbody></table></div>
+      <div class="dc-btns"><button class="btn-export" onclick="dcAddRev()">+ Add revision (next rev, today, current stage)</button></div>
+      <p class="dc-note">The latest revision (last row) is shown as the certificate revision.</p>
+    </div>
+
+    <div class="calc-section">
       <h2>Designer Details</h2>
       <div class="input-row">
         <div class="input-group"><label for="designerName">Designer Name</label><input type="text" id="designerName" placeholder="Full name" /></div>
         <div class="input-group"><label for="designerCompany">Company</label><input type="text" id="designerCompany" placeholder="Company name" /></div>
       </div>
       <div class="input-row three">
-        <div class="input-group"><label for="designerLic">Licence / Registration No.</label><input type="text" id="designerLic" placeholder="e.g., NSW Lic 12345" /></div>
+        <div class="input-group"><label for="designerLic">Licence / Registration No.</label><input type="text" id="designerLic" placeholder="e.g., NSW Lic 12345" /><span class="input-hint" id="licHint"></span></div>
         <div class="input-group"><label for="designerState">State</label>
-          <select id="designerState"><option>NSW</option><option>VIC</option><option>QLD</option><option>SA</option><option>WA</option><option>TAS</option><option>ACT</option><option>NT</option></select></div>
+          <select id="designerState" onchange="dcStateChanged()"><option>NSW</option><option>VIC</option><option>QLD</option><option>SA</option><option>WA</option><option>TAS</option><option>ACT</option><option>NT</option></select></div>
         <div class="input-group"><label for="designerEmail">Email</label><input type="email" id="designerEmail" placeholder="email@company.com" /></div>
       </div>
+      <div class="input-row">
+        <div class="input-group"><label for="designerReg2">Additional registration (state-specific)</label><input type="text" id="designerReg2" /><span class="input-hint" id="reg2Hint"></span></div>
+        <div class="input-group"><label for="buildingClass">NCC Building Class</label><input type="text" id="buildingClass" placeholder="e.g., Class 2, Class 5" /></div>
+      </div>
+      <div class="dc-note" id="stateNote"></div>
+      <div class="input-row">
+        <div class="input-group"><label>Company logo (PNG/JPG/SVG, &le; 300 kB)</label><input type="file" data-k="logo" aria-label="Company logo file" accept="image/*" onchange="dcImg(this,'logo')" /><img id="logoPrev" class="dc-img-prev" alt="" style="display:none" /><button class="btn-export" style="margin-top:4px" onclick="dcImgClear('logo')">Remove logo</button></div>
+        <div class="input-group"><label>Signature image (PNG with transparent background works best)</label><input type="file" data-k="sig" aria-label="Signature image file" accept="image/*" onchange="dcImg(this,'sig')" /><img id="sigPrev" class="dc-img-prev" alt="" style="display:none" /><button class="btn-export" style="margin-top:4px" onclick="dcImgClear('sig')">Remove signature</button></div>
+      </div>
+      <p class="dc-note">Images stay in this browser and in saved JSON files only. Only upload your own signature.</p>
     </div>
 
     <div class="calc-section">
       <h2>Design Scope & Standards Compliance</h2>
       <div class="input-group" style="margin-bottom:16px;"><label for="scopeDesc">Description of Electrical Works</label><textarea id="scopeDesc" rows="3" placeholder="Brief description of the electrical design scope..."></textarea></div>
       <div class="input-group" style="margin-bottom:16px;"><label>Standards Compliance (check all applicable)</label>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+        <div class="dc-std-grid">
           <label><input type="checkbox" class="std-check" checked value="AS/NZS 3000:2018 &mdash; Wiring Rules" /> AS/NZS 3000:2018 &mdash; Wiring Rules</label>
-          <label><input type="checkbox" class="std-check" checked value="AS/NZS 3008.1.1 &mdash; Cable selection" /> AS/NZS 3008.1.1 &mdash; Cable selection</label>
-          <label><input type="checkbox" class="std-check" value="AS/NZS 3010 &mdash; Generator installations" /> AS/NZS 3010 &mdash; Generator installations</label>
-          <label><input type="checkbox" class="std-check" checked value="AS/NZS 61439 &mdash; Switchgear assemblies" /> AS/NZS 61439 &mdash; Switchgear assemblies</label>
-          <label><input type="checkbox" class="std-check" value="AS 1670.1 &mdash; Fire detection systems" /> AS 1670.1 &mdash; Fire detection systems</label>
-          <label><input type="checkbox" class="std-check" checked value="AS/NZS 1680 &mdash; Interior lighting" /> AS/NZS 1680 &mdash; Interior lighting</label>
-          <label><input type="checkbox" class="std-check" checked value="AS/NZS 2293 &mdash; Emergency lighting" /> AS/NZS 2293 &mdash; Emergency lighting</label>
-          <label><input type="checkbox" class="std-check" value="AS/NZS 5033 &mdash; PV installations" /> AS/NZS 5033 &mdash; PV installations</label>
-          <label><input type="checkbox" class="std-check" checked value="NCC 2022 &mdash; National Construction Code" /> NCC 2022 &mdash; National Construction Code</label>
-          <label><input type="checkbox" class="std-check" value="AS/NZS 3003 &mdash; Medical installations" /> AS/NZS 3003 &mdash; Electrical installations in patient areas</label>
-          <label><input type="checkbox" class="std-check" value="AS 1668.1 &mdash; Smoke control" /> AS 1668.1 &mdash; Fire and smoke control</label>
-          <label><input type="checkbox" class="std-check" value="AS/NZS 1768 &mdash; Lightning protection" /> AS/NZS 1768 &mdash; Lightning protection</label>
+          <label><input type="checkbox" class="std-check" checked value="AS/NZS 3008.1.1:2017 &mdash; Cable selection" /> AS/NZS 3008.1.1:2017 &mdash; Cable selection</label>
+          <label><input type="checkbox" class="std-check" value="AS/NZS 3010:2017 &mdash; Generator installations" /> AS/NZS 3010:2017 &mdash; Generator installations</label>
+          <label><input type="checkbox" class="std-check" checked value="AS/NZS 61439 series &mdash; Switchgear assemblies" /> AS/NZS 61439 series &mdash; Switchgear assemblies</label>
+          <label><input type="checkbox" class="std-check" value="AS 1670.1:2018 &mdash; Fire detection systems" /> AS 1670.1:2018 &mdash; Fire detection systems</label>
+          <label><input type="checkbox" class="std-check" checked value="AS/NZS 1680 series &mdash; Interior lighting" /> AS/NZS 1680 series &mdash; Interior lighting</label>
+          <label><input type="checkbox" class="std-check" checked value="AS/NZS 2293.1:2018 &mdash; Emergency lighting" /> AS/NZS 2293.1:2018 &mdash; Emergency lighting</label>
+          <label><input type="checkbox" class="std-check" value="AS/NZS 5033:2021 &mdash; PV installations" /> AS/NZS 5033:2021 &mdash; PV installations</label>
+          <label><input type="checkbox" class="std-check" checked value="NCC 2025 &mdash; National Construction Code" /> NCC 2025 &mdash; National Construction Code</label>
+          <label><input type="checkbox" class="std-check" value="NCC 2022 &mdash; National Construction Code (legacy approvals)" /> NCC 2022 &mdash; National Construction Code (legacy approvals)</label>
+          <label><input type="checkbox" class="std-check" value="AS/NZS 3003:2018 &mdash; Electrical installations in patient areas" /> AS/NZS 3003:2018 &mdash; Electrical installations in patient areas</label>
+          <label><input type="checkbox" class="std-check" value="AS 1668.1:2015 &mdash; Fire and smoke control" /> AS 1668.1:2015 &mdash; Fire and smoke control</label>
+          <label><input type="checkbox" class="std-check" value="AS/NZS 1768:2021 &mdash; Lightning protection" /> AS/NZS 1768:2021 &mdash; Lightning protection</label>
+          <label><input type="checkbox" class="std-check" value="AS/NZS 4777.1:2024 &mdash; Inverter grid connection" /> AS/NZS 4777.1:2024 &mdash; Inverter grid connection</label>
+          <label><input type="checkbox" class="std-check" value="AS/NZS 3017:2022 &mdash; Verification guidelines" /> AS/NZS 3017:2022 &mdash; Verification guidelines</label>
         </div>
+      </div>
+      <p class="dc-note">Editions shown are those current at the time of writing; confirm the edition referenced by the building approval and the network's service rules.</p>
+      <div class="input-group" style="margin-bottom:16px;"><label>Compliance Notes, Departures &amp; Alternative Solutions</label>
+        <div class="dc-scroll"><table class="dc-table"><thead><tr><th style="width:24%">Standard</th><th style="width:12%">Clause</th><th style="width:18%">Type</th><th>Description / justification</th><th style="width:40px"></th></tr></thead><tbody id="depBody"></tbody></table></div>
+        <div class="dc-btns"><button class="btn-export" onclick="dcAddDep()">+ Add note / departure</button></div>
       </div>
       <div class="input-group"><label for="assumptions">Key Design Assumptions & Exclusions</label><textarea id="assumptions" rows="3" placeholder="e.g., Max demand based on AS/NZS 3000 Appendix C. Excludes fire detection (by others). Supply capacity confirmed with distributor..."></textarea></div>
     </div>
@@ -84,6 +139,14 @@
         <div class="input-group"><label for="maxDemand">Maximum Demand (kVA)</label><input type="number" id="maxDemand" value="250" /></div>
         <div class="input-group"><label for="faultLevel">Prospective SC (kA)</label><input type="number" id="faultLevel" value="10" step="0.1" /></div>
       </div>
+      <div class="input-row">
+        <div class="input-group"><label for="calcRefs">Supporting calculations (references)</label><textarea id="calcRefs" rows="2" placeholder="e.g., Max demand calc rev B; Fault level calc rev A"></textarea></div>
+      </div>
+      <div class="dc-btns">
+        <button class="btn-export" onclick="dcPullMD()">Pull from Max Demand calculator</button>
+        <button class="btn-export" onclick="dcPullFL()">Pull from Fault Level calculator</button>
+      </div>
+      <div class="dc-note" id="pullMsg">Reads the project last saved in this browser by <a href="maxdemand.html">maxdemand.html</a> (auto-saves) and <a href="faultlevel.html">faultlevel.html</a> (use its &ldquo;Save to browser&rdquo; button).</div>
     </div>
 
     <button class="calc-button green" onclick="generateCert()">Generate Certificate Preview</button>
@@ -95,40 +158,269 @@
     </div>
   </div>
   <script>
-    // Set today's date
-    (function(){ var d = new Date(); document.getElementById('certDate').value = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); })();
-    function escH(v) { return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function dcToday() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+    document.getElementById('certDate').value = dcToday();
+    function escH(v) { return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
     function escML(v) { return escH(v).replace(/\n/g,'<br>'); }
+    function dcToast(m, t) { if (window.OmniToast) OmniToast.show(m, t || 'info'); else alert(m); }
+    function $(id) { return document.getElementById(id); }
 
+    // ── State templates ─────────────────────────────────────────────────────
+    // Generic guidance only — not a reproduction of any statutory form. Confirm against the current regulator form.
+    const STATE_TPL = {
+      NSW: { lic: 'NSW electrical licence / Design & Building Practitioners registration no.', reg2: 'Registered design practitioner (electrical) no. &mdash; required for Class 2 / regulated buildings under the Design and Building Practitioners Act 2020 (NSW)', req2: function () { return /class\s*2/i.test($('buildingClass').value); },
+             note: 'NSW: for regulated designs (e.g. Class 2 buildings) a design compliance declaration must be made by a registered design practitioner via the NSW Planning Portal. This certificate does not replace that declaration.',
+             stmt: 'I declare that the electrical design for the above project complies with the requirements of the Building Code of Australia and the standards listed above, except as noted under Compliance Notes &amp; Departures.' },
+      VIC: { lic: 'Registered electrical contractor (REC) / licence no. or engineer registration', reg2: 'Registered Building Practitioner / Professional Engineers Registration Act 2019 (VIC) no. (if applicable)', note: 'VIC: electrical engineering services may require registration under the Professional Engineers Registration Act 2019. Installation certification is by a Certificate of Electrical Safety (ESV), issued separately.', stmt: null },
+      QLD: { lic: 'RPEQ number (Professional Engineers Act 2002)', reg2: 'Electrical contractor licence no. (if also installing)', req1: true,
+             note: 'QLD: professional engineering services must be carried out by, or under the direct supervision of, a Registered Professional Engineer of Queensland (RPEQ). An RPEQ number is required on this certificate.',
+             stmt: 'I, a Registered Professional Engineer of Queensland, certify that the electrical design for the above project has been carried out by me or under my direct supervision and complies with the standards listed above, except as noted under Compliance Notes &amp; Departures.' },
+      SA:  { lic: 'Electrical worker / contractor licence or engineer registration no.', reg2: '', note: 'SA: check the requirements of the relevant authority and Office of the Technical Regulator.', stmt: null },
+      WA:  { lic: 'Electrical contractor licence (EC) no. or engineer registration', reg2: 'Professional Engineers registration (Engineers Registration Act 2023 WA), if applicable', note: 'WA: professional engineering registration requirements apply under the Engineers Registration Act; installation certification is via Building and Energy notices.', stmt: null },
+      TAS: { lic: 'Accredited building practitioner / electrical licence no.', reg2: 'Accreditation category (Occupational Licensing Act 2005 TAS)', note: 'TAS: electrical designers for building work may need to be accredited building practitioners.', stmt: null },
+      ACT: { lic: 'ACT electrical licence / engineer registration no.', reg2: '', note: 'ACT: confirm requirements with Access Canberra.', stmt: null },
+      NT:  { lic: 'NT electrical licence / registered building practitioner (engineer) no.', reg2: 'Building Practitioners Board registration (Building Act 1993 NT), if applicable', note: 'NT: certifying engineers for building work register with the Building Practitioners Board.', stmt: null }
+    };
+    const DEFAULT_STMT = 'I certify that the electrical design for the above project has been prepared in accordance with the standards listed above and is suitable for its intended purpose at the <strong>{stage}</strong> stage of design, except as noted under Compliance Notes &amp; Departures. This certificate is issued subject to the assumptions and exclusions noted above.';
+    function dcStateChanged() {
+      const t = STATE_TPL[$('designerState').value] || {};
+      $('licHint').textContent = t.lic || '';
+      $('reg2Hint').innerHTML = t.reg2 || 'Not normally required';
+      $('stateNote').textContent = (t.note || '') + ' Wording is a generic template — check against the current form required by your regulator or certifier.';
+      dcAutoSave();
+    }
+
+    // ── Revisions & departures ──────────────────────────────────────────────
+    function dcRevRow(r) {
+      r = r || {};
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td><input class="rv-rev" aria-label="Revision"></td><td><input type="date" class="rv-date" aria-label="Revision date"></td><td><input class="rv-desc" aria-label="Revision description"></td><td><input class="rv-by" aria-label="Revised by"></td><td><button class="btn-export" title="Remove" aria-label="Remove revision" onclick="this.closest(\'tr\').remove();dcAutoSave()">&times;</button></td>';
+      tr.querySelector('.rv-rev').value = r.rev || ''; tr.querySelector('.rv-date').value = r.date || '';
+      tr.querySelector('.rv-desc').value = r.desc || ''; tr.querySelector('.rv-by').value = r.by || '';
+      $('revBody').appendChild(tr);
+    }
+    function dcRevs() { return [...$('revBody').querySelectorAll('tr')].map(tr => ({ rev: tr.querySelector('.rv-rev').value, date: tr.querySelector('.rv-date').value, desc: tr.querySelector('.rv-desc').value, by: tr.querySelector('.rv-by').value })); }
+    function dcNextRev(prev) {
+      if (!prev) return 'A';
+      if (/^\d+$/.test(prev)) return String(parseInt(prev, 10) + 1);
+      if (/^[A-Y]$/i.test(prev)) return String.fromCharCode(prev.toUpperCase().charCodeAt(0) + 1);
+      if (/^[A-Z]$/i.test(prev)) return '0';
+      return prev + '+';
+    }
+    function dcAddRev() {
+      const rs = dcRevs(); const last = rs.length ? rs[rs.length - 1].rev : '';
+      // FC / As-Built typically move to numeric revisions
+      const stage = $('projStage').value;
+      let rev = dcNextRev(last);
+      if (/(FC|As-Built)/.test(stage) && /^[A-Z]$/i.test(last || 'x') ) rev = '0';
+      dcRevRow({ rev: rev, date: dcToday(), desc: 'Issued for ' + stage, by: $('designerName').value });
+      dcAutoSave();
+    }
+    const DEP_TYPES = ['Complies — note', 'Partial compliance', 'Departure', 'Performance / alternative solution'];
+    function dcDepRow(d) {
+      d = d || {};
+      const stds = [...document.querySelectorAll('.std-check')].map(c => c.value);
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td><select class="dp-std" aria-label="Standard">' + stds.map(v => '<option value="' + escH(v) + '">' + v + '</option>').join('') + '</select></td>'
+        + '<td><input class="dp-cl" placeholder="e.g. 2.5.3" aria-label="Clause"></td>'
+        + '<td><select class="dp-type" aria-label="Type">' + DEP_TYPES.map(v => '<option>' + v + '</option>').join('') + '</select></td>'
+        + '<td><textarea class="dp-desc" rows="2" aria-label="Description"></textarea></td>'
+        + '<td><button class="btn-export" aria-label="Remove note" onclick="this.closest(\'tr\').remove();dcAutoSave()">&times;</button></td>';
+      const sel = tr.querySelector('.dp-std');
+      if (d.std) { const tmp = document.createElement('textarea'); tmp.innerHTML = d.std; const v = tmp.value; if ([...sel.options].some(o => o.value === v)) sel.value = v; }
+      tr.querySelector('.dp-cl').value = d.clause || '';
+      if (DEP_TYPES.includes(d.type)) tr.querySelector('.dp-type').value = d.type;
+      tr.querySelector('.dp-desc').value = d.desc || '';
+      $('depBody').appendChild(tr);
+    }
+    function dcDeps() { return [...$('depBody').querySelectorAll('tr')].map(tr => ({ std: tr.querySelector('.dp-std').value, clause: tr.querySelector('.dp-cl').value, type: tr.querySelector('.dp-type').value, desc: tr.querySelector('.dp-desc').value })); }
+    function dcAddDep() { dcDepRow({ std: (document.querySelector('.std-check:checked') || {}).value }); dcAutoSave(); }
+
+    // ── Certificate number ──────────────────────────────────────────────────
+    function dcNewCertNo(force) {
+      if (!force && $('certNo').value.trim()) return;
+      let n = 0; try { n = parseInt(localStorage.getItem('omni-designcert-seq') || '0', 10) || 0; } catch (e) {}
+      n++; try { localStorage.setItem('omni-designcert-seq', String(n)); } catch (e) {}
+      const pn = ($('projNum').value.trim() || 'DC').replace(/\s+/g, '');
+      $('certNo').value = pn + '-DC-' + String(n).padStart(3, '0');
+      dcAutoSave();
+    }
+
+    // ── Images ──────────────────────────────────────────────────────────────
+    const IMG = { logo: '', sig: '' };
+    function dcShowImg(k) { const el = $(k + 'Prev'); if (IMG[k]) { el.src = IMG[k]; el.style.display = 'block'; } else { el.removeAttribute('src'); el.style.display = 'none'; } }
+    function dcImg(input, k) {
+      const f = input.files && input.files[0]; if (!f) return;
+      if (!/^image\//.test(f.type)) { dcToast('Please choose an image file.', 'warn'); input.value = ''; return; }
+      if (f.size > 300 * 1024) { dcToast('Image is larger than 300 kB; please use a smaller file.', 'warn'); input.value = ''; return; }
+      const r = new FileReader();
+      r.onload = () => { IMG[k] = String(r.result); dcShowImg(k); dcAutoSave(); };
+      r.readAsDataURL(f);
+    }
+    function dcImgClear(k) { IMG[k] = ''; document.querySelector('input[data-k="' + k + '"]').value = ''; dcShowImg(k); dcAutoSave(); }
+    function dcSafeImg(u) { return typeof u === 'string' && /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : ''; }
+
+    // ── Save / load ─────────────────────────────────────────────────────────
+    const DC_KEY = 'omni-designcert-project';
+    const FIELD_IDS = ['projName','projAddr','projNum','projStage','certDate','certNo','designerName','designerCompany','designerLic','designerState','designerEmail','designerReg2','buildingClass','scopeDesc','assumptions','supplyVoltage','maxDemand','faultLevel','calcRefs'];
+    function dcState() {
+      const f = {}; FIELD_IDS.forEach(id => f[id] = $(id).value);
+      return { app: 'omni-designcert', version: 1, saved: new Date().toISOString(), fields: f,
+        standards: [...document.querySelectorAll('.std-check:checked')].map(c => c.value),
+        revisions: dcRevs(), departures: dcDeps(), logo: IMG.logo, sig: IMG.sig };
+    }
+    function dcApply(st) {
+      if (!st || st.app !== 'omni-designcert' || !st.fields) throw new Error('Not a design certificate project file');
+      FIELD_IDS.forEach(id => { if (st.fields[id] !== undefined) $(id).value = String(st.fields[id]); });
+      if (Array.isArray(st.standards)) {
+        const norm = v => { const t = document.createElement('textarea'); t.innerHTML = v; return t.value; };
+        const set = new Set(st.standards.map(norm));
+        document.querySelectorAll('.std-check').forEach(c => c.checked = set.has(norm(c.value)));
+      }
+      $('revBody').innerHTML = ''; (Array.isArray(st.revisions) ? st.revisions : []).forEach(r => dcRevRow(r && typeof r === 'object' ? r : {}));
+      $('depBody').innerHTML = ''; (Array.isArray(st.departures) ? st.departures : []).forEach(d => dcDepRow(d && typeof d === 'object' ? d : {}));
+      IMG.logo = dcSafeImg(st.logo); IMG.sig = dcSafeImg(st.sig); dcShowImg('logo'); dcShowImg('sig');
+      dcStateChanged();
+    }
+    let dcTimer = null, dcLoading = false;
+    function dcAutoSave() {
+      if (dcLoading) return;
+      clearTimeout(dcTimer);
+      dcTimer = setTimeout(() => { try { localStorage.setItem(DC_KEY, JSON.stringify(dcState())); } catch (e) { dcToast('Could not auto-save (browser storage full?). Save a JSON file instead.', 'warn'); } }, 400);
+    }
+    function dcSaveJSON() {
+      const blob = new Blob([JSON.stringify(dcState(), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = 'design-certificate-' + (($('certNo').value || $('projNum').value || 'project').replace(/[^\w.-]+/g, '_')) + '.json';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    function dcLoadJSON(input) {
+      const f = input.files && input.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try { dcLoading = true; dcApply(JSON.parse(r.result)); dcLoading = false; dcAutoSave(); dcToast('Project loaded.', 'success'); }
+        catch (e) { dcLoading = false; dcToast('Could not load: ' + e.message, 'warn'); }
+        input.value = '';
+      };
+      r.readAsText(f);
+    }
+    function dcClear() {
+      if (!confirm('Clear all certificate inputs? (Save a JSON file first if you need them.)')) return;
+      try { localStorage.removeItem(DC_KEY); } catch (e) {}
+      try { if (window.OmniStore) OmniStore.clear(); } catch (e) {}
+      clearTimeout(dcTimer); dcLoading = true;
+      document.querySelectorAll('.main-content input, .main-content textarea, .main-content select').forEach(el => {
+        if (el.type === 'file') el.value = '';
+        else if (el.type === 'checkbox') el.checked = el.defaultChecked;
+        else if (el.tagName === 'SELECT') [...el.options].forEach(o => o.selected = o.defaultSelected);
+        else el.value = el.defaultValue;
+      });
+      $('certDate').value = dcToday();
+      $('revBody').innerHTML = ''; $('depBody').innerHTML = ''; IMG.logo = IMG.sig = ''; dcShowImg('logo'); dcShowImg('sig');
+      $('certOutput').style.display = 'none';
+      dcLoading = false; dcStateChanged();
+    }
+
+    // ── Pull values from other calculators ──────────────────────────────────
+    function dcPullMsg(h) { $('pullMsg').innerHTML = h; }
+    function dcAddRef(txt) { const el = $('calcRefs'); if (!el.value.includes(txt)) el.value = (el.value ? el.value + '\n' : '') + txt; }
+    // Max demand: load maxdemand.html (which restores its own auto-saved project) in a hidden same-origin frame and read its summary.
+    function dcPullMD() {
+      let saved = null; try { saved = JSON.parse(localStorage.getItem('omni-maxdemand-project') || 'null'); } catch (e) {}
+      if (!saved) { dcPullMsg('No Maximum Demand project found in this browser. Open <a href="maxdemand.html">maxdemand.html</a>, enter the loads, then try again.'); return; }
+      dcPullMsg('Reading Maximum Demand calculator&hellip;');
+      const fr = document.createElement('iframe');
+      fr.style.cssText = 'position:absolute;width:1px;height:1px;left:-9999px;border:0;'; fr.setAttribute('aria-hidden', 'true'); fr.src = 'maxdemand.html';
+      let done = false;
+      const fin = () => { if (!done) { done = true; setTimeout(() => fr.remove(), 0); } };
+      fr.onload = () => setTimeout(() => {
+        try {
+          const d = fr.contentDocument;
+          const opts = [['sumC1sTotal', 'C1 single domestic'], ['sumC1mTotal', 'C1 multiple domestic'], ['sumC2Total', 'C2 non-domestic'], ['sumC3Total', 'C3']]
+            .map(([id, lab]) => { const el = d.getElementById(id); const a = el ? parseFloat(el.textContent) : NaN; return { lab, a, txt: el ? el.textContent.trim() : '' }; })
+            .filter(o => isFinite(o.a) && o.a > 0);
+          if (!opts.length) throw new Error('no non-zero maximum demand result');
+          const best = opts.reduce((m, o) => o.a > m.a ? o : m);
+          const vLL = parseFloat(($('supplyVoltage').value.match(/(\d{3})\s*V/) || [])[1]) || 400;
+          // 3-phase apparent power from per-phase current: S = √3 · U_LL · I  (I assumed balanced = highest phase)
+          const kva = Math.sqrt(3) * vLL * best.a / 1000;
+          $('maxDemand').value = kva.toFixed(1);
+          dcAddRef('Maximum demand: maxdemand.html (' + best.lab + ', ' + best.a.toFixed(1) + ' A/phase, AS/NZS 3000 cl. 2.2.2 / App. C), saved ' + (saved.saved ? saved.saved.slice(0, 10) : 'n/d'));
+          dcPullMsg('Set maximum demand to <strong>' + kva.toFixed(1) + ' kVA</strong> = &radic;3 &times; ' + vLL + ' V &times; ' + best.a.toFixed(1) + ' A (' + escH(best.lab) + ', highest per-phase result, treated as balanced). '
+            + (opts.length > 1 ? 'Other results: ' + opts.filter(o => o !== best).map(o => escH(o.lab + ' ' + o.txt)).join('; ') + '. ' : '') + 'Override if a different method applies. <a href="maxdemand.html">Open calculation</a>');
+          dcAutoSave();
+        } catch (e) { dcPullMsg('Could not read the Maximum Demand calculator (' + escH(e.message) + '). Enter the value manually from <a href="maxdemand.html">maxdemand.html</a>.'); }
+        fin();
+      }, 800);
+      setTimeout(() => { if (!done) { dcPullMsg('Timed out reading the Maximum Demand calculator. Enter the value manually.'); fin(); } }, 10000);
+      document.body.appendChild(fr);
+    }
+    // Fault level at transformer LV terminals from the saved fault level project, IEC 60909-0:
+    // Zq = c·Un²/S"kQ, Zt = uk·Un²/SrT, I"k3 = c·Un / (√3·(|Zq|+|Zt|)), c = 1.10 (max). Adding magnitudes ignores the X/R angle difference; with similar X/R this understates Ik by well under 1%.
+    function dcPullFL() {
+      let p = null; try { p = JSON.parse(localStorage.getItem('omni-faultlevel-project') || 'null'); } catch (e) {}
+      if (!p || p.app !== 'omni-faultlevel' || !p.supply) { dcPullMsg('No Fault Level project found. In <a href="faultlevel.html">faultlevel.html</a> press &ldquo;Save to browser&rdquo;, then try again.'); return; }
+      const s = p.supply;
+      const kva = s.txKVA === 'custom' ? parseFloat(s.txKVAcustom) : parseFloat(s.txKVA);
+      const uk = parseFloat(s.txImpedance) / 100, un = parseFloat(s.supplyVoltage), skq = parseFloat(s.upstreamMVA);
+      if (!(kva > 0 && uk > 0 && un > 0)) { dcPullMsg('The saved Fault Level project has incomplete transformer data.'); return; }
+      const c = 1.10;
+      const zt = uk * un * un / (kva * 1e3);
+      const zq = skq > 0 ? c * un * un / (skq * 1e6) : 0;
+      const ik = c * un / (Math.sqrt(3) * (zq + zt)) / 1000;
+      $('faultLevel').value = ik.toFixed(1);
+      $('supplyVoltage').value = un + 'V 3-phase + N';
+      const n0 = Array.isArray(p.nodes) && p.nodes[0] ? (p.nodes[0]['label-input'] || '') : '';
+      dcAddRef('Prospective fault level: faultlevel.html (' + kva + ' kVA, ' + (uk * 100) + '% Z TX, ' + (skq > 0 ? skq + ' MVA upstream' : 'infinite bus') + ', IEC 60909 c=1.10)');
+      dcPullMsg('Set prospective short-circuit current to <strong>' + ik.toFixed(1) + ' kA</strong> &mdash; I&Prime;k3 at the transformer LV terminals (IEC 60909: c=1.10, ' + kva + ' kVA, u<sub>k</sub> ' + (uk * 100) + '%, ' + (skq > 0 ? skq + ' MVA source' : 'infinite source') + '). '
+        + (s.srcMode === 'gen' ? '<strong>Note:</strong> the saved project was set to generator mode; this value uses the transformer data. ' : '')
+        + 'For the value at ' + (n0 ? escH(n0) : 'the main switchboard') + ' including cable impedance, read it from <a href="faultlevel.html">the fault level calculation</a> and override.');
+      dcAutoSave();
+    }
+
+    // ── Generate ────────────────────────────────────────────────────────────
     function generateCert() {
-      const mdV = parseFloat(document.getElementById('maxDemand').value), scV = parseFloat(document.getElementById('faultLevel').value);
+      const mdV = parseFloat($('maxDemand').value), scV = parseFloat($('faultLevel').value);
       if (!isFinite(mdV) || mdV <= 0 || !isFinite(scV) || scV <= 0) { alert('Maximum demand and prospective short-circuit current must be positive numbers.'); return; }
+      const st = $('designerState').value, tpl = STATE_TPL[st] || {};
+      if (tpl.req1 && !$('designerLic').value.trim()) { alert(st + ' requires: ' + tpl.lic + '.'); return; }
+      if (tpl.req2 && tpl.req2() && !$('designerReg2').value.trim()) { if (!confirm('A Class 2 building in ' + st + ' normally requires a registered design practitioner number. Generate anyway?')) return; }
+      dcNewCertNo(false);
       const proj = {
-        name: escH(document.getElementById('projName').value) || '[Project Name]',
-        addr: escH(document.getElementById('projAddr').value) || '[Address]',
-        num: escH(document.getElementById('projNum').value) || '[Proj No.]',
-        stage: document.getElementById('projStage').value,
-        date: document.getElementById('certDate').value || new Date().toISOString().split('T')[0],
+        name: escH($('projName').value) || '[Project Name]',
+        addr: escH($('projAddr').value) || '[Address]',
+        num: escH($('projNum').value) || '[Proj No.]',
+        stage: escH($('projStage').value),
+        date: escH($('certDate').value || dcToday()),
+        cls: escH($('buildingClass').value)
       };
       const designer = {
-        name: escH(document.getElementById('designerName').value) || '[Designer Name]',
-        company: escH(document.getElementById('designerCompany').value) || '[Company]',
-        lic: escH(document.getElementById('designerLic').value) || '[Licence No.]',
-        state: document.getElementById('designerState').value,
-        email: document.getElementById('designerEmail').value || '',
+        name: escH($('designerName').value) || '[Designer Name]',
+        company: escH($('designerCompany').value) || '[Company]',
+        lic: escH($('designerLic').value) || '[Licence No.]',
+        reg2: escH($('designerReg2').value),
+        state: escH(st),
+        email: escH($('designerEmail').value)
       };
-      const scope = escML(document.getElementById('scopeDesc').value) || '[Scope description]';
-      const assumptions = escML(document.getElementById('assumptions').value) || '[Assumptions]';
-      const voltage = escH(document.getElementById('supplyVoltage').value);
-      const md = mdV;
-      const sc = scV;
-
+      const scope = escML($('scopeDesc').value) || '[Scope description]';
+      const assumptions = escML($('assumptions').value) || '[Assumptions]';
+      const voltage = escH($('supplyVoltage').value);
+      const refs = escML($('calcRefs').value);
       const standards = [...document.querySelectorAll('.std-check:checked')].map(c => c.value);
+      const revs = dcRevs().filter(r => r.rev || r.desc);
+      const curRev = revs.length ? escH(revs[revs.length - 1].rev) : '';
+      const deps = dcDeps().filter(d => d.desc.trim() || d.clause.trim());
+      const certNo = escH($('certNo').value);
+      const logo = dcSafeImg(IMG.logo), sig = dcSafeImg(IMG.sig);
+      const stmt = (tpl.stmt || DEFAULT_STMT).replace('{stage}', proj.stage);
 
-      let html = `<h1>Electrical Design Compliance Certificate</h1>
+      let html = `<div class="cert-head"><div>${logo ? `<img class="cert-logo" src="${logo}" alt="Company logo">` : ''}</div>
+          <div class="cert-no"><div><strong>Certificate No.:</strong> ${certNo}</div>${curRev ? `<div><strong>Revision:</strong> ${curRev}</div>` : ''}</div></div>
+        <h1>Electrical Design Compliance Certificate</h1>
         <div class="cert-field"><span class="cert-label">Project:</span> <span class="cert-value">${proj.name}</span></div>
         <div class="cert-field"><span class="cert-label">Address:</span> <span class="cert-value">${proj.addr}</span></div>
         <div class="cert-field"><span class="cert-label">Project Number:</span> <span class="cert-value">${proj.num}</span></div>
+        ${proj.cls ? `<div class="cert-field"><span class="cert-label">NCC Building Class:</span> <span class="cert-value">${proj.cls}</span></div>` : ''}
         <div class="cert-field"><span class="cert-label">Design Stage:</span> <span class="cert-value">${proj.stage}</span></div>
         <div class="cert-field"><span class="cert-label">Date:</span> <span class="cert-value">${proj.date}</span></div>
         <hr>
@@ -138,57 +430,86 @@
         <table class="cert-table">
           <tr><th>Parameter</th><th>Value</th></tr>
           <tr><td>Supply Voltage</td><td>${voltage}</td></tr>
-          <tr><td>Maximum Demand</td><td>${md} kVA</td></tr>
-          <tr><td>Prospective Short Circuit</td><td>${sc} kA</td></tr>
+          <tr><td>Maximum Demand</td><td>${mdV} kVA</td></tr>
+          <tr><td>Prospective Short Circuit</td><td>${scV} kA</td></tr>
         </table>
+        ${refs ? `<p><strong>Supporting calculations:</strong><br>${refs}</p>` : ''}
         <h3>Standards Compliance</h3>
         <p>This electrical design has been prepared in compliance with the following Australian Standards and codes:</p>
         <table class="cert-table">
           <tr><th>Standard</th></tr>
           ${standards.map(s => `<tr><td>${s}</td></tr>`).join('')}
         </table>
+        <h3>Compliance Notes &amp; Departures</h3>
+        ${deps.length ? `<table class="cert-table"><tr><th>Standard</th><th>Clause</th><th>Type</th><th>Description</th></tr>
+          ${deps.map(d => `<tr><td>${d.std}</td><td>${escH(d.clause)}</td><td>${escH(d.type)}</td><td>${escML(d.desc)}</td></tr>`).join('')}</table>` : '<p>No departures from the standards listed above.</p>'}
         <h3>Assumptions & Exclusions</h3>
         <p>${assumptions}</p>
         <h3>Certification Statement</h3>
-        <p>I certify that the electrical design for the above project has been prepared in accordance with the standards listed above and is suitable for its intended purpose at the <strong>${proj.stage}</strong> stage of design. This certificate is issued subject to the assumptions and exclusions noted above.</p>
+        <p>${stmt}</p>
         <p>This certificate relates to the electrical <em>design</em> only. Compliance of the completed electrical installation must be verified by a licensed electrical contractor and certified separately per AS/NZS 3000 <a href="as3000viewer.html#cl-8.1" class="clause" target="_blank">Section 8</a>.</p>
         <div class="signature">
           <div>
             <div class="sig-line"><strong>Designer:</strong> ${designer.name}</div>
             <div style="margin-top:8px;"><strong>Company:</strong> ${designer.company}</div>
-            <div><strong>Licence:</strong> ${designer.lic} (${designer.state})</div>
+            <div><strong>Licence / Reg.:</strong> ${designer.lic} (${designer.state})</div>
+            ${designer.reg2 ? `<div><strong>Registration:</strong> ${designer.reg2}</div>` : ''}
+            ${designer.email ? `<div><strong>Email:</strong> ${designer.email}</div>` : ''}
           </div>
           <div>
-            <div class="sig-line"><strong>Signature:</strong></div>
+            ${sig ? `<img class="cert-sig-img" src="${sig}" alt="Signature">` : ''}
+            <div class="sig-line" style="${sig ? 'margin-top:4px' : ''}"><strong>Signature:</strong></div>
             <div style="margin-top:8px;"><strong>Date:</strong> ${proj.date}</div>
           </div>
-        </div>`;
+        </div>
+        ${revs.length ? `<h3>Revision Register</h3><table class="cert-table"><tr><th>Rev</th><th>Date</th><th>Description</th><th>By</th></tr>
+          ${revs.map(r => `<tr><td>${escH(r.rev)}</td><td>${escH(r.date)}</td><td>${escH(r.desc)}</td><td>${escH(r.by)}</td></tr>`).join('')}</table>` : ''}`;
 
-      document.getElementById('certPreview').innerHTML = html;
-      document.getElementById('certOutput').style.display = 'block';
-      document.getElementById('certOutput').scrollIntoView({ behavior: 'smooth' });
+      $('certPreview').innerHTML = html;
+      $('certOutput').style.display = 'block';
+      $('certOutput').scrollIntoView({ behavior: 'smooth' });
+      dcAutoSave();
     }
     function exportCertData() {
-      var co = document.getElementById('certOutput');
+      var co = $('certOutput');
       if (!co || co.style.display === 'none') { OmniToast.show('Generate certificate first', 'warn'); return; }
+      var dash = function (v) { return String(v).replace(/&mdash;/g, '-').replace(/—/g, '-'); };
       var rows = [
-        ['Project Name', document.getElementById('projName').value],
-        ['Address', document.getElementById('projAddr').value],
-        ['Project Number', document.getElementById('projNum').value],
-        ['Stage', document.getElementById('projStage').value],
-        ['Date', document.getElementById('certDate').value],
-        ['Designer', document.getElementById('designerName').value],
-        ['Company', document.getElementById('designerCompany').value],
-        ['Licence', document.getElementById('designerLic').value],
-        ['Scope', document.getElementById('scopeDesc').value],
-        ['Supply Voltage', document.getElementById('supplyVoltage').value],
-        ['Maximum Demand (kVA)', document.getElementById('maxDemand').value],
-        ['Prospective SC (kA)', document.getElementById('faultLevel').value],
-        ['Standards', [...document.querySelectorAll('.std-check:checked')].map(function(c){ return c.value.replace(/\u2014/g,'-'); }).join('; ')],
-        ['Assumptions', document.getElementById('assumptions').value]
+        ['Certificate No.', $('certNo').value],
+        ['Project Name', $('projName').value],
+        ['Address', $('projAddr').value],
+        ['Project Number', $('projNum').value],
+        ['Building Class', $('buildingClass').value],
+        ['Stage', $('projStage').value],
+        ['Date', $('certDate').value],
+        ['Designer', $('designerName').value],
+        ['Company', $('designerCompany').value],
+        ['Licence', $('designerLic').value],
+        ['Registration', $('designerReg2').value],
+        ['State', $('designerState').value],
+        ['Scope', $('scopeDesc').value],
+        ['Supply Voltage', $('supplyVoltage').value],
+        ['Maximum Demand (kVA)', $('maxDemand').value],
+        ['Prospective SC (kA)', $('faultLevel').value],
+        ['Supporting calculations', $('calcRefs').value],
+        ['Standards', [...document.querySelectorAll('.std-check:checked')].map(function(c){ return dash(c.value); }).join('; ')],
+        ['Assumptions', $('assumptions').value]
       ];
+      dcDeps().forEach(function (d, i) { rows.push(['Departure ' + (i + 1), dash(d.std) + ' cl. ' + d.clause + ' [' + d.type + '] ' + d.desc]); });
+      dcRevs().forEach(function (r) { rows.push(['Rev ' + r.rev, r.date + ' ' + r.desc + ' (' + r.by + ')']); });
       OmniExport.toCSV(['Field','Value'], rows, 'design-certificate');
     }
+
+    // ── Init ────────────────────────────────────────────────────────────────
+    (function () {
+      let st = null; try { st = JSON.parse(localStorage.getItem(DC_KEY) || 'null'); } catch (e) {}
+      if (st) { try { dcLoading = true; dcApply(st); } catch (e) {} dcLoading = false; }
+      dcStateChanged();
+      // omni-utils' generic form autosave restores plain fields after this runs; re-apply this page's own save so tables/images stay consistent.
+      if (st) window.addEventListener('load', () => { try { dcLoading = true; dcApply(st); } catch (e) {} dcLoading = false; });
+      const mc = document.querySelector('.main-content');
+      mc.addEventListener('input', dcAutoSave); mc.addEventListener('change', e => { if (e.target.type !== 'file') dcAutoSave(); });
+    })();
   </script>
   <script src="omni-utils.js"></script>
 </body>

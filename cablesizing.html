@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cable Sizing - OMNI</title>
   <link rel="stylesheet" href="style.css" />
+  <style>.calculator-container .input-group{min-width:0}.calculator-container select{max-width:100%;min-width:0}@media print{.top-tabs,.calc-button,.btn-export,.info-box{display:none!important}}</style>
 </head>
 <body>
   <div class="top-tabs"></div>
@@ -92,6 +93,59 @@
         </select>
       </div>
 
+      <div class="input-row">
+        <div class="input-group">
+          <label for="powerFactor">Load Power Factor (cos &phi;)</label>
+          <input type="number" id="powerFactor" value="0.9" min="0.1" max="1" step="0.01" />
+        </div>
+        <div class="input-group">
+          <label for="upstreamVd">Upstream VD already used (%)</label>
+          <input type="number" id="upstreamVd" value="0" min="0" max="10" step="0.1" />
+        </div>
+      </div>
+
+      <div class="input-row">
+        <div class="input-group">
+          <label for="parallelRuns">Parallel cables per phase</label>
+          <select id="parallelRuns">
+            <option value="auto" selected>Auto (1&ndash;4)</option>
+            <option value="1">1</option><option value="2">2</option>
+            <option value="3">3</option><option value="4">4</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label for="xOverride">Reactance override (m&Omega;/m, blank = typical)</label>
+          <input type="number" id="xOverride" min="0" step="0.001" placeholder="typical" />
+        </div>
+      </div>
+
+      <h3 style="margin-top:18px;">Protective Device &amp; Earth Fault Loop</h3>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="deviceIn">Device Rating I<sub>n</sub> (A, blank = auto)</label>
+          <input type="number" id="deviceIn" min="0" step="1" placeholder="auto" />
+        </div>
+        <div class="input-group">
+          <label for="deviceType">Device Type</label>
+          <select id="deviceType">
+            <option value="B">MCB Type B (I<sub>a</sub> = 5&times;I<sub>n</sub>)</option>
+            <option value="C" selected>MCB Type C (I<sub>a</sub> = 10&times;I<sub>n</sub>)</option>
+            <option value="D">MCB Type D (I<sub>a</sub> = 20&times;I<sub>n</sub>)</option>
+            <option value="custom">Fuse / MCCB (enter I<sub>a</sub>)</option>
+          </select>
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="customIa">I<sub>a</sub> for 0.4/5 s disconnection (A)</label>
+          <input type="number" id="customIa" min="0" step="1" placeholder="from device curve" />
+        </div>
+        <div class="input-group">
+          <label for="i2Factor">I<sub>2</sub> / I<sub>n</sub> (conventional tripping)</label>
+          <input type="number" id="i2Factor" value="1.45" min="1" max="2" step="0.01" />
+        </div>
+      </div>
+
       <button class="calc-button" onclick="calculateCable()">Calculate Cable Size</button>
       <button class="btn-export" onclick="exportCableResult()">Export Result as CSV</button>
 
@@ -102,7 +156,30 @@
           <div id="resultDetails"></div>
         </div>
         <div id="withstandBox"></div>
+        <div id="coordBox"></div>
+        <div id="zsBox"></div>
+        <button class="btn-export" onclick="addToSchedule()">Add to Circuit Schedule</button>
       </div>
+    </div>
+
+    <div class="calc-section" id="scheduleSection">
+      <h2>Circuit Schedule</h2>
+      <div class="input-group">
+        <label for="circuitName">Circuit name for next added result</label>
+        <input type="text" id="circuitName" placeholder="e.g. DB-2 Submain" />
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table" id="scheduleTable">
+          <thead><tr><th>Circuit</th><th>I<sub>b</sub> (A)</th><th>L (m)</th><th>Cable</th><th>Earth</th><th>Device</th><th>I<sub>z</sub> (A)</th><th>VD %</th><th>L<sub>max</sub> (m)</th><th>Status</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <button class="btn-export" onclick="exportSchedule()">Export Schedule CSV</button>
+      <button class="btn-export" onclick="window.print()">Print / Save PDF</button>
+      <button class="btn-export" onclick="saveScheduleJSON()">Save JSON</button>
+      <button class="btn-export" onclick="document.getElementById('scheduleFile').click()">Load JSON</button>
+      <input type="file" id="scheduleFile" accept=".json,application/json" style="display:none" onchange="loadScheduleJSON(this)" />
+      <button class="btn-export" onclick="clearSchedule()">Clear</button>
     </div>
 
     <div class="info-box">
@@ -111,7 +188,11 @@
         <li>Calculates based on current carrying capacity and voltage drop</li>
         <li>Applies derating factors for temperature and grouping</li>
         <li>Default voltage drop: 5% for general circuits, 3% for lighting</li>
-        <li>Assumes XLPE insulation (90&deg;C operating temp)</li>
+        <li>Ampacity/resistance data are simplified, generic values; 300&ndash;630 mm&sup2; are extrapolated typical values. Verify against AS/NZS 3008.1.1 Tables 13&ndash;22 / 34&ndash;35 and manufacturer data before issue.</li>
+        <li>Voltage drop: V<sub>d</sub> = k&middot;I&middot;L&middot;(R cos&phi; + X sin&phi;)/n (k = &radic;3 three-phase, 2 single-phase), i.e. the AS/NZS 3008.1.1 Clause 4.4 mV/A&middot;m method with reactance. Upstream VD is added to check the AS/NZS 3000 Clause 3.6.2 total.</li>
+        <li>Parallel cables: load shared equally over n cables per phase (AS/NZS 3000 Clause 3.4.3 requires same size, length, type and route). Each parallel cable counts as a separate circuit for grouping.</li>
+        <li>Coordination (AS/NZS 3000 Clause 2.5.3.1): I<sub>b</sub> &le; I<sub>n</sub> &le; I<sub>z</sub> and I<sub>2</sub> &le; 1.45&middot;I<sub>z</sub>. Earth conductor from AS/NZS 3000 Table 5.1 (copper).</li>
+        <li>Fault loop (AS/NZS 3000 Appendix B5.2.2): L<sub>max</sub> = 0.8&middot;U<sub>0</sub>&middot;S<sub>ph</sub> / (I<sub>a</sub>&middot;&rho;&middot;(1+S<sub>ph</sub>/S<sub>pe</sub>)), &rho; = 22.5&times;10<sup>-3</sup> (Cu) / 36&times;10<sup>-3</sup> (Al) &Omega;&middot;mm&sup2;/m. The 0.8 factor allows for upstream impedance. Cable is upsized automatically if L &gt; L<sub>max</sub>.</li>
         <li>Short-circuit withstand: S<sub>min</sub> = I&middot;&radic;t / k (adiabatic, AS/NZS 3008.1.1 Clause 5.4). Valid for clearing times t &le; 5 s, assuming no heat is lost from the conductor during the fault. k values per Table 52.</li>
       </ul>
     </div>
@@ -175,29 +256,196 @@
       return size > 300 ? k.large : k.small;
     }
 
+    // ── Extend tables to 630 mm² with clearly-labelled TYPICAL (extrapolated) values ──
+    // Ampacity scaled from 240 mm² by typical step ratios; resistance ≈ ρ75/S.
+    // These are generic estimates, not AS/NZS 3008.1.1 tabulated values — verify before issue.
+    (function extendTables() {
+      const steps = [[300, 1.13], [400, 1.13], [500, 1.12], [630, 1.12]];
+      ['cu', 'al'].forEach(ct => {
+        let prev = CABLE_AMPACITY[ct][240];
+        steps.forEach(([sz, f]) => {
+          const row = {};
+          Object.keys(prev).forEach(m => { row[m] = Math.round(prev[m] * f); });
+          CABLE_AMPACITY[ct][sz] = row; prev = row;
+        });
+      });
+      Object.assign(CABLE_RESISTANCE.cu, { 300: 0.0734, 400: 0.0575, 500: 0.0459, 630: 0.0369 });
+      Object.assign(CABLE_RESISTANCE.al, { 300: 0.121, 400: 0.0948, 500: 0.0743, 630: 0.0577 });
+    })();
+    const EXTRAPOLATED = [300, 400, 500, 630];
+
+    // Typical 50 Hz reactance of multicore / trefoil cables (mΩ/m) — generic, user can override
+    const CABLE_REACTANCE = { 1: 0.119, 1.5: 0.114, 2.5: 0.106, 4: 0.100, 6: 0.094, 10: 0.088, 16: 0.083,
+      25: 0.083, 35: 0.080, 50: 0.080, 70: 0.077, 95: 0.077, 120: 0.074, 150: 0.075, 185: 0.075,
+      240: 0.074, 300: 0.074, 400: 0.073, 500: 0.073, 630: 0.072 };
+
+    // AS/NZS 3000 Table 5.1 — minimum copper earthing conductor for a given active size (copper actives)
+    const EARTH_SIZE = { 1: 1, 1.5: 1.5, 2.5: 2.5, 4: 2.5, 6: 2.5, 10: 4, 16: 6, 25: 6, 35: 10, 50: 16,
+      70: 25, 95: 25, 120: 35, 150: 50, 185: 70, 240: 95, 300: 120, 400: 120, 500: 120, 630: 120 };
+    // Aluminium active: use copper-equivalent active size (Al ≈ 0.62 × Cu conductance) for earth selection
+    function earthFor(cableType, size) {
+      let s = size;
+      if (cableType === 'al') {
+        const eq = size * 0.62;
+        s = STANDARD_SIZES.find(x => x >= eq) || 630;
+      }
+      return EARTH_SIZE[s];
+    }
+
+    const STD_DEVICES = [6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3200];
+    const IA_MULT = { B: 5, C: 10, D: 20 };
+    const RHO = { cu: 22.5e-3, al: 36e-3 };
+
+    const tempDeratingFactors = { 25: 1.08, 30: 1.00, 35: 0.91, 40: 0.82, 45: 0.71, 50: 0.58, 55: 0.41 };
+    function tempFactorFor(t) {
+      if (t <= 25) return 1.08;
+      if (t >= 55) return 0.41;
+      const temps = [25, 30, 35, 40, 45, 50, 55];
+      for (let i = 0; i < temps.length - 1; i++) {
+        if (t >= temps[i] && t <= temps[i + 1]) {
+          const f1 = tempDeratingFactors[temps[i]], f2 = tempDeratingFactors[temps[i + 1]];
+          return f1 + (f2 - f1) * (t - temps[i]) / (temps[i + 1] - temps[i]);
+        }
+      }
+      return 1;
+    }
+    // Grouping derating (AS/NZS 3008.1.1 Table 22-style, simplified)
+    const groupFactors = [1.00, 0.80, 0.70, 0.65, 0.60, 0.57, 0.54, 0.52, 0.50,
+                          0.48, 0.46, 0.45, 0.44, 0.43, 0.42, 0.41, 0.41, 0.40, 0.40, 0.40];
+    const groupFactorFor = n => groupFactors[Math.min(Math.max(1, n) - 1, 19)];
+
     let lastCableResult = null;
+    let schedule = [];
+
+    function readInputs() {
+      const v = id => document.getElementById(id).value;
+      const optNum = id => { const x = v(id).trim(); return x === '' ? null : parseFloat(x); };
+      return {
+        current: OmniValidate.parseNum('loadCurrent'),
+        length: OmniValidate.parseNum('cableLength'),
+        voltage: parseFloat(v('voltage')),
+        method: parseInt(v('installMethod')),
+        ambientTemp: OmniValidate.parseNum('ambientTemp', 30),
+        grouping: Math.max(1, parseInt(v('grouping')) || 1),
+        maxVdPercent: OmniValidate.parseNum('voltDropPercent', 5),
+        cableType: v('cableType'),
+        faultKA: OmniValidate.parseNum('faultCurrent', 0),
+        clearTime: OmniValidate.parseNum('clearTime', 0.1),
+        insulation: v('kInsulation'),
+        pf: OmniValidate.parseNum('powerFactor', 0.9),
+        upstreamVd: OmniValidate.parseNum('upstreamVd', 0),
+        parallel: v('parallelRuns'),
+        xOverride: optNum('xOverride'),
+        deviceIn: optNum('deviceIn'),
+        deviceType: v('deviceType'),
+        customIa: optNum('customIa'),
+        i2Factor: OmniValidate.parseNum('i2Factor', 1.45)
+      };
+    }
+
+    // Pure sizing engine: returns { ok, msg } or full result
+    function sizeCable(p) {
+      if (!(p.current > 0)) return { ok: false, msg: 'Load current must be > 0' };
+      if (!(p.length > 0)) return { ok: false, msg: 'Cable length must be > 0' };
+      if (!(p.maxVdPercent > 0)) return { ok: false, msg: 'Max voltage drop must be > 0' };
+      if (!(p.faultKA >= 0)) return { ok: false, msg: 'Fault current must be >= 0' };
+      if (!(p.clearTime > 0)) return { ok: false, msg: 'Clearing time must be > 0' };
+      if (!(p.pf > 0 && p.pf <= 1)) return { ok: false, msg: 'Power factor must be between 0 and 1' };
+      if (!(p.upstreamVd >= 0) || p.upstreamVd >= p.maxVdPercent) return { ok: false, msg: 'Upstream VD must be >= 0 and below the max VD' };
+      if (p.deviceIn !== null && !(p.deviceIn >= p.current)) return { ok: false, msg: 'Device rating In must be >= load current Ib (Clause 2.5.3.1)' };
+      if (p.deviceType === 'custom' && !(p.customIa > 0)) return { ok: false, msg: 'Enter Ia for the fuse / MCCB' };
+
+      const phases = p.voltage <= 240 ? 1 : 3;
+      const U0 = p.voltage === 240 || p.voltage === 415 ? 240 : 230;
+      const tempFactor = tempFactorFor(p.ambientTemp);
+      const ampData = CABLE_AMPACITY[p.cableType];
+      const sinPhi = Math.sqrt(Math.max(0, 1 - p.pf * p.pf));
+      const vdK = phases === 3 ? Math.sqrt(3) : 2;
+      const allowVdPct = p.maxVdPercent - p.upstreamVd;
+      const faultAmps = p.faultKA * 1000;
+      const sMinFor = size => faultAmps * Math.sqrt(p.clearTime) / getKValue(p.cableType, p.insulation, size);
+      const In = p.deviceIn !== null ? p.deviceIn : (STD_DEVICES.find(d => d >= p.current) || null);
+      if (In === null) return { ok: false, msg: 'No standard device rating ≥ load current' };
+      const Ia = p.deviceType === 'custom' ? p.customIa : IA_MULT[p.deviceType] * In;
+      const I2 = p.i2Factor * In;
+
+      const runsList = p.parallel === 'auto' ? [1, 2, 3, 4] : [parseInt(p.parallel)];
+      for (const n of runsList) {
+        // Each parallel cable counts as a circuit for grouping
+        const groupN = p.grouping * n;
+        const groupFactor = groupFactorFor(groupN);
+        const derate = tempFactor * groupFactor;
+        const reasons = {};
+        for (const size of STANDARD_SIZES) {
+          if (!ampData[size] || !ampData[size][p.method] || !CABLE_RESISTANCE[p.cableType][size]) continue;
+          const Iz = ampData[size][p.method] * derate * n;
+          const R = CABLE_RESISTANCE[p.cableType][size];      // mΩ/m
+          const X = p.xOverride !== null ? p.xOverride : CABLE_REACTANCE[size];
+          const mVAm = vdK * (R * p.pf + X * sinPhi);          // mV/A·m (per cable)
+          const vd = mVAm * p.current * p.length / n / 1000;
+          const vdPct = vd / p.voltage * 100;
+          const sMin = sMinFor(size);
+          const pe = earthFor(p.cableType, size);
+          const rhoPe = RHO.cu; // earth conductor copper
+          // B5.2.2 with mixed conductors: Lmax = 0.8 U0 / (Ia (ρph/Sph + ρpe/Spe)), parallel n
+          const Lmax = 0.8 * U0 / (Ia * (RHO[p.cableType] / (size * n) + rhoPe / (pe * n)));
+          const checks = {
+            ampacity: Iz >= p.current,
+            coord: In <= Iz && I2 <= 1.45 * Iz,
+            vd: vdPct <= allowVdPct,
+            withstand: size >= sMin,
+            zs: p.length <= Lmax
+          };
+          // record the first size meeting each criterion (for 'sized by')
+          Object.keys(checks).forEach(k => { if (checks[k] && reasons[k] === undefined) reasons[k] = size; });
+          if (Object.values(checks).every(Boolean)) {
+            const order = [['ampacity', 'Current Capacity'], ['coord', 'Device Coordination (In ≤ Iz)'], ['vd', 'Voltage Drop'], ['withstand', 'Short-Circuit Withstand'], ['zs', 'Earth Fault Loop (Lmax)']];
+            let sizedBy = 'Current Capacity', best = 0;
+            order.forEach(([k, label]) => { if (reasons[k] > best) { best = reasons[k]; sizedBy = label; } });
+            return {
+              ok: true, size, n, pe, phases, U0, In, Ia, I2, Iz, R, X, mVAm, vd, vdPct,
+              totalVdPct: vdPct + p.upstreamVd, sMin, Lmax, tempFactor, groupFactor, groupN,
+              kUsed: getKValue(p.cableType, p.insulation, size), faultAmps, sizedBy,
+              extrapolated: EXTRAPOLATED.includes(size), inAuto: p.deviceIn === null, p
+            };
+          }
+        }
+      }
+      return { ok: false, msg: 'No size up to 630 mm²' + (p.parallel === 'auto' ? ' × 4 in parallel' : ' with ' + p.parallel + ' parallel run(s)') + ' meets all checks. Try more parallel runs, faster protection or a shorter route.' };
+    }
+
+    const fmtSize = r => (r.n > 1 ? r.n + ' × ' : '') + r.size + ' mm²';
 
     function exportCableResult() {
       if (!lastCableResult) { OmniToast.show('Calculate first', 'warn'); return; }
-      const r = lastCableResult;
+      const r = lastCableResult, p = r.p;
       OmniExport.toCSV(
         ['Parameter', 'Value'],
         [
-          ['Cable Size', r.size + ' mm²'],
-          ['Load Current', r.current + ' A'],
-          ['Cable Length', r.length + ' m'],
-          ['System Voltage', r.voltage + ' V'],
+          ['Cable Size', fmtSize(r) + (r.extrapolated ? ' (extrapolated data)' : '')],
+          ['Parallel Runs', r.n],
+          ['Earth Conductor (Table 5.1)', (r.n > 1 ? r.n + ' × ' : '') + r.pe + ' mm² Cu'],
+          ['Load Current Ib', p.current + ' A'],
+          ['Device In', r.In + ' A' + (r.inAuto ? ' (auto)' : '')],
+          ['Derated Capacity Iz', r.Iz.toFixed(1) + ' A'],
+          ['I2 <= 1.45 Iz', r.I2.toFixed(1) + ' <= ' + (1.45 * r.Iz).toFixed(1)],
+          ['Cable Length', p.length + ' m'],
+          ['System Voltage', p.voltage + ' V'],
           ['Phases', r.phases],
-          ['Cable Type', r.cableType === 'cu' ? 'Copper' : 'Aluminium'],
-          ['Derated Ampacity', r.ampacity + ' A'],
-          ['Voltage Drop', r.vdVolts + ' V (' + r.vdPercent + '%)'],
-          ['Temp Derating', r.tempFactor],
-          ['Grouping Derating', r.groupFactor],
-          ['Fault Current', r.faultKA + ' kA'],
-          ['Clearing Time', r.clearTime + ' s'],
-          ['k Value', r.kValue],
-          ['Withstand Smin', r.sMin + ' mm²'],
-          ['Withstand Check', r.withstand],
+          ['Cable Type', p.cableType === 'cu' ? 'Copper' : 'Aluminium'],
+          ['R / X', r.R + ' / ' + r.X + ' mΩ/m'],
+          ['Power Factor', p.pf],
+          ['mV/A.m', r.mVAm.toFixed(3)],
+          ['Voltage Drop', r.vd.toFixed(2) + ' V (' + r.vdPct.toFixed(2) + '%)'],
+          ['Total VD incl. upstream', r.totalVdPct.toFixed(2) + '%'],
+          ['Temp Derating', r.tempFactor.toFixed(2)],
+          ['Grouping Derating', r.groupFactor.toFixed(2) + ' (' + r.groupN + ' cables)'],
+          ['Fault Current', p.faultKA + ' kA'],
+          ['Clearing Time', p.clearTime + ' s'],
+          ['k Value', r.kUsed],
+          ['Withstand Smin', r.sMin.toFixed(1) + ' mm²'],
+          ['Ia', r.Ia + ' A'],
+          ['Lmax (B5.2.2)', r.Lmax.toFixed(0) + ' m'],
           ['Sized By', r.sizedBy]
         ],
         'cable-sizing-result'
@@ -206,177 +454,93 @@
 
     function calculateCable() {
       OmniValidate.clearErrors();
-      const current = OmniValidate.parseNum('loadCurrent');
-      const length = OmniValidate.parseNum('cableLength');
-      if (current <= 0) { OmniToast.show('Load current must be > 0', 'warn'); return; }
-      if (length <= 0) { OmniToast.show('Cable length must be > 0', 'warn'); return; }
-      const voltage = parseFloat(document.getElementById('voltage').value);
-      const phases = voltage <= 240 ? 1 : 3;
-      const method = parseInt(document.getElementById('installMethod').value);
-      const ambientTemp = OmniValidate.parseNum('ambientTemp', 30);
-      const grouping = Math.max(1, parseInt(document.getElementById('grouping').value) || 1);
-      const maxVdPercent = OmniValidate.parseNum('voltDropPercent', 5);
-      if (!(maxVdPercent > 0)) { OmniToast.show('Max voltage drop must be > 0', 'warn'); return; }
-      const cableType = document.getElementById('cableType').value;
-      const faultKA = OmniValidate.parseNum('faultCurrent', 0);
-      const clearTime = OmniValidate.parseNum('clearTime', 0.1);
-      const insulation = document.getElementById('kInsulation').value;
-      if (!(faultKA >= 0)) { OmniToast.show('Fault current must be >= 0', 'warn'); return; }
-      if (!(clearTime > 0)) { OmniToast.show('Clearing time must be > 0', 'warn'); return; }
-
-      // Temperature derating (AS/NZS 3008.1.1 Table 27)
-      // For 75&deg;C rated cables (V90, XLPE)
-      const tempDeratingFactors = {
-        25: 1.08, 30: 1.00, 35: 0.91, 40: 0.82, 45: 0.71, 50: 0.58, 55: 0.41
-      };
-      let tempFactor = 1.0;
-      if (ambientTemp <= 25) {
-        tempFactor = 1.08;
-      } else if (ambientTemp >= 55) {
-        tempFactor = 0.41;
-      } else {
-        // Linear interpolation between temperature points
-        const temps = [25, 30, 35, 40, 45, 50, 55];
-        for (let i = 0; i < temps.length - 1; i++) {
-          if (ambientTemp >= temps[i] && ambientTemp <= temps[i + 1]) {
-            const t1 = temps[i];
-            const t2 = temps[i + 1];
-            const f1 = tempDeratingFactors[t1];
-            const f2 = tempDeratingFactors[t2];
-            tempFactor = f1 + (f2 - f1) * (ambientTemp - t1) / (t2 - t1);
-            break;
-          }
-        }
-      }
-
-      // Grouping derating (AS/NZS 3008.1.1 Table 28)
-      const groupFactors = [1.00, 0.80, 0.70, 0.65, 0.60, 0.57, 0.54, 0.52, 0.50, 
-                           0.48, 0.46, 0.45, 0.44, 0.43, 0.42, 0.41, 0.41, 0.40, 0.40, 0.40];
-      const groupFactor = groupFactors[Math.min(grouping - 1, 19)];
-
-      const totalDeratingFactor = tempFactor * groupFactor;
-      const requiredAmpacity = current / totalDeratingFactor;
-
-      // Find cable size based on ampacity
-      let sizeByAmpacity = null;
-      const ampData = CABLE_AMPACITY[cableType];
-      
-      if (!ampData) {
-        alert('Data not available for selected cable type.');
-        return;
-      }
-
-      for (let size of STANDARD_SIZES) {
-        if (ampData[size] && ampData[size][method]) {
-          if (ampData[size][method] >= requiredAmpacity) {
-            sizeByAmpacity = size;
-            break;
-          }
-        }
-      }
-
-      // Calculate voltage drop
-      const maxVdVolts = (voltage * maxVdPercent) / 100;
-      let sizeByVoltDrop = null;
-
-      for (let size of STANDARD_SIZES) {
-        if (CABLE_RESISTANCE[cableType] && CABLE_RESISTANCE[cableType][size]) {
-          const resistance = CABLE_RESISTANCE[cableType][size] / 1000; // Convert to &#937;/m
-          let voltDrop;
-          if (phases === 3) {
-            voltDrop = Math.sqrt(3) * current * resistance * length;
-          } else {
-            voltDrop = 2 * current * resistance * length; // 2x for single phase (out and back)
-          }
-          
-          if (voltDrop <= maxVdVolts) {
-            sizeByVoltDrop = size;
-            break;
-          }
-        }
-      }
-
-      // Select larger of the two
-      const baseSize = Math.max(sizeByAmpacity || 0, sizeByVoltDrop || 0);
-
-      if (sizeByAmpacity === null || sizeByVoltDrop === null) {
+      const p = readInputs();
+      const r = sizeCable(p);
+      if (!r.ok) {
         document.getElementById('resultBox').style.display = 'none';
         lastCableResult = null;
-        alert('Cable size exceeds standard range. Consider parallel cables or larger size.');
+        OmniToast.show(r.msg, 'error', 4500);
         return;
       }
+      lastCableResult = r;
 
-      // Short-circuit withstand (adiabatic): Smin = I * sqrt(t) / k
-      const faultAmps = faultKA * 1000;
-      const sMinFor = (size) => faultAmps * Math.sqrt(clearTime) / getKValue(cableType, insulation, size);
-      const sMin = sMinFor(baseSize);
-      const baseWithstandOk = baseSize >= sMin;
-      let sizeByWithstand = null;
-      for (let size of STANDARD_SIZES) {
-        if (size >= sMinFor(size)) { sizeByWithstand = size; break; }
-      }
-      if (sizeByWithstand === null) {
-        document.getElementById('resultBox').style.display = 'none';
-        lastCableResult = null;
-        alert('Short-circuit withstand requires a size beyond the standard range. Reduce clearing time or fault level.');
-        return;
-      }
-      const finalSize = Math.max(baseSize, sizeByWithstand);
-      if (!ampData[finalSize] || !CABLE_RESISTANCE[cableType][finalSize]) {
-        document.getElementById('resultBox').style.display = 'none';
-        lastCableResult = null;
-        alert('Short-circuit withstand requires ' + sizeByWithstand + ' mm², beyond the tabulated data. Consider parallel cables or faster protection.');
-        return;
-      }
-      const kUsed = getKValue(cableType, insulation, finalSize);
+      const box = (ok, title, body) => `<div class="${ok ? 'pass-box' : 'fail-box'}"><strong>${title}: ${ok ? 'PASS' : 'FAIL'}</strong>${body}</div>`;
+      const tNote = p.clearTime > 5 ? '<p style="margin:8px 0;"><em>Warning: t &gt; 5 s - adiabatic equation is not valid.</em></p>' : '';
+      document.getElementById('withstandBox').innerHTML = box(true, 'Short-Circuit Withstand',
+        `<p style="margin:8px 0;">S<sub>min</sub> = ${r.faultAmps.toFixed(0)} A &times; &radic;${p.clearTime} / ${r.kUsed} = ${r.sMin.toFixed(1)} mm² &le; ${r.size} mm²${r.n > 1 ? ' (each parallel cable assumed to see full fault current, conservative)' : ''}</p>${tNote}`);
+      document.getElementById('coordBox').innerHTML = box(true, 'Device Coordination (AS/NZS 3000 Cl. 2.5.3.1)',
+        `<p style="margin:8px 0;">I<sub>b</sub> ${p.current} A &le; I<sub>n</sub> ${r.In} A${r.inAuto ? ' (auto-selected)' : ''} &le; I<sub>z</sub> ${r.Iz.toFixed(1)} A</p>
+         <p style="margin:8px 0;">I<sub>2</sub> = ${p.i2Factor} &times; ${r.In} = ${r.I2.toFixed(1)} A &le; 1.45 &times; I<sub>z</sub> = ${(1.45 * r.Iz).toFixed(1)} A</p>
+         <p style="margin:8px 0;">Earth conductor (Table 5.1): <strong>${r.n > 1 ? r.n + ' × ' : ''}${r.pe} mm² Cu</strong></p>`);
+      document.getElementById('zsBox').innerHTML = box(true, 'Earth Fault Loop (AS/NZS 3000 B5.2.2)',
+        `<p style="margin:8px 0;">I<sub>a</sub> = ${r.Ia} A, U<sub>0</sub> = ${r.U0} V &rarr; L<sub>max</sub> = ${r.Lmax.toFixed(0)} m &ge; L = ${p.length} m</p>
+         <p style="margin:8px 0;">Implied Z<sub>s,max</sub> = U<sub>0</sub>/I<sub>a</sub> = ${(r.U0 / r.Ia).toFixed(3)} &Omega;</p>`);
 
-      // Calculate actual voltage drop
-      const finalResistance = CABLE_RESISTANCE[cableType][finalSize] / 1000;
-      let actualVd;
-      if (phases === 3) {
-        actualVd = Math.sqrt(3) * current * finalResistance * length;
-      } else {
-        actualVd = 2 * current * finalResistance * length;
-      }
-      const actualVdPercent = (actualVd / voltage) * 100;
-
-      const actualAmpacity = ampData[finalSize][method] * totalDeratingFactor;
-
-      let sizedBy = sizeByAmpacity > sizeByVoltDrop ? 'Current Capacity' : 'Voltage Drop';
-      if (finalSize > baseSize) sizedBy = 'Short-Circuit Withstand';
-      const withstand = baseWithstandOk ? 'PASS' : 'FAIL at ' + baseSize + ' mm² - upsized to ' + finalSize + ' mm²';
-      lastCableResult = {
-        size: finalSize, current, length, voltage, phases, cableType,
-        ampacity: actualAmpacity.toFixed(1),
-        vdVolts: actualVd.toFixed(2), vdPercent: actualVdPercent.toFixed(2),
-        tempFactor: tempFactor.toFixed(2), groupFactor: groupFactor.toFixed(2), sizedBy,
-        faultKA, clearTime, kValue: kUsed, sMin: sMinFor(finalSize).toFixed(1), withstand
-      };
-
-      const tNote = clearTime > 5 ? '<p style="margin:8px 0;"><em>Warning: t &gt; 5 s - adiabatic equation is not valid.</em></p>' : '';
-      document.getElementById('withstandBox').innerHTML = baseWithstandOk ? `
-        <div class="pass-box">
-          <strong>Short-Circuit Withstand: PASS</strong>
-          <p style="margin:8px 0;">S<sub>min</sub> = ${faultAmps.toFixed(0)} A &times; &radic;${clearTime} / ${getKValue(cableType, insulation, baseSize)} = ${sMin.toFixed(1)} mm² &le; ${baseSize} mm²</p>${tNote}
-        </div>` : `
-        <div class="fail-box">
-          <strong>Short-Circuit Withstand: FAIL at ${baseSize} mm²</strong>
-          <p style="margin:8px 0;">S<sub>min</sub> = ${faultAmps.toFixed(0)} A &times; &radic;${clearTime} / ${getKValue(cableType, insulation, baseSize)} = ${sMin.toFixed(1)} mm² &gt; ${baseSize} mm²</p>
-          <p style="margin:8px 0;">Withstand size: ${sizeByWithstand} mm² (current capacity size: ${sizeByAmpacity} mm²). Recommended: <strong>${finalSize} mm²</strong>.</p>${tNote}
-        </div>`;
-
-      document.getElementById('cableSize').textContent = finalSize + ' mm²';
+      document.getElementById('cableSize').textContent = fmtSize(r);
       document.getElementById('resultDetails').innerHTML = `
-        <p style="margin:8px 0;"><strong>Derated Ampacity:</strong> ${actualAmpacity.toFixed(1)} A (${((actualAmpacity/current - 1) * 100).toFixed(0)}% margin)</p>
-        <p style="margin:8px 0;"><strong>Voltage Drop:</strong> ${actualVd.toFixed(2)} V (${actualVdPercent.toFixed(2)}%)</p>
-        <p style="margin:8px 0;"><strong>Temperature Factor:</strong> ${tempFactor.toFixed(2)}</p>
-        <p style="margin:8px 0;"><strong>Grouping Factor:</strong> ${groupFactor.toFixed(2)}</p>
-        <p style="margin:8px 0; font-size:0.9em;"><em>Sized by: ${sizedBy}</em></p>
+        ${r.extrapolated ? '<p style="margin:8px 0;"><em>Note: ' + r.size + ' mm² uses extrapolated typical data &mdash; verify against AS/NZS 3008.1.1 / manufacturer tables.</em></p>' : ''}
+        <p style="margin:8px 0;"><strong>Derated Capacity I<sub>z</sub>:</strong> ${r.Iz.toFixed(1)} A (${((r.Iz / p.current - 1) * 100).toFixed(0)}% margin)</p>
+        <p style="margin:8px 0;"><strong>Voltage Drop:</strong> ${r.vd.toFixed(2)} V (${r.vdPct.toFixed(2)}%) &mdash; ${r.mVAm.toFixed(3)} mV/A&middot;m (R ${r.R}, X ${r.X} m&Omega;/m, cos&phi; ${p.pf})</p>
+        <p style="margin:8px 0;"><strong>Total VD incl. upstream:</strong> ${r.totalVdPct.toFixed(2)}% (limit ${p.maxVdPercent}%)</p>
+        <p style="margin:8px 0;"><strong>Temperature Factor:</strong> ${r.tempFactor.toFixed(2)}</p>
+        <p style="margin:8px 0;"><strong>Grouping Factor:</strong> ${r.groupFactor.toFixed(2)} (${r.groupN} cables grouped)</p>
+        <p style="margin:8px 0; font-size:0.9em;"><em>Sized by: ${r.sizedBy}</em></p>
       `;
-      
       document.getElementById('resultBox').style.display = 'block';
-      OmniToast.show('Cable sized: ' + finalSize + ' mm²', 'success');
+      OmniToast.show('Cable sized: ' + fmtSize(r), 'success');
     }
+
+    // ── Multi-circuit schedule ──
+    const SCHED_KEY = 'omni-cablesizing-schedule';
+    function persistSchedule() { try { localStorage.setItem(SCHED_KEY, JSON.stringify(schedule)); } catch (e) {} }
+    function esc(t) { const d = document.createElement('div'); d.textContent = t; return d.innerHTML; }
+    function scheduleRow(r, name) {
+      const p = r.p;
+      return { name, ib: p.current, length: p.length, cable: fmtSize(r) + ' ' + (p.cableType === 'cu' ? 'Cu' : 'Al') + ' ' + p.insulation.toUpperCase(),
+        earth: (r.n > 1 ? r.n + ' × ' : '') + r.pe + ' mm² Cu', device: r.In + ' A ' + p.deviceType, iz: r.Iz.toFixed(1),
+        vd: r.totalVdPct.toFixed(2), lmax: r.Lmax.toFixed(0), status: 'PASS', sizedBy: r.sizedBy, inputs: p };
+    }
+    function renderSchedule() {
+      const tb = document.querySelector('#scheduleTable tbody');
+      tb.innerHTML = schedule.length ? schedule.map((c, i) => `<tr><td>${esc(c.name)}</td><td>${c.ib}</td><td>${c.length}</td><td>${esc(c.cable)}</td><td>${esc(c.earth)}</td><td>${esc(c.device)}</td><td>${c.iz}</td><td>${c.vd}</td><td>${c.lmax}</td><td>${c.status}</td><td><button class="btn-export" onclick="removeCircuit(${i})" aria-label="Remove">&times;</button></td></tr>`).join('')
+        : '<tr><td colspan="11"><em>No circuits yet. Calculate a cable and click "Add to Circuit Schedule".</em></td></tr>';
+    }
+    function addToSchedule() {
+      if (!lastCableResult) { OmniToast.show('Calculate first', 'warn'); return; }
+      const el = document.getElementById('circuitName');
+      const name = el.value.trim() || 'Circuit ' + (schedule.length + 1);
+      schedule.push(scheduleRow(lastCableResult, name));
+      el.value = '';
+      persistSchedule(); renderSchedule();
+      OmniToast.show('Added ' + name, 'success');
+    }
+    function removeCircuit(i) { schedule.splice(i, 1); persistSchedule(); renderSchedule(); }
+    function clearSchedule() { if (!schedule.length || confirm('Clear all circuits?')) { schedule = []; persistSchedule(); renderSchedule(); } }
+    function exportSchedule() {
+      if (!schedule.length) { OmniToast.show('Schedule is empty', 'warn'); return; }
+      OmniExport.toCSV(['Circuit', 'Ib (A)', 'Length (m)', 'Cable', 'Earth', 'Device', 'Iz (A)', 'Total VD (%)', 'Lmax (m)', 'Status', 'Sized By'],
+        schedule.map(c => [c.name, c.ib, c.length, c.cable, c.earth, c.device, c.iz, c.vd, c.lmax, c.status, c.sizedBy]), 'cable-schedule');
+    }
+    function saveScheduleJSON() {
+      const blob = new Blob([JSON.stringify({ tool: 'cablesizing', version: 1, schedule }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cable-schedule.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    function loadScheduleJSON(input) {
+      const f = input.files[0]; if (!f) return;
+      f.text().then(t => {
+        const d = JSON.parse(t);
+        const rows = Array.isArray(d) ? d : d.schedule;
+        if (!Array.isArray(rows)) throw new Error('bad');
+        // Re-run each circuit through the engine so loaded data is recomputed, not trusted
+        schedule = rows.map(c => { const r = c.inputs ? sizeCable(c.inputs) : null; return r && r.ok ? scheduleRow(r, String(c.name || 'Circuit')) : null; }).filter(Boolean);
+        persistSchedule(); renderSchedule();
+        OmniToast.show('Loaded ' + schedule.length + ' circuit(s)', 'success');
+      }).catch(() => OmniToast.show('Invalid schedule file', 'error'));
+      input.value = '';
+    }
+    try { schedule = JSON.parse(localStorage.getItem(SCHED_KEY) || '[]') || []; } catch (e) { schedule = []; }
+    renderSchedule();
   </script>
 </body>
 </html>
