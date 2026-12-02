@@ -486,6 +486,35 @@
       </div>
 
       <div class="sb-card">
+        <h3><span data-ico="grid"></span>Layout</h3>
+        <div class="sb-count-grid">
+          <div class="sb-field">
+            <label for="busbarSel">Top busbar chamber</label>
+            <select id="busbarSel" class="sb-select">
+              <option value="400">400 mm</option>
+              <option value="300" selected>300 mm</option>
+              <option value="200">200 mm</option>
+              <option value="0">None</option>
+            </select>
+          </div>
+          <div class="sb-field">
+            <label for="tiersPerZone">Tiers per cable zone</label>
+            <input type="number" id="tiersPerZone" min="1" max="6" value="3" />
+          </div>
+        </div>
+        <label class="sb-toggle" for="narrowChk">
+          <input type="checkbox" id="narrowChk" checked />
+          <span class="sb-switch"></span>
+          <span><span class="sb-tlabel">Narrow columns for 250 A</span><span class="sb-tsub">400 wide, after filling gaps in the 600 tiers</span></span>
+        </label>
+        <label class="sb-toggle" for="combineChk">
+          <input type="checkbox" id="combineChk" checked />
+          <span class="sb-switch"></span>
+          <span><span class="sb-tlabel">Incomer + CT in one section</span><span class="sb-tsub">MCCB incomers with CT metering</span></span>
+        </label>
+      </div>
+
+      <div class="sb-card">
         <h3><span data-ico="shield"></span>Checks</h3>
         <ul class="sb-checks" id="sbChecks"></ul>
       </div>
@@ -498,10 +527,10 @@
             <div class="sb-field"><label for="h630">630 A height</label><input type="number" id="h630" min="150" max="1800" step="50" value="600" /></div>
             <div class="sb-field"><label for="h400">400 A height</label><input type="number" id="h400" min="150" max="1800" step="50" value="400" /></div>
             <div class="sb-field"><label for="h250">250 A height</label><input type="number" id="h250" min="150" max="1800" step="50" value="200" /></div>
-            <div class="sb-field"><label for="cableW">Cable zone W</label><input type="number" id="cableW" min="150" max="800" step="50" value="400" /></div>
+            <div class="sb-field"><label for="cableW">Cable zone W</label><input type="number" id="cableW" min="150" max="800" step="50" value="300" /></div>
           </div>
           <button type="button" class="sb-linkbtn" id="resetSizesBtn">Reset to defaults</button>
-          <p class="sb-hint">Typical Form 3b values for 3-pole fixed MCCBs. The 250 A and 400 A heights assume the breaker is mounted on its side (horizontal); use 300 for a 4-pole or withdrawable 250 A unit. Tier heights vary between switchboard systems &mdash; set them to your builder&rsquo;s module sizes. Feeder cubicles are 600 wide; the incoming section follows the main switch rating.</p>
+          <p class="sb-hint">Typical Form 3b values for 3-pole fixed MCCBs. The 250 A and 400 A heights assume the breaker is mounted on its side (horizontal); use 300 for a 4-pole or withdrawable 250 A unit. Tier heights vary between switchboard systems &mdash; set them to your builder&rsquo;s module sizes. Feeder tiers are 600 wide (narrow 250 A columns 400); one cable zone serves the number of tiers set under Layout. The incoming section follows the main switch rating.</p>
         </details>
       </div>
 
@@ -614,14 +643,26 @@
     };
     const RATING_ORDER = ['800A', '630A', '400A', '250A'];
     const DEFAULT_H = { '800A': 1000, '630A': 600, '400A': 400, '250A': 200 };
-    const DEFAULT_CABLE_W = 400;
+    const DEFAULT_CABLE_W = 300;
     const MOD_W = 600;          // module / cubicle width
+    const NARROW_W = 400;       // narrow column for 250 A feeders (photos of AU MSBs: about half a main section)
     let CABLE_W = DEFAULT_CABLE_W;   // outgoing cable zone width (user-adjustable)
-    const BUSBAR_H = 400;       // busbar chamber height
+    let BUSBAR_H = 300;         // top busbar chamber height (Layout option: 400 / 300 / 200 / none)
     const USABLE_H = 1800;      // usable cubicle height below busbar
-    const COL_H = BUSBAR_H + USABLE_H;   // 2200
+    let COL_H = BUSBAR_H + USABLE_H;
     const PLINTH_H = 100;
-    const TOTAL_H = COL_H + PLINTH_H;    // 2300
+    let TOTAL_H = COL_H + PLINTH_H;
+    function setBusbarH(h) { BUSBAR_H = h; COL_H = BUSBAR_H + USABLE_H; TOTAL_H = COL_H + PLINTH_H; }
+    let tiersPerZone = 3, useNarrow = true, combineIncCt = true;
+    function readLayout() {
+      setBusbarH(parseInt(document.getElementById('busbarSel').value, 10) || 0);
+      const el = document.getElementById('tiersPerZone');
+      tiersPerZone = Math.min(6, Math.max(1, parseInt(el.value, 10) || 1));
+      el.value = tiersPerZone;
+      useNarrow = document.getElementById('narrowChk').checked;
+      combineIncCt = document.getElementById('combineChk').checked;
+    }
+    function busLabel(w) { return 'BUSBAR ' + w + '&#215;' + BUSBAR_H; }
 
     /* Incomer-driven geometry (typical values, confirm with the switchboard builder).
        MCCB incomers up to 630 A fit a 600 wide, 600 deep section. ACB incomers
@@ -654,6 +695,15 @@
       { max: 1250, ct: 'W 1500/5', w: 800,  limit: 3000 },
       { max: 3200, ct: 'U 2000/5', w: 1050, limit: 4000 }
     ];
+    /* Heights above floor of the CT chamber and meter panel for the two CT arrangements */
+    function combinedCtLayout() {
+      const top = PLINTH_H + USABLE_H;                 // top of the tier above floor
+      return { pTop: top, pBot: top - CT_PANEL_H, chTop: top - CT_PANEL_H, chBot: top - CT_PANEL_H - CT_CHAMBER_H };
+    }
+    function separateCtLayout() {
+      const chTop = PLINTH_H + USABLE_H - CT_TOP_FILL_H, chBot = chTop - CT_CHAMBER_H;
+      return { chTop: chTop, chBot: chBot, pTop: chBot, pBot: chBot - CT_PANEL_H };
+    }
     function ctSpec() {
       for (let i = 0; i < CT_SPEC.length; i++) if (incomerA <= CT_SPEC[i].max) return CT_SPEC[i];
       return CT_SPEC[CT_SPEC.length - 1];
@@ -678,6 +728,8 @@
       if (col.kind === 'incomer200') return incomerSpec().cableW;   // mains cable zone (kind name kept for old saves)
       if (col.kind === 'incoming') return incomerSpec().w;
       if (col.kind === 'ct') return ctSpec().w;
+      if (col.kind === 'incomingct') return Math.max(incomerSpec().w, ctSpec().w);
+      if (col.kind === 'module' && col.narrow) return NARROW_W;
       return MOD_W;
     }
     function ratedHeight(col) {
@@ -697,21 +749,31 @@
       if (gap > 1e-6) col.items.push({ type: 'spare', h: gap, feeder: '' });
     }
 
-    /* Pack a flat list of rated modules into columns, largest first */
+    /* Pack a flat list of rated modules into columns, largest first.
+       With narrow columns on, 250 A units first fill gaps in the 600 tiers, and the rest
+       go into 400 wide columns instead of opening another 600 tier. */
     function packModules(mods) {
-      const sorted = mods.slice().sort((a, b) =>
-        (b.h - a.h) || (RATING_ORDER.indexOf(a.type) - RATING_ORDER.indexOf(b.type)));
-      // first-fit decreasing: a smaller module drops into the first cubicle with
-      // room, so gaps left under large modules are used before a new tier is added
-      const cols = [], used = [];
-      sorted.forEach(m => {
+      const order = (a, b) => (b.h - a.h) || (RATING_ORDER.indexOf(a.type) - RATING_ORDER.indexOf(b.type));
+      const small = useNarrow ? mods.filter(m => m.type === '250A') : [];
+      const big = mods.filter(m => small.indexOf(m) === -1).sort(order);
+      // first-fit decreasing: a smaller module drops into the first cubicle with room
+      const cols = [];
+      function place(m, allowNew, narrow) {
         let i = 0;
-        while (i < cols.length && used[i] + m.h > USABLE_H + 1e-6) i++;
-        if (i === cols.length) { cols.push([]); used.push(0); }
-        cols[i].push(m); used[i] += m.h;
-      });
-      return cols.map(items => {
-        const col = { kind: 'module', fire: false, items: items };
+        while (i < cols.length && (cols[i].narrow !== narrow && narrow || cols[i].used + m.h > USABLE_H + 1e-6)) i++;
+        if (i === cols.length) {
+          if (!allowNew) return false;
+          cols.push({ items: [], used: 0, narrow: narrow });
+        }
+        cols[i].items.push(m); cols[i].used += m.h;
+        return true;
+      }
+      big.forEach(m => place(m, true, false));
+      const left = small.sort(order).filter(m => !place(m, false, false));
+      left.forEach(m => place(m, true, true));
+      return cols.map(c => {
+        const col = { kind: 'module', fire: false, items: c.items };
+        if (c.narrow) col.narrow = true;
         fillSpares(col);
         return col;
       });
@@ -732,17 +794,22 @@
       if (fireActive) {
         const fireCols = packModules(fireMods);
         const run = [];
-        fireCols.forEach(c => {
+        fireCols.forEach((c, i) => {
           c.fire = true;
           run.push(c);
-          run.push({ kind: 'cable', fire: true, items: [] });
+          // one cable zone shared by each group of tiers (separate from the general section)
+          if ((i + 1) % tiersPerZone === 0 || i === fireCols.length - 1) run.push({ kind: 'cable', fire: true, items: [] });
         });
-        run.reverse();   // cable zones sit left of their cubicle
+        run.reverse();   // cable zones sit left of their tiers
         run.forEach(c => columns.push(c));
       }
       // With CT metering the mains cable zone moves to the line side of the incomer, so
       // unmetered mains never cross the sealed CT column: mains | incomer | CTs | feeders
-      if (ctActive) {
+      if (ctActive && combineIncCt && incomerSpec().device === 'MCCB') {
+        // MCCB incomer, CT chamber and meter panel stacked in one section
+        columns.push({ kind: 'incomer200', fire: false, items: [] });
+        columns.push({ kind: 'incomingct', fire: false, items: [] });
+      } else if (ctActive) {
         columns.push({ kind: 'incomer200', fire: false, items: [] });
         columns.push({ kind: 'incoming', fire: false, items: [] });
         columns.push({ kind: 'ct', fire: false, items: [] });
@@ -752,9 +819,11 @@
       }
       // With a safety services section the incomer is the supply isolating device and the
       // general installation gets its own main switch (AS/NZS 3000 cl. 2.3.3.2, 7.2.4.2, Fig 7.2(A))
-      packModules(mainMods).forEach(c => {
+      const mainCols = packModules(mainMods);
+      mainCols.forEach((c, i) => {
         columns.push(c);
-        columns.push({ kind: 'cable', fire: false, items: [] });
+        // one cable zone shared by each group of tiers (AU MSB photos: 1-2 zones per board)
+        if ((i + 1) % tiersPerZone === 0 || i === mainCols.length - 1) columns.push({ kind: 'cable', fire: false, items: [] });
       });
       return columns;
     }
@@ -796,9 +865,9 @@
           return '<text x="' + cx + '" y="' + cy + '" font-size="46">SPARE</text>';
         }
         return '<text x="' + cx + '" y="' + (cy - 30) + '" font-size="62">' + (h + 1e-6 >= RATINGS['250A'].h ? '250A SPARE' : 'SPARE') + '</text>' +
-               '<text x="' + cx + '" y="' + (cy + 44) + '" font-size="42">600 &#215; ' + Math.round(h) + '</text>';
+               '<text x="' + cx + '" y="' + (cy + 44) + '" font-size="42">' + w + ' &#215; ' + Math.round(h) + '</text>';
       }
-      const dims = '600 &#215; ' + m.h;
+      const dims = w + ' &#215; ' + m.h;
       const feeder = m.feeder ? esc(fire ? m.feeder.toUpperCase() : m.feeder) : '';
       if (h >= 380) {
         let t = '<text class="rating" x="' + cx + '" y="' + (cy - (feeder ? 95 : 55)) + '" font-size="110">' + m.type + '</text>' +
@@ -820,6 +889,7 @@
     }
 
     function busbarBlock(x, w, label) {
+      if (BUSBAR_H <= 0) return '';
       const cx = x + w / 2, cy = BUSBAR_H / 2;
       if (w < 560) label = 'BUSBAR';          // narrow zones: the size text does not fit
       let plateW = Math.min(w - 40, 470);
@@ -961,21 +1031,49 @@
         colGeom.push({ x0: x, x1: x + w, colIdx: colIdx, droppable: droppable });
 
         if (col.kind === 'incomer200') {
-          parts.push(busbarBlock(x, w, w >= 380 ? 'BUSBAR ' + w + '&#215;400' : 'BUSBAR'));
+          parts.push(busbarBlock(x, w, w >= 380 ? busLabel(w) : 'BUSBAR'));
           parts.push(cableZone(x, w, USABLE_H, BUSBAR_H, w + ' &#215; 1800', 'MAINS CABLE ZONE'));
         } else if (col.kind === 'cable') {
-          parts.push(busbarBlock(x, w, 'BUSBAR ' + w + '&#215;400'));
+          parts.push(busbarBlock(x, w, busLabel(w)));
           parts.push(cableZone(x, w, USABLE_H, BUSBAR_H, CABLE_W + ' &#215; 1800'));
         } else if (col.kind === 'incoming') {
-          parts.push(busbarBlock(x, w, 'BUSBAR ' + w + '&#215;400'));
+          parts.push(busbarBlock(x, w, busLabel(w)));
           const cy = BUSBAR_H + USABLE_H / 2;
           parts.push('<g class="sb-incoming"><rect class="box" x="' + x + '" y="' + BUSBAR_H + '" width="' + w + '" height="' + USABLE_H + '"/>' +
             '<text class="big" x="' + (x + w / 2) + '" y="' + (cy - 170) + '" font-size="96">INCOMING</text>' +
             '<text class="big" x="' + (x + w / 2) + '" y="' + (cy - 50) + '" font-size="96">SECTION</text>' +
             '<text class="big" x="' + (x + w / 2) + '" y="' + (cy + 80) + '" font-size="84">' + incomerA + ' A ' + incomerSpec().device + '</text>' +
             '<text class="mdims" x="' + (x + w / 2) + '" y="' + (cy + 190) + '" font-size="52">' + w + ' &#215; 1800</text></g>');
+        } else if (col.kind === 'incomingct') {
+          // top to bottom: meter panel, CT chamber, MCCB incomer - keeps NSW heights
+          // (meter panel <= 2000 and >= 600, CT chamber > 500 above floor)
+          parts.push(busbarBlock(x, w, busLabel(w)));
+          const cx = x + w / 2;
+          const ch = combinedCtLayout();
+          let y = BUSBAR_H;
+          parts.push('<rect class="sb-ctfill" x="' + x + '" y="' + y + '" width="' + w + '" height="' + USABLE_H + '"/>');
+          let cy = y + CT_PANEL_H / 2;
+          parts.push('<g class="sb-ctbox"><rect class="box" x="' + (cx - CT_PANEL_W / 2) + '" y="' + y + '" width="' + CT_PANEL_W + '" height="' + CT_PANEL_H + '"/>' +
+            '<text class="big" x="' + cx + '" y="' + (cy - 140) + '" font-size="76">CT METER</text>' +
+            '<text class="big" x="' + cx + '" y="' + (cy - 60) + '" font-size="76">PANEL</text>' +
+            '<text class="mdims" x="' + cx + '" y="' + (cy + 30) + '" font-size="46">' + CT_PANEL_W + ' &#215; ' + CT_PANEL_H + '</text>' +
+            '<text class="mdims" x="' + cx + '" y="' + (cy + 100) + '" font-size="40">ELECTRICITY METERS</text></g>');
+          y += CT_PANEL_H;
+          cy = y + CT_CHAMBER_H / 2;
+          parts.push('<g class="sb-ctbox"><rect class="box" x="' + x + '" y="' + y + '" width="' + w + '" height="' + CT_CHAMBER_H + '"/>' +
+            '<text class="big" x="' + cx + '" y="' + (cy - 90) + '" font-size="76">CT CHAMBER</text>' +
+            '<text class="big" x="' + cx + '" y="' + (cy + 5) + '" font-size="60">3 &#215; ' + ctSpec().ct + '</text>' +
+            '<text class="mdims" x="' + cx + '" y="' + (cy + 90) + '" font-size="40">METERING CTs ENCLOSED &#183; SEALED</text></g>');
+          y += CT_CHAMBER_H;
+          const ih = USABLE_H - CT_PANEL_H - CT_CHAMBER_H;
+          cy = y + ih / 2;
+          parts.push('<g class="sb-incoming"><rect class="box" x="' + x + '" y="' + y + '" width="' + w + '" height="' + ih + '"/>' +
+            '<text class="big" x="' + cx + '" y="' + (cy - 90) + '" font-size="80">INCOMER</text>' +
+            '<text class="big" x="' + cx + '" y="' + (cy + 10) + '" font-size="72">' + incomerA + ' A ' + incomerSpec().device + '</text>' +
+            '<text class="mdims" x="' + cx + '" y="' + (cy + 100) + '" font-size="46">' + w + ' &#215; ' + ih + '</text>' +
+            '</g>');
         } else if (col.kind === 'ct') {
-          parts.push(busbarBlock(x, w, 'BUSBAR ' + w + '&#215;400'));
+          parts.push(busbarBlock(x, w, busLabel(w)));
           const cx = x + w / 2;
           let y = BUSBAR_H;
           parts.push('<rect class="sb-ctfill" x="' + x + '" y="' + y + '" width="' + w + '" height="' + USABLE_H + '"/>');
@@ -998,7 +1096,7 @@
         } else {
           // module cubicle
           parts.push('<rect class="sb-cubicle-bg" data-colbg="' + colIdx + '" x="' + x + '" y="' + BUSBAR_H + '" width="' + w + '" height="' + USABLE_H + '"/>');
-          parts.push(busbarBlock(x, w, 'BUSBAR 600&#215;400'));
+          parts.push(busbarBlock(x, w, busLabel(w)));
           let y = BUSBAR_H;
           const sepLines = [];
           col.items.forEach((m, idx) => {
@@ -1114,14 +1212,16 @@
       }
 
       // ── CT metering (NSW S&IR Metering Annexure, July 2018) ──
-      const hasCt = currentColumns.some(c => c.kind === 'ct');
+      const combinedCt = currentColumns.some(c => c.kind === 'incomingct');
+      const hasCt = combinedCt || currentColumns.some(c => c.kind === 'ct');
       if (!hasCt) {
         add('', 'CT metering is off', 'NSW: CT metering is required above 80 A per phase maximum demand (Metering Annexure cl. 2.1). Leave off only if this board is not the metering point.');
       } else {
         const ct = ctSpec();
-        const chTop = TOTAL_H - BUSBAR_H - CT_TOP_FILL_H, chBot = chTop - CT_CHAMBER_H, pBot = chBot - CT_PANEL_H;
-        const htOk = chBot > 500 && chTop < 2500 && pBot >= 600 && chBot <= 2000 && CT_PANEL_H >= 550 && CT_PANEL_W >= 550;
-        add(htOk ? 'ok' : 'fail', 'CT chamber ' + chBot + '&ndash;' + chTop + ' mm, meter panel ' + pBot + '&ndash;' + chBot + ' mm above floor',
+        const L = combinedCt ? combinedCtLayout() : separateCtLayout();
+        const chTop = L.chTop, chBot = L.chBot, pBot = L.pBot, pTop = L.pTop;
+        const htOk = chBot > 500 && chTop < 2500 && pBot >= 600 && pTop <= 2000 && CT_PANEL_H >= 550 && CT_PANEL_W >= 550;
+        add(htOk ? 'ok' : 'fail', 'CT chamber ' + chBot + '&ndash;' + chTop + ' mm, meter panel ' + pBot + '&ndash;' + pTop + ' mm above floor' + (combinedCt ? ' (incomer, CTs and meters in one section)' : ''),
           'Metering Annexure cl. 2.12.8 (CTs 500&ndash;2500), cl. 2.13 (meters 600&ndash;2000), cl. 2.13.1 (panel at least 550 &times; 550).');
         add('warn', 'CT type ' + ct.ct + ' assumed &mdash; metering provider specifies',
           'Annexure cl. 2.12. Incomer setting must not exceed the CT range (' + ct.limit + ' A). Chamber ' + ct.w + ' &times; ' + CT_CHAMBER_H + ' is derived from CT and link sizes, not a published minimum.');
@@ -1250,7 +1350,8 @@
       OmniToast.show('Modules re-packed largest first');
     }
 
-    document.getElementById('incomerRating').addEventListener('change', function () { readIncomer(); render(); });
+    // the incomer rating decides MCCB vs ACB, which changes whether incomer + CT share a section
+    document.getElementById('incomerRating').addEventListener('change', function () { readIncomer(); repack(); });
     /* Apply new tier heights in place so a manual arrangement survives;
        re-pack only if a cubicle no longer holds its modules */
     function applySizes() {
@@ -1266,6 +1367,10 @@
     }
     ['h800', 'h630', 'h400', 'h250', 'cableW'].forEach(id => {
       document.getElementById(id).addEventListener('change', applySizes);
+    });
+    document.getElementById('busbarSel').addEventListener('change', function () { readLayout(); render(); });
+    ['tiersPerZone', 'narrowChk', 'combineChk'].forEach(id => {
+      document.getElementById(id).addEventListener('change', function () { readLayout(); repack(); });
     });
     document.getElementById('resetSizesBtn').addEventListener('click', function () {
       RATING_ORDER.forEach(t => { document.getElementById('h' + t.replace('A', '')).value = DEFAULT_H[t]; });
@@ -1346,7 +1451,8 @@
         const bg = svg.querySelector('[data-colbg="' + target.colIdx + '"]');
         if (bg) {
           const sameSection = !!currentColumns[target.colIdx].fire === !!currentColumns[drag.col].fire;
-          const fits = sameSection && ratedHeight(currentColumns[target.colIdx]) + drag.mod.h <= USABLE_H + 1e-6;
+          const narrowOk = !currentColumns[target.colIdx].narrow || drag.mod.type === '250A';
+          const fits = sameSection && narrowOk && ratedHeight(currentColumns[target.colIdx]) + drag.mod.h <= USABLE_H + 1e-6;
           bg.classList.add(fits ? 'drop-ok' : 'drop-no');
         }
       }
@@ -1371,6 +1477,10 @@
       const tgtCol = currentColumns[target.colIdx];
       if (!!srcCol.fire !== !!tgtCol.fire) {
         OmniToast.show('Safety services and general units cannot share a cubicle (AS/NZS 3000 cl. 7.2.3.2). Use the section counts to move a unit.', 'warn');
+        return;
+      }
+      if (tgtCol.narrow && d.mod.type !== '250A') {
+        OmniToast.show('Narrow columns take 250 A units only', 'warn');
         return;
       }
       if (ratedHeight(tgtCol) + d.mod.h > USABLE_H + 1e-6) {
@@ -1454,9 +1564,10 @@
         fireCounts: { m800: val('fireModules800'), m630: val('fireModules630'), m400: val('fireModules400'), m250: val('fireModules250') },
         ct: document.getElementById('ctMeterChk').checked,
         incomer: incomerA,
+        layout: { busbarH: BUSBAR_H, tiersPerZone: tiersPerZone, narrow: useNarrow, combine: combineIncCt },
         sizes: { h800: RATINGS['800A'].h, h630: RATINGS['630A'].h, h400: RATINGS['400A'].h, h250: RATINGS['250A'].h, cableW: CABLE_W },
         columns: currentColumns.map(c => ({
-          kind: c.kind, fire: c.fire,
+          kind: c.kind, fire: c.fire, narrow: !!c.narrow,
           items: c.items.map(m => ({ type: m.type, h: m.h, feeder: m.feeder || '', cable: m.cable || '' }))
         })),
         data: (typeof sbReadData === 'function') ? sbReadData() : null
@@ -1504,10 +1615,17 @@
         document.getElementById('ctMeterChk').checked = !!cfg.ct;
         setIncomerSelect(cfg.incomer);
         const sz = cfg.sizes || { h800: 1000, h630: 600, h400: 400, h250: 200, cableW: 400 };
+        if (!cfg.sizes) document.getElementById('cableW').value = 400;
         ['h800', 'h630', 'h400', 'h250', 'cableW'].forEach(id => { if (sz[id]) document.getElementById(id).value = sz[id]; });
-        readIncomer(); readSizes();
+        // saves made before the Layout options load with the old fixed layout
+        const lay = cfg.layout || { busbarH: 400, tiersPerZone: 1, narrow: false, combine: false };
+        document.getElementById('busbarSel').value = String(lay.busbarH);
+        document.getElementById('tiersPerZone').value = lay.tiersPerZone;
+        document.getElementById('narrowChk').checked = !!lay.narrow;
+        document.getElementById('combineChk').checked = !!lay.combine;
+        readIncomer(); readSizes(); readLayout();
         currentColumns = cfg.columns.filter(c => c.kind !== 'genmain').map(c => ({
-          kind: c.kind, fire: !!c.fire,
+          kind: c.kind, fire: !!c.fire, narrow: !!c.narrow,
           items: (c.items || []).map(m => ({ type: m.type, h: m.h, feeder: m.feeder || '', cable: m.cable || '' }))
         }));
         render();
@@ -1529,7 +1647,13 @@
         if (cfg.fireModules250 !== null && cfg.fireModules250 !== undefined) document.getElementById('fireModules250').value = cfg.fireModules250;
         document.getElementById('ctMeterChk').checked = !!cfg.ctMeterChk;
         setIncomerSelect(null); readIncomer();
-        readSizes();
+        // legacy saves: old fixed layout
+        document.getElementById('busbarSel').value = '400';
+        document.getElementById('tiersPerZone').value = 1;
+        document.getElementById('narrowChk').checked = false;
+        document.getElementById('combineChk').checked = false;
+        document.getElementById('cableW').value = 400;
+        readSizes(); readLayout();
         doGenerate();
         OmniToast.show('Board loaded (legacy save)', 'success');
         return;
@@ -1549,6 +1673,7 @@
       });
       readIncomer();
       readSizes();
+      readLayout();
       doGenerate();
     });
   </script>
@@ -1631,6 +1756,7 @@
         if (c.kind === 'module') c.items.forEach(m => { if (RATINGS[m.type]) { loss += d['wl' + parseInt(m.type, 10)] * rdf * rdf; devKg += DEV_KG[m.type]; } });
         else if (c.kind === 'incoming') { loss += incomerLossN(d) * f * f; devKg += incomerKg(); }
         else if (c.kind === 'ct') devKg += 15;
+        else if (c.kind === 'incomingct') { loss += incomerLossN(d) * f * f; devKg += incomerKg() + 15; }
         loss += busW * w / (totalW || 1);
         // 2 mm steel: front + rear + top + base + one side panel per section (+1 end side at the run end)
         const area = (2 * w * TOTAL_H + 2 * w * depth + depth * TOTAL_H) / 1e6;
@@ -1646,7 +1772,7 @@
       return { d: d, sum: sum, n: n, rdf: rdf, iLoad: iLoad, csa: csa, busW: busW, cols: cols, totLoss: totLoss, totKg: totKg, air: air };
     }
 
-    const KIND_NAME = { module: 'Feeders', cable: 'Cable zone', incomer200: 'Mains cable', incoming: 'Incomer', ct: 'CT metering' };
+    const KIND_NAME = { module: 'Feeders', cable: 'Cable zone', incomer200: 'Mains cable', incoming: 'Incomer', ct: 'CT metering', incomingct: 'Incomer + CT metering' };
 
     function sbAfterRender(totalW) {
       const A = sbAnalysis(totalW), d = A.d;
@@ -1730,8 +1856,10 @@
       const t = (x, y, s, fs, cls) => p.push('<text class="' + (cls || 'lbl') + '" x="' + x + '" y="' + y + '" font-size="' + 1.8 * (fs || 60) + '">' + s + '</text>');
       // side elevation (front of board on the right)
       r(0, 0, D, H - PLINTH_H, 'o'); r(0, H - PLINTH_H, D, PLINTH_H, 'pl');
-      p.push('<line class="s" x1="0" y1="' + BUSBAR_H + '" x2="' + D + '" y2="' + BUSBAR_H + '"/>');
-      t(D / 2, BUSBAR_H / 2, 'BUSBAR', 48);
+      if (BUSBAR_H > 0) {
+        p.push('<line class="s" x1="0" y1="' + BUSBAR_H + '" x2="' + D + '" y2="' + BUSBAR_H + '"/>');
+        t(D / 2, BUSBAR_H / 2, BUSBAR_H >= 250 ? 'BUSBAR' : 'BUS', BUSBAR_H >= 250 ? 48 : 36);
+      }
       t(D / 2, H / 2, 'SIDE', 70); t(D / 2, H / 2 + 90, 'ELEVATION', 50);
       t(D / 2, H + 110, D + ' D', 60, 'dim'); t(-110, H / 2, H + ' H', 60, 'dim v');
       t(D + 60, 100, 'FRONT', 40, 'lbl v');
@@ -1847,7 +1975,7 @@
     function boardSlug() { return (document.getElementById('boardName').value || 'switchboard').replace(/[^A-Za-z0-9_-]+/g, '_'); }
     function exportSchedule() {
       const d = sbReadData();
-      const lines = [['board', 'section', 'cubicle', 'tier_from_top', 'rating', 'name', 'cable', 'height_mm', 'typ_loss_W'].join(',')];
+      const lines = [['board', 'section', 'cubicle', 'cubicle_width_mm', 'tier_from_top', 'rating', 'name', 'cable', 'height_mm', 'typ_loss_W'].join(',')];
       let cub = 0;
       currentColumns.forEach(c => {
         if (c.kind !== 'module') return;
@@ -1856,7 +1984,7 @@
         c.items.forEach(m => {
           tier++;
           if (!RATINGS[m.type]) return;
-          lines.push([document.getElementById('boardName').value, c.fire ? 'safety' : 'main', cub, tier, m.type, m.feeder || '', m.cable || '', m.h,
+          lines.push([document.getElementById('boardName').value, c.fire ? 'safety' : 'main', cub, colWidth(c), tier, m.type, m.feeder || '', m.cable || '', m.h,
             Math.round(d['wl' + parseInt(m.type, 10)] * d.rdf * d.rdf)].map(csvCell).join(','));
         });
       });
@@ -1874,7 +2002,7 @@
       let totalW = 0; currentColumns.forEach(c => totalW += colWidth(c));
       rect(0, 0, totalW, TOTAL_H, 'OUTLINE');
       rect(0, COL_H, totalW, PLINTH_H, 'OUTLINE');
-      line(0, BUSBAR_H, totalW, BUSBAR_H, 'BUSBAR');
+      if (BUSBAR_H > 0) line(0, BUSBAR_H, totalW, BUSBAR_H, 'BUSBAR');
       let x = 0;
       currentColumns.forEach(c => {
         const w = colWidth(c), cx = x + w / 2;
@@ -1886,6 +2014,15 @@
             text(cx, y + m.h / 2, 50, RATINGS[m.type] ? m.type + (m.feeder ? ' ' + m.feeder : '') : 'SPARE', 'TEXT');
             y += m.h;
           });
+        } else if (c.kind === 'incomingct') {
+          // meter panel, CT chamber, incomer stacked top to bottom
+          const ih = USABLE_H - CT_PANEL_H - CT_CHAMBER_H;
+          rect(x + (w - CT_PANEL_W) / 2, BUSBAR_H, CT_PANEL_W, CT_PANEL_H, 'MODULES');
+          text(cx, BUSBAR_H + CT_PANEL_H / 2, 50, 'CT METER PANEL', 'TEXT');
+          rect(x, BUSBAR_H + CT_PANEL_H, w, CT_CHAMBER_H, 'MODULES');
+          text(cx, BUSBAR_H + CT_PANEL_H + CT_CHAMBER_H / 2, 50, 'CT CHAMBER 3 x ' + ctSpec().ct, 'TEXT');
+          rect(x, BUSBAR_H + CT_PANEL_H + CT_CHAMBER_H, w, ih, 'MODULES');
+          text(cx, BUSBAR_H + CT_PANEL_H + CT_CHAMBER_H + ih / 2, 60, 'INCOMER ' + incomerA + ' A ' + incomerSpec().device, 'TEXT');
         } else {
           text(cx, BUSBAR_H + USABLE_H / 2, 60, ({ cable: 'CABLE ZONE', incomer200: 'MAINS CABLE ZONE', incoming: 'INCOMER ' + incomerA + ' A', ct: 'CT METERING' })[c.kind] || '', 'TEXT');
         }
