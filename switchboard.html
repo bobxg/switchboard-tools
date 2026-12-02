@@ -752,7 +752,6 @@
       }
       // With a safety services section the incomer is the supply isolating device and the
       // general installation gets its own main switch (AS/NZS 3000 cl. 2.3.3.2, 7.2.4.2, Fig 7.2(A))
-      if (fireActive) columns.push({ kind: 'genmain', fire: false, items: [] });
       packModules(mainMods).forEach(c => {
         columns.push(c);
         columns.push({ kind: 'cable', fire: false, items: [] });
@@ -1122,7 +1121,7 @@
       if (fireUnits) {
         add('warn', 'Safety services: confirm main switch arrangement',
           'AS/NZS 3000 <a href="as3000viewer.html#cl-7.2.4.2" target="_blank">cl. 7.2.4.2</a>: their main switches shall be on the supply side of all general main switches, not controlled by any of them, and control only safety services. The ' + incomerA + ' A incomer may stay upstream only as a supply isolating device for authorized persons, e.g. locked on (<a href="as3000viewer.html#cl-7.2.4.2" target="_blank">cl. 7.2.4.2</a> Exception). A separate general installation main switch is then required (<a href="as3000viewer.html#cl-2.3.3.2" target="_blank">cl. 2.3.3.2</a>)' +
-          (currentColumns.some(c => c.kind === 'genmain') ? ' and is drawn, rated as the incomer; mark it MAIN SWITCH GENERAL INSTALLATION (<a href="as3000viewer.html#cl-2.3.3.5" target="_blank">cl. 2.3.3.5</a>).' : ' and is not drawn: press Auto-arrange to add it.'));
+          ' and is not drawn.');
         add(fireUnnamed ? 'warn' : 'ok', fireUnnamed ? fireUnnamed + ' of ' + fireUnits + ' safety services main switch' + (fireUnits > 1 ? 'es' : '') + ' not named' : 'Safety services main switches named',
           '<a href="as3000viewer.html#cl-7.2.4.4" target="_blank">cl. 7.2.4.4</a>: mark each MAIN SWITCH with the equipment it controls and IN THE EVENT OF FIRE, DO NOT SWITCH OFF. One main switch per type of service (<a href="as3000viewer.html#cl-7.2.4.1" target="_blank">cl. 7.2.4.1</a>). Double-click a unit to name it.');
         add('warn', 'Metal partition between safety services and general switchgear',
@@ -1524,7 +1523,7 @@
         const sz = cfg.sizes || { h800: 1000, h630: 600, h400: 400, h250: 200, cableW: 400 };
         ['h800', 'h630', 'h400', 'h250', 'cableW'].forEach(id => { if (sz[id]) document.getElementById(id).value = sz[id]; });
         readIncomer(); readSizes();
-        currentColumns = cfg.columns.map(c => ({
+        currentColumns = cfg.columns.filter(c => c.kind !== 'genmain').map(c => ({
           kind: c.kind, fire: !!c.fire,
           items: (c.items || []).map(m => ({ type: m.type, h: m.h, feeder: m.feeder || '', cable: m.cable || '' }))
         }));
