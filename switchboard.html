@@ -676,7 +676,7 @@
     function colWidth(col) {
       if (col.kind === 'cable') return CABLE_W;
       if (col.kind === 'incomer200') return incomerSpec().cableW;   // mains cable zone (kind name kept for old saves)
-      if (col.kind === 'incoming' || col.kind === 'genmain') return incomerSpec().w;
+      if (col.kind === 'incoming') return incomerSpec().w;
       if (col.kind === 'ct') return ctSpec().w;
       return MOD_W;
     }
@@ -949,13 +949,9 @@
       parts.push('<rect class="sb-sheet" x="' + viewX + '" y="' + viewY + '" width="' + viewW + '" height="' + viewH + '"/>');
 
       // section brackets
-      const hasGenMain = currentColumns.some(c => c.kind === 'genmain');
       const fireW = currentColumns.filter(c => c.fire).reduce((s, c) => s + colWidth(c), 0);
       if (fireW > 0) parts.push(sectionLabel(0, fireW, 'SAFETY SERVICES', true));
-      let genX = fireW;
-      currentColumns.reduce((xx, c) => { if (c.kind === 'genmain') genX = xx; return xx + colWidth(c); }, 0);
-      if (hasGenMain) parts.push(sectionLabel(fireW, genX, 'SUPPLY', false));
-      if (fireW > 0 && totalW > genX) parts.push(sectionLabel(genX, totalW, 'GENERAL INSTALLATION', false));
+      if (fireW > 0 && totalW > fireW) parts.push(sectionLabel(fireW, totalW, 'GENERAL INSTALLATION', false));
 
       // columns
       let x = 0;
@@ -973,24 +969,11 @@
         } else if (col.kind === 'incoming') {
           parts.push(busbarBlock(x, w, 'BUSBAR ' + w + '&#215;400'));
           const cy = BUSBAR_H + USABLE_H / 2;
-          const isolator = hasGenMain;   // incomer becomes the supply isolating device
           parts.push('<g class="sb-incoming"><rect class="box" x="' + x + '" y="' + BUSBAR_H + '" width="' + w + '" height="' + USABLE_H + '"/>' +
             '<text class="big" x="' + (x + w / 2) + '" y="' + (cy - 170) + '" font-size="96">INCOMING</text>' +
             '<text class="big" x="' + (x + w / 2) + '" y="' + (cy - 50) + '" font-size="96">SECTION</text>' +
             '<text class="big" x="' + (x + w / 2) + '" y="' + (cy + 80) + '" font-size="84">' + incomerA + ' A ' + incomerSpec().device + '</text>' +
-            '<text class="mdims" x="' + (x + w / 2) + '" y="' + (cy + 190) + '" font-size="52">' + w + ' &#215; 1800</text>' +
-            (isolator ? '<text class="mdims" x="' + (x + w / 2) + '" y="' + (cy + 300) + '" font-size="40">SUPPLY ISOLATING DEVICE</text>' +
-                        '<text class="mdims" x="' + (x + w / 2) + '" y="' + (cy + 360) + '" font-size="40">LOCKED ON &#183; AUTHORIZED PERSONS</text>' : '') +
-            '</g>');
-        } else if (col.kind === 'genmain') {
-          parts.push(busbarBlock(x, w, 'BUSBAR ' + w + '&#215;400'));
-          const cy = BUSBAR_H + USABLE_H / 2;
-          parts.push('<g class="sb-incoming"><rect class="box" x="' + x + '" y="' + BUSBAR_H + '" width="' + w + '" height="' + USABLE_H + '"/>' +
-            '<text class="big" x="' + (x + w / 2) + '" y="' + (cy - 170) + '" font-size="96">MAIN</text>' +
-            '<text class="big" x="' + (x + w / 2) + '" y="' + (cy - 50) + '" font-size="96">SWITCH</text>' +
-            '<text class="big" x="' + (x + w / 2) + '" y="' + (cy + 70) + '" font-size="64">GENERAL</text>' +
-            '<text class="big" x="' + (x + w / 2) + '" y="' + (cy + 150) + '" font-size="64">INSTALLATION</text>' +
-            '<text class="mdims" x="' + (x + w / 2) + '" y="' + (cy + 250) + '" font-size="52">' + incomerA + ' A ' + incomerSpec().device + ' &#183; ' + w + ' &#215; 1800</text></g>');
+            '<text class="mdims" x="' + (x + w / 2) + '" y="' + (cy + 190) + '" font-size="52">' + w + ' &#215; 1800</text></g>');
         } else if (col.kind === 'ct') {
           parts.push(busbarBlock(x, w, 'BUSBAR ' + w + '&#215;400'));
           const cx = x + w / 2;
@@ -1646,7 +1629,7 @@
         const w = colWidth(c);
         let loss = 0, devKg = 0;
         if (c.kind === 'module') c.items.forEach(m => { if (RATINGS[m.type]) { loss += d['wl' + parseInt(m.type, 10)] * rdf * rdf; devKg += DEV_KG[m.type]; } });
-        else if (c.kind === 'incoming' || c.kind === 'genmain') { loss += incomerLossN(d) * f * f; devKg += incomerKg(); }
+        else if (c.kind === 'incoming') { loss += incomerLossN(d) * f * f; devKg += incomerKg(); }
         else if (c.kind === 'ct') devKg += 15;
         loss += busW * w / (totalW || 1);
         // 2 mm steel: front + rear + top + base + one side panel per section (+1 end side at the run end)
@@ -1663,7 +1646,7 @@
       return { d: d, sum: sum, n: n, rdf: rdf, iLoad: iLoad, csa: csa, busW: busW, cols: cols, totLoss: totLoss, totKg: totKg, air: air };
     }
 
-    const KIND_NAME = { module: 'Feeders', cable: 'Cable zone', incomer200: 'Mains cable', incoming: 'Incomer', genmain: 'Gen. main sw', ct: 'CT metering' };
+    const KIND_NAME = { module: 'Feeders', cable: 'Cable zone', incomer200: 'Mains cable', incoming: 'Incomer', ct: 'CT metering' };
 
     function sbAfterRender(totalW) {
       const A = sbAnalysis(totalW), d = A.d;
@@ -1904,7 +1887,7 @@
             y += m.h;
           });
         } else {
-          text(cx, BUSBAR_H + USABLE_H / 2, 60, ({ cable: 'CABLE ZONE', incomer200: 'MAINS CABLE ZONE', incoming: 'INCOMER ' + incomerA + ' A', genmain: 'MAIN SWITCH GEN', ct: 'CT METERING' })[c.kind] || '', 'TEXT');
+          text(cx, BUSBAR_H + USABLE_H / 2, 60, ({ cable: 'CABLE ZONE', incomer200: 'MAINS CABLE ZONE', incoming: 'INCOMER ' + incomerA + ' A', ct: 'CT METERING' })[c.kind] || '', 'TEXT');
         }
         x += w;
       });
