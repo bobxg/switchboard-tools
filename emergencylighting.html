@@ -17,6 +17,8 @@
     .reference-table th, .reference-table td { border-bottom: 1px solid var(--border-light); padding: 10px; text-align: left; }
     .reference-table th { background: var(--bg-table-header); color: white; font-weight: 600; border-bottom: none; }
     .reference-table tr:nth-child(even) { background: var(--bg-table-stripe); }
+    .calc-container .input-group { min-width: 0; }
+    .calc-container select, .calc-container input { max-width: 100%; min-width: 0; }
     .note-text { font-size: 0.9em; color: var(--text-secondary); margin: 8px 0 0 0; }
   </style>
 </head>
@@ -89,6 +91,18 @@
         </div>
       </div>
 
+      <div class="input-row" id="tabOverrideRow">
+        <div class="input-group">
+          <label for="ovrSpacing">Tabulated max spacing S (m) - optional override:</label>
+          <input type="number" id="ovrSpacing" min="0" step="0.1" placeholder="from AS/NZS 2293.1 / mfr table">
+        </div>
+        <div class="input-group">
+          <label for="ovrWall">Tabulated max distance to end wall (m) - optional:</label>
+          <input type="number" id="ovrWall" min="0" step="0.1" placeholder="default S/2">
+        </div>
+      </div>
+      <p class="note-text">The built-in classification table is a generic indicative set, not a reproduction of the AS/NZS 2293.1 tables (copyright). For a compliant design enter the spacing and wall distance read from AS/NZS 2293.1 (spacing tables for the luminaire classification, lux level and mounting height) or the manufacturer's classified spacing data. Overrides are used directly with no lux adjustment.</p>
+
       <button class="btn btn-primary" onclick="calculateSpacing()" style="width: 100%; padding: 14px; font-size: 1.1em; margin-top: 10px;">Calculate Spacing</button>
       <button class="btn-export" onclick="exportEmergencyResult()">Export CSV</button>
 
@@ -106,6 +120,170 @@
           <p id="calcMethod" style="margin: 8px 0 0 0;">-</p>
         </div>
       </div>
+    </div>
+
+    <div class="calc-section" id="layoutSection">
+      <h2>Corridor / Room Layout &amp; Luminaire Count</h2>
+      <p class="note-text">Uses the max spacing S and end-wall distance from the calculator above (or its overrides). Count along a run: N = ceil((L - 2&middot;w) / S) + 1, then evenly spaced. Rooms use a grid with the same S in both directions unless a transverse spacing is entered.</p>
+      <div class="input-row three">
+        <div class="input-group">
+          <label for="layType">Space type:</label>
+          <select id="layType"><option value="corridor">Corridor (single line)</option><option value="room">Room / open area (grid)</option></select>
+        </div>
+        <div class="input-group">
+          <label for="layLen">Length (m):</label>
+          <input type="number" id="layLen" value="40" min="0.5" step="0.5">
+        </div>
+        <div class="input-group">
+          <label for="layWid">Width (m) (room only):</label>
+          <input type="number" id="layWid" value="12" min="0.5" step="0.5">
+        </div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group">
+          <label for="layTrans">Transverse spacing (m) - optional:</label>
+          <input type="number" id="layTrans" min="0" step="0.1" placeholder="default = S">
+        </div>
+        <div class="input-group">
+          <label for="layDoors">Exit doors / final exits:</label>
+          <input type="number" id="layDoors" value="1" min="0" step="1">
+        </div>
+        <div class="input-group">
+          <label for="layStairs">Stairs, direction changes, intersections, level changes:</label>
+          <input type="number" id="layStairs" value="1" min="0" step="1">
+        </div>
+      </div>
+      <div class="result-box">
+        <h3>Layout Result</h3>
+        <div class="result-value" id="layCount">-</div>
+        <div class="result-detail" id="layDetail">-</div>
+        <div id="laySketch" style="overflow-x:auto; margin-top:12px;"></div>
+      </div>
+      <p class="note-text">Additional points: AS/NZS 2293.1 requires coverage at each exit door, each change of direction and intersection, stairs (each flight), changes of floor level, and near fire-fighting equipment / alarm call points. These are added as extra luminaires unless one of the spaced positions already falls there - review on the drawing.</p>
+    </div>
+
+    <div class="calc-section" id="exitSection">
+      <h2>Exit Sign Viewing Distance</h2>
+      <p class="note-text">Maximum viewing distance d = z &times; h, where h is the pictogram (running man) height. z = 200 for internally illuminated (and photoluminescent-free backlit) signs, z = 100 for externally illuminated signs - the distance factors of ISO 3864-1 / EN 1838 on which the AS/NZS 2293.1 sign classification is based. Check the manufacturer's AS/NZS 2293.1 classified viewing distance (marked on the sign) and use it as the override where it differs.</p>
+      <div class="input-row three">
+        <div class="input-group">
+          <label for="exH">Pictogram height h (mm):</label>
+          <input type="number" id="exH" value="150" min="10" step="5">
+        </div>
+        <div class="input-group">
+          <label for="exType">Sign type:</label>
+          <select id="exType"><option value="200">Internally illuminated (z = 200)</option><option value="100">Externally illuminated (z = 100)</option></select>
+        </div>
+        <div class="input-group">
+          <label for="exOvr">Classified viewing distance (m) - optional:</label>
+          <input type="number" id="exOvr" min="0" step="1" placeholder="from sign label">
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="exPath">Longest viewing distance along the route to the sign (m):</label>
+          <input type="number" id="exPath" value="45" min="0" step="1">
+        </div>
+      </div>
+      <div class="result-box">
+        <h3>Max Viewing Distance</h3>
+        <div class="result-value" id="exDist">-</div>
+        <div class="result-detail" id="exDetail">-</div>
+      </div>
+      <div id="exCheck"></div>
+    </div>
+
+    <div class="calc-section" id="battSection">
+      <h2>Battery Duration Check</h2>
+      <p class="note-text">Required capacity C = (P &times; t) / (V &times; &eta;) &times; k<sub>age</sub> &times; k<sub>temp</sub> / DoD. Rated duration 90 min (NCC Spec. 25 / AS/NZS 2293.1), 120 min where required (e.g. staged evacuation / authority requirement). Ageing factor 1.25 is the common end-of-life allowance (capacity falls to 80%). Generic values - check the battery manufacturer's discharge curves.</p>
+      <div class="input-row three">
+        <div class="input-group">
+          <label for="btSys">System:</label>
+          <select id="btSys"><option value="single">Single-point (self-contained) fitting</option><option value="central">Central battery system</option></select>
+        </div>
+        <div class="input-group">
+          <label for="btOp">Operating mode:</label>
+          <select id="btOp"><option value="nm">Non-maintained</option><option value="m">Maintained</option><option value="sm">Sustained (combined)</option></select>
+        </div>
+        <div class="input-group">
+          <label for="btDur">Required duration:</label>
+          <select id="btDur"><option value="90">90 min</option><option value="120">120 min</option></select>
+        </div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group">
+          <label for="btV">Battery nominal voltage (V):</label>
+          <input type="number" id="btV" value="3.6" min="0.1" step="0.1">
+        </div>
+        <div class="input-group">
+          <label for="btAh">Installed capacity (Ah):</label>
+          <input type="number" id="btAh" value="1.5" min="0" step="0.1">
+        </div>
+        <div class="input-group">
+          <label for="btEff">Driver / inverter efficiency &eta;:</label>
+          <input type="number" id="btEff" value="0.85" min="0.1" max="1" step="0.01">
+        </div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group">
+          <label for="btAge">Ageing factor k<sub>age</sub>:</label>
+          <input type="number" id="btAge" value="1.25" min="1" step="0.05">
+        </div>
+        <div class="input-group">
+          <label for="btTemp">Temperature factor k<sub>temp</sub>:</label>
+          <input type="number" id="btTemp" value="1.0" min="1" step="0.05">
+        </div>
+        <div class="input-group">
+          <label for="btDod">Usable depth of discharge (0-1):</label>
+          <input type="number" id="btDod" value="1.0" min="0.1" max="1" step="0.05">
+        </div>
+      </div>
+      <div id="btLoadWrap">
+        <table class="reference-table" id="btLoads">
+          <thead><tr><th>Load (emergency mode)</th><th>W each</th><th>Qty</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <button class="btn" type="button" onclick="addLoadRow()">+ Add load</button>
+      </div>
+      <div class="result-box">
+        <h3>Battery Result</h3>
+        <div class="result-value" id="btRes">-</div>
+        <div class="result-detail" id="btDetail">-</div>
+      </div>
+      <div id="btCheck"></div>
+    </div>
+
+    <div class="calc-section" id="testSection">
+      <h2>AS/NZS 2293.2 Test &amp; Inspection Log</h2>
+      <p class="note-text">Generates a log template for each luminaire / exit sign: 6-monthly inspection and discharge test for the rated duration, plus annual inspection and clean, per AS/NZS 2293.2. Confirm intervals against the edition adopted in your jurisdiction and the building's maintenance schedule (NCC / state essential safety measures regulations).</p>
+      <div class="input-row three">
+        <div class="input-group">
+          <label for="tlCount">Number of luminaires / signs:</label>
+          <input type="number" id="tlCount" value="10" min="1" step="1">
+        </div>
+        <div class="input-group">
+          <label for="tlPrefix">ID prefix:</label>
+          <input type="text" id="tlPrefix" value="EM-">
+        </div>
+        <div class="input-group">
+          <label for="tlStart">First test date:</label>
+          <input type="date" id="tlStart">
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="tlYears">Schedule length (years):</label>
+          <input type="number" id="tlYears" value="2" min="1" max="10" step="1">
+        </div>
+        <div class="input-group">
+          <label>&nbsp;</label>
+          <button class="btn" type="button" onclick="useLayoutCount()">Use count from layout</button>
+        </div>
+      </div>
+      <button class="btn btn-primary" type="button" onclick="buildTestSchedule()" style="width:100%; padding:12px;">Generate Schedule</button>
+      <button class="btn-export" type="button" onclick="exportTestLog()">Export Log CSV</button>
+      <button class="btn-export" type="button" onclick="window.print()">Print / PDF</button>
+      <div id="tlOut" style="overflow-x:auto;"></div>
     </div>
 
     <div class="calc-section">
@@ -248,6 +426,8 @@
       'C63': { 2.1: 11.4, 2.4: 12.0, 2.7: 12.4, 3.0: 12.8, 3.3: 13.2, 3.6: 13.5, 4.0: 13.8, 4.5: 14.1, 5.0: 14.3, 6.0: 14.5 }
     };
 
+    let lastSpacing = 0, lastWall = 0;
+
     function toggleMode() {
       const mode = document.getElementById('calcMode').value;
       const classGroup = document.getElementById('classInputGroup');
@@ -380,7 +560,24 @@
       const corridorWidth = parseFloat(document.getElementById('corridorWidth').value);
       
       let maxSpacing = 0;
+      let usedOverride = false;
       let calcMethodText = '';
+
+      const showError = (msg) => {
+        document.getElementById('results').style.display = 'block';
+        document.getElementById('maxSpacing').textContent = '--';
+        document.getElementById('spacingDetail').textContent = '';
+        document.getElementById('calcMethod').textContent = '';
+        document.getElementById('complianceCheck').innerHTML = '<div class="warning-box"><strong>Input error:</strong> ' + msg + '</div>';
+      };
+      if (!isFinite(mountHeight) || mountHeight <= 0) { showError('Mounting height must be a positive number.'); return; }
+      if (mode === 'lumen') {
+        const lmChk = parseFloat(document.getElementById('lumens').value);
+        const rfChk = parseFloat(document.getElementById('reflectance').value);
+        if (!isFinite(lmChk) || lmChk <= 0) { showError('Luminaire output (lm) must be a positive number.'); return; }
+        if (!isFinite(corridorWidth) || corridorWidth <= 0) { showError('Width must be a positive number.'); return; }
+        if (!isFinite(rfChk) || rfChk < 0 || rfChk > 1) { showError('Reflectance must be between 0 and 1.'); return; }
+      }
 
       // Determine required lux based on area type
       let requiredLux;
@@ -392,7 +589,7 @@
           break;
         case 'open':
           requiredLux = 1.0;
-          areaName = 'Open Areas > 60m&sup2; (anti-panic)';
+          areaName = 'Open Areas > 60m\u00b2 (anti-panic)';
           break;
         case 'highrisk':
           requiredLux = 10.0;
@@ -418,11 +615,17 @@
         if (requiredLux === 0.5) luxFactor = 1.25; // Approx wider spacing
         if (requiredLux === 10.0) luxFactor = 0.35; // Much closer spacing
         
-        maxSpacing = baseSpacing * luxFactor;
-        
-        calcMethodText = `Based on AS/NZS 2293 Classification ${classification} at ${mountHeight}m height. ` +
-                         `Base spacing for 1 lux: ${baseSpacing.toFixed(1)}m. ` +
-                         `Adjusted for ${requiredLux} lux (${areaName}).`;
+        const ovr = parseFloat(document.getElementById('ovrSpacing').value);
+        if (isFinite(ovr) && ovr > 0) {
+          maxSpacing = ovr;
+          usedOverride = true;
+          calcMethodText = `Using user-entered tabulated spacing ${ovr.toFixed(1)} m (AS/NZS 2293.1 / manufacturer classified data) for ${classification}, ${areaName}.`;
+        } else {
+          maxSpacing = baseSpacing * luxFactor;
+          calcMethodText = `INDICATIVE ONLY: generic ${classification} spacing at ${mountHeight} m height = ${baseSpacing.toFixed(1)} m (1 lux basis), ` +
+                           `scaled by an approximate factor ${luxFactor} for ${requiredLux} lux (${areaName}). ` +
+                           `Not taken from the AS/NZS 2293.1 tables - enter the tabulated value in the override field for design.`;
+        }
 
       } else {
         // Lumen Method (Existing)
@@ -458,6 +661,10 @@
 
       // Calculate number of luminaires needed for a typical 50m corridor
       const testLength = 50;
+      lastSpacing = maxSpacing;
+      const ovrW = parseFloat(document.getElementById('ovrWall').value);
+      lastWall = (isFinite(ovrW) && ovrW > 0) ? ovrW : maxSpacing / 2;
+      if (typeof calcLayout === 'function') calcLayout();
       const numLuminaires = Math.ceil(testLength / maxSpacing);
       const actualSpacing = testLength / numLuminaires;
 
@@ -474,7 +681,10 @@
       } else if (maxSpacing > 25) {
         complianceHTML = '<div class="warning-box"><strong>Note:</strong> Wide spacing possible. Verify with photometric data and check for obstructions.</div>';
       } else {
-        complianceHTML = '<div class="info-box"><strong>Compliant:</strong> Spacing is within typical range for emergency lighting.</div>';
+        complianceHTML = '<div class="info-box"><strong>Within typical range:</strong> Spacing is in the usual 6-25 m range. This is a sanity check only, not a compliance verification.</div>';
+      }
+      if (mode === 'class' && !usedOverride && (mountHeight < 2.1 || mountHeight > 6)) {
+        complianceHTML += '<div class="warning-box"><strong>Outside table range:</strong> Mounting height ' + mountHeight + ' m is outside the 2.1-6 m range of the built-in table; the end value has been used. Use manufacturer data.</div>';
       }
 
       // Add height warning
@@ -506,6 +716,174 @@
     window.addEventListener('load', () => {
       handleAreaChange();
     });
+
+    // ---------- Layout ----------
+    function calcLayout() {
+      const out = document.getElementById('layCount');
+      if (!out) return;
+      const type = document.getElementById('layType').value;
+      const L = parseFloat(document.getElementById('layLen').value);
+      const W = parseFloat(document.getElementById('layWid').value);
+      const tr = parseFloat(document.getElementById('layTrans').value);
+      const doors = Math.max(0, parseInt(document.getElementById('layDoors').value) || 0);
+      const stairs = Math.max(0, parseInt(document.getElementById('layStairs').value) || 0);
+      const S = lastSpacing, w = Math.min(lastWall, S);
+      const det = document.getElementById('layDetail'), sk = document.getElementById('laySketch');
+      if (!(S > 0) || !(L > 0) || (type === 'room' && !(W > 0))) {
+        out.textContent = '--'; det.textContent = 'Enter a positive length/width and calculate spacing first.'; sk.innerHTML = ''; return;
+      }
+      const runCount = (len, sp, wd) => len <= 2 * wd ? 1 : Math.ceil((len - 2 * wd) / sp) + 1;
+      const nx = runCount(L, S, w);
+      const St = (isFinite(tr) && tr > 0) ? tr : S;
+      const wt = Math.min(St / 2, w);
+      const ny = type === 'room' ? runCount(W, St, wt) : 1;
+      const base = nx * ny, extra = doors + stairs, total = base + extra;
+      const pos = (len, n, wd) => n === 1 ? [len / 2] : Array.from({length: n}, (_, i) => wd + i * (len - 2 * wd) / (n - 1));
+      const xs = pos(L, nx, Math.min(w, L / 2)), ys = type === 'room' ? pos(W, ny, Math.min(wt, W / 2)) : [0];
+      const actSx = nx > 1 ? (xs[1] - xs[0]) : 0, actSy = ny > 1 ? (ys[1] - ys[0]) : 0;
+      out.textContent = total + ' luminaires';
+      det.textContent = `${nx}${type === 'room' ? ' x ' + ny : ''} spaced = ${base}, + ${extra} at doors/stairs/direction changes. ` +
+        `Spacing ${actSx.toFixed(1)} m${type === 'room' ? ' x ' + actSy.toFixed(1) + ' m' : ''} (max ${S.toFixed(1)} m), end-wall ${xs[0].toFixed(1)} m (max ${w.toFixed(1)} m).`;
+      lastLayoutCount = total;
+      // sketch
+      const Wd = type === 'room' ? W : Math.max(L / 15, 1);
+      const vbW = 600, sc = vbW / L, vbH = Math.max(40, Math.min(400, Wd * sc));
+      const sy = vbH / Wd;
+      let svg = `<svg viewBox="-10 -10 ${vbW + 20} ${vbH + 30}" style="width:100%; max-width:620px; height:auto;" role="img" aria-label="Layout sketch">`;
+      svg += `<rect x="0" y="0" width="${vbW}" height="${vbH}" fill="none" stroke="currentColor" stroke-width="1.5"/>`;
+      ys.forEach(y => xs.forEach(x => {
+        const cy = type === 'room' ? y * sy : vbH / 2;
+        svg += `<circle cx="${(x * sc).toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="var(--accent)"/>`;
+      }));
+      svg += `<text x="0" y="${vbH + 16}" font-size="12" fill="currentColor">${L} m${type === 'room' ? ' x ' + W + ' m' : ''} - extra points (doors/stairs) not drawn</text></svg>`;
+      sk.innerHTML = svg;
+    }
+    let lastLayoutCount = 0;
+
+    // ---------- Exit sign ----------
+    function calcExit() {
+      const h = parseFloat(document.getElementById('exH').value);
+      const z = parseFloat(document.getElementById('exType').value);
+      const ovr = parseFloat(document.getElementById('exOvr').value);
+      const path = parseFloat(document.getElementById('exPath').value);
+      const chk = document.getElementById('exCheck');
+      if (!(h > 0)) { document.getElementById('exDist').textContent = '--'; chk.innerHTML = '<div class="warning-box"><strong>Input error:</strong> Pictogram height must be positive.</div>'; return; }
+      const dCalc = z * h / 1000;
+      const d = (isFinite(ovr) && ovr > 0) ? ovr : dCalc;
+      document.getElementById('exDist').textContent = d.toFixed(1) + ' m';
+      document.getElementById('exDetail').textContent = (isFinite(ovr) && ovr > 0)
+        ? `Using classified distance ${ovr} m (calculated z x h = ${dCalc.toFixed(1)} m).`
+        : `d = ${z} x ${h} mm = ${dCalc.toFixed(1)} m`;
+      if (isFinite(path) && path > 0) {
+        if (path <= d) chk.innerHTML = `<div class="info-box"><strong>OK:</strong> ${path} m viewing distance is within ${d.toFixed(1)} m.</div>`;
+        else {
+          const n = Math.ceil(path / d);
+          chk.innerHTML = `<div class="warning-box"><strong>More signs needed:</strong> ${path} m exceeds ${d.toFixed(1)} m. Use a larger sign, or ${n} signs/directional signs along the route (max ${d.toFixed(1)} m between each viewing point and its sign).</div>`;
+        }
+      } else chk.innerHTML = '';
+    }
+
+    // ---------- Battery ----------
+    function addLoadRow(name, w, q) {
+      const tb = document.querySelector('#btLoads tbody');
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td><input type="text" class="bl-n" style="width:100%"></td><td><input type="number" class="bl-w" min="0" step="0.1" style="width:80px"></td><td><input type="number" class="bl-q" min="0" step="1" style="width:60px"></td><td><button class="btn" type="button" aria-label="Remove">&times;</button></td>';
+      tr.querySelector('.bl-n').value = name || 'LED emergency luminaire';
+      tr.querySelector('.bl-w').value = w != null ? w : 3;
+      tr.querySelector('.bl-q').value = q != null ? q : 1;
+      tr.querySelector('button').onclick = () => { tr.remove(); calcBattery(); };
+      tr.querySelectorAll('input').forEach(i => i.addEventListener('input', calcBattery));
+      tb.appendChild(tr);
+      calcBattery();
+    }
+    function calcBattery() {
+      const sys = document.getElementById('btSys').value;
+      const t = parseFloat(document.getElementById('btDur').value) / 60;
+      const V = parseFloat(document.getElementById('btV').value);
+      const Ah = parseFloat(document.getElementById('btAh').value);
+      const eff = parseFloat(document.getElementById('btEff').value);
+      const ka = parseFloat(document.getElementById('btAge').value);
+      const kt = parseFloat(document.getElementById('btTemp').value);
+      const dod = parseFloat(document.getElementById('btDod').value);
+      const chk = document.getElementById('btCheck');
+      let P = 0;
+      document.querySelectorAll('#btLoads tbody tr').forEach(tr => {
+        const w = parseFloat(tr.querySelector('.bl-w').value), q = parseFloat(tr.querySelector('.bl-q').value);
+        if (w > 0 && q > 0) P += w * q;
+      });
+      if (!(V > 0) || !(eff > 0 && eff <= 1) || !(ka >= 1) || !(kt >= 1) || !(dod > 0 && dod <= 1) || !(P > 0)) {
+        document.getElementById('btRes').textContent = '--';
+        document.getElementById('btDetail').textContent = '';
+        chk.innerHTML = '<div class="warning-box"><strong>Input error:</strong> Check voltage, efficiency (0-1), factors (&ge; 1), DoD (0-1) and that the load list totals more than 0 W.</div>';
+        return;
+      }
+      const I = P / (V * eff);
+      const Creq = I * t * ka * kt / dod;
+      const runtime = Ah > 0 ? (Ah * dod / (ka * kt)) / I * 60 : 0;
+      document.getElementById('btRes').textContent = Creq.toFixed(2) + ' Ah required';
+      document.getElementById('btDetail').textContent = `Load ${P.toFixed(1)} W, discharge current ${I.toFixed(2)} A at ${V} V. ` +
+        `End-of-life runtime of installed ${Ah || 0} Ah: ${runtime.toFixed(0)} min.`;
+      const op = document.getElementById('btOp').value;
+      let h = '';
+      if (Ah > 0 && Ah >= Creq) h += `<div class="info-box"><strong>Adequate:</strong> ${Ah} Ah &ge; ${Creq.toFixed(2)} Ah for ${t * 60} min including ageing.</div>`;
+      else h += `<div class="warning-box"><strong>Insufficient:</strong> installed ${Ah || 0} Ah &lt; ${Creq.toFixed(2)} Ah required for ${t * 60} min.</div>`;
+      if (op !== 'nm') h += '<div class="warning-box"><strong>Maintained / sustained:</strong> the lamp runs from mains normally; battery load is the emergency-mode power only (enter emergency-mode W, which is often lower than mains-mode W).</div>';
+      if (sys === 'central') h += '<div class="warning-box"><strong>Central system:</strong> also allow for cable volt drop to the furthest fitting at end-of-discharge voltage, and the system charger recharge time (AS/NZS 2293.1 requires recharge within 24 h).</div>';
+      chk.innerHTML = h;
+    }
+    function battPreset() {
+      const central = document.getElementById('btSys').value === 'central';
+      document.getElementById('btLoadWrap').style.display = '';
+      if (central) { document.getElementById('btV').value = 24; document.getElementById('btAh').value = 40; document.getElementById('btEff').value = 0.9; }
+      else { document.getElementById('btV').value = 3.6; document.getElementById('btAh').value = 1.5; document.getElementById('btEff').value = 0.85; }
+      document.querySelector('#btLoads tbody').innerHTML = '';
+      if (central) { addLoadRow('LED emergency luminaire', 3, 20); addLoadRow('Exit sign', 2, 8); }
+      else addLoadRow('LED emergency luminaire', 3, 1);
+    }
+
+    // ---------- Test log ----------
+    let testRows = [];
+    function useLayoutCount() {
+      if (lastLayoutCount > 0) { document.getElementById('tlCount').value = lastLayoutCount; buildTestSchedule(); }
+      else OmniToast.show('Calculate a layout first', 'warn');
+    }
+    function addMonths(d, m) { const r = new Date(d.getTime()); const day = r.getDate(); r.setDate(1); r.setMonth(r.getMonth() + m); r.setDate(Math.min(day, new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate())); return r; }
+    function fmtDate(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function buildTestSchedule() {
+      const n = parseInt(document.getElementById('tlCount').value);
+      const yrs = parseInt(document.getElementById('tlYears').value);
+      const pre = document.getElementById('tlPrefix').value || '';
+      const sv = document.getElementById('tlStart').value;
+      const out = document.getElementById('tlOut');
+      if (!(n > 0 && n <= 2000) || !(yrs >= 1 && yrs <= 10) || !sv) { out.innerHTML = '<div class="warning-box"><strong>Input error:</strong> Enter 1-2000 luminaires, 1-10 years and a start date.</div>'; testRows = []; return; }
+      const start = new Date(sv + 'T00:00:00');
+      const dur = document.getElementById('btDur') ? document.getElementById('btDur').value : '90';
+      const events = [];
+      for (let k = 0; k < yrs * 2; k++) {
+        const d = addMonths(start, 6 * k);
+        events.push([fmtDate(d), `6-monthly inspection + ${dur} min discharge test` + (k % 2 === 1 ? ' + annual clean/inspection' : '')]);
+      }
+      testRows = [];
+      events.forEach(e => { for (let i = 1; i <= n; i++) testRows.push([e[0], pre + String(i).padStart(3, '0'), e[1], '', '', '', '', '']); });
+      let h = `<p class="note-text">${events.length} test events x ${n} items = ${testRows.length} log rows. Summary:</p><table class="reference-table"><thead><tr><th>Due date</th><th>Activity</th><th>Items</th></tr></thead><tbody>`;
+      events.forEach(e => { h += `<tr><td>${e[0]}</td><td>${e[1]}</td><td>${n}</td></tr>`; });
+      out.innerHTML = h + '</tbody></table>';
+    }
+    function exportTestLog() {
+      if (!testRows.length) buildTestSchedule();
+      if (!testRows.length) { OmniToast.show('Generate the schedule first', 'warn'); return; }
+      OmniExport.toCSV(['Due date', 'Luminaire ID', 'Activity', 'Date tested', 'Duration achieved (min)', 'Pass/Fail', 'Defect / action', 'Tester'], testRows, 'emergency-test-log');
+    }
+
+    ['layType','layLen','layWid','layTrans','layDoors','layStairs'].forEach(id => ['input','change'].forEach(ev => document.getElementById(id).addEventListener(ev, calcLayout)));
+    ['exH','exType','exOvr','exPath'].forEach(id => ['input','change'].forEach(ev => document.getElementById(id).addEventListener(ev, calcExit)));
+    ['btOp','btDur','btV','btAh','btEff','btAge','btTemp','btDod'].forEach(id => ['input','change'].forEach(ev => document.getElementById(id).addEventListener(ev, calcBattery)));
+    // Presets only on a real user change; a saved-form Load dispatches synthetic change events and must not overwrite restored V/Ah/eff
+    document.getElementById('btSys').addEventListener('change', e => { if (e.isTrusted) battPreset(); else calcBattery(); });
+    document.getElementById('ovrSpacing').addEventListener('change', calculateSpacing);
+    document.getElementById('ovrWall').addEventListener('change', calculateSpacing);
+    document.getElementById('tlStart').value = fmtDate(new Date());
+    window.addEventListener('load', () => { calcExit(); battPreset(); buildTestSchedule(); });
     function exportEmergencyResult() {
       var rs = document.getElementById('results');
       if (!rs || rs.style.display === 'none') { OmniToast.show('Calculate first', 'warn'); return; }

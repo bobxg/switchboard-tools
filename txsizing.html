@@ -8,6 +8,10 @@
   <style>
     .input-row.four { grid-template-columns: 1fr 1fr 1fr 1fr; }
         .result-value.small { font-size: 1.3em; }
+        .ls-table input, .ls-table select { width: 100%; min-width: 60px; box-sizing: border-box; }
+        .ls-table td { padding: 4px; }
+        .note-text { font-size: 0.9em; color: var(--text-secondary); }
+        details.tx-sec > summary { cursor: pointer; font-weight: 600; margin: 8px 0; }
         @media (max-width: 768px) { .input-row, .input-row.three, .input-row.four { grid-template-columns: 1fr; } }
         @media print { .top-tabs, .calc-button { display: none !important; } .result-box { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
   </style>
@@ -16,10 +20,29 @@
   <div class="top-tabs"></div>
   <div class="main-content">
     <h1>Transformer Sizing Calculator</h1>
-    <p>Size distribution transformers per <strong>AS 2374 series</strong> and <strong>AS/NZS 60076</strong>. Includes losses estimation, impedance parameters, and fault current contribution.</p>
+    <p>Size distribution transformers per <strong>AS 2374 series</strong> and <strong>AS/NZS 60076</strong>. Includes load schedule input, losses and MEPS check, loss capitalisation, impedance, fault level with HV source, voltage regulation and tap selection, HV protection and LV main switch / cable guidance.</p>
 
     <div class="calc-section">
-      <h2>Load & Transformer Parameters</h2>
+      <h2>Load Schedule (optional)</h2>
+      <div class="info-box">Enter loads by category with per-category diversity, or import the Calculation 2 item list saved by the <a href="maxdemand.html">Maximum Demand</a> tool in this browser. <strong>Use schedule total</strong> puts the diversified kVA into Total Connected Load and sets the overall diversity factor to 1.</div>
+      <div style="overflow-x:auto;"><table class="ref-table ls-table">
+        <thead><tr><th>Description</th><th>Category</th><th>kW</th><th>PF</th><th>Qty</th><th>kVA</th><th></th></tr></thead>
+        <tbody id="lsBody"></tbody>
+      </table></div>
+      <div class="btn-row">
+        <button class="btn-export" type="button" onclick="lsAdd()">Add load</button>
+        <button class="btn-export" type="button" onclick="lsImportMD()">Import from Max Demand</button>
+        <button class="btn-export" type="button" onclick="lsUse()">Use schedule total</button>
+      </div>
+      <details class="tx-sec"><summary>Category diversity factors (editable)</summary>
+        <div class="input-row three" id="lsDivRow"></div>
+        <p class="note-text">Defaults are generic engineering-judgement values, not AS/NZS 3000 Appendix C figures. Use the Maximum Demand tool for a clause-based assessment.</p>
+      </details>
+      <div id="lsSummary" class="note-text"></div>
+    </div>
+
+    <div class="calc-section">
+      <h2>Load &amp; Transformer Parameters</h2>
       <div class="info-box"><strong>AS 2374.1:</strong> Power transformers &mdash; General. Standard kVA ratings: 100, 160, 200, 250, 315, 400, 500, 630, 750, 800, 1000, 1250, 1500, 1600, 2000, 2500 kVA.</div>
 
       <div class="input-row three">
@@ -37,8 +60,52 @@
         <div class="input-group"><label for="ambientTemp">Ambient Temperature (&deg;C)</label><input type="number" id="ambientTemp" value="40" min="20" max="55" /></div>
         <div class="input-group"><label for="txImpedance">Impedance (%Zk) &mdash; leave 0 for auto</label><input type="number" id="txImpedance" value="0" min="0" max="15" step="0.1" /></div>
       </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="afUplift">AF fan uplift (&times; AN rating)</label><input type="number" id="afUplift" value="1.3" min="1" max="1.6" step="0.05" /></div>
+        <div class="input-group"><label for="nllOverride">No-load loss override (W) &mdash; 0 = typical</label><input type="number" id="nllOverride" value="0" min="0" /></div>
+        <div class="input-group"><label for="llOverride">Load loss override (W) &mdash; 0 = typical</label><input type="number" id="llOverride" value="0" min="0" /></div>
+      </div>
+
+      <details class="tx-sec" open><summary>HV source fault level (IEC 60909)</summary>
+        <div class="input-row three">
+          <div class="input-group"><label for="srcMode">Source fault level given as</label><select id="srcMode"><option value="mva" selected>MVA</option><option value="ka">kA at primary voltage</option><option value="inf">Infinite bus (ignore)</option></select></div>
+          <div class="input-group"><label for="srcLevel">HV fault level (MVA or kA)</label><input type="number" id="srcLevel" value="250" min="0" step="any" /></div>
+          <div class="input-group"><label for="srcXR">Source X/R ratio</label><input type="number" id="srcXR" value="10" min="0.5" max="50" step="0.5" /></div>
+        </div>
+        <p class="note-text">Ask the network operator for the maximum (and minimum) 3-phase fault level at the HV point of supply. 250 MVA at 11 kV is a placeholder only.</p>
+      </details>
+
+      <details class="tx-sec"><summary>Regulation &amp; tap inputs</summary>
+        <div class="input-row three">
+          <div class="input-group"><label for="hvActual">Actual HV supply voltage (% of nominal)</label><input type="number" id="hvActual" value="100" min="90" max="110" step="0.5" /></div>
+          <div class="input-group"><label for="lvTarget">Target LV voltage at TX terminals on load (V, L-L)</label><input type="number" id="lvTarget" value="415" min="200" max="460" /></div>
+          <div class="input-group"><label for="tapSet">Available off-load taps</label><select id="tapSet"><option value="2.5x2" selected>&plusmn;2.5%, &plusmn;5% (5 positions)</option><option value="2.5x3">&plusmn;2.5% &hellip; &plusmn;7.5% (7 positions)</option></select></div>
+        </div>
+      </details>
+
+      <details class="tx-sec"><summary>Loss capitalisation inputs</summary>
+        <div class="input-row four">
+          <div class="input-group"><label for="energyPrice">Energy price ($/kWh)</label><input type="number" id="energyPrice" value="0.25" min="0" step="0.01" /></div>
+          <div class="input-group"><label for="discRate">Discount rate (%)</label><input type="number" id="discRate" value="7" min="0" max="30" step="0.5" /></div>
+          <div class="input-group"><label for="lifeYrs">Evaluation life (years)</label><input type="number" id="lifeYrs" value="25" min="1" max="60" /></div>
+          <div class="input-group"><label for="loadFactor">Annual load factor (0&ndash;1)</label><input type="number" id="loadFactor" value="0.5" min="0.05" max="1" step="0.05" /></div>
+        </div>
+      </details>
+
+      <details class="tx-sec"><summary>LV main cable inputs</summary>
+        <div class="input-row three">
+          <div class="input-group"><label for="cabDerate">Overall derating factor (grouping, ambient, depth)</label><input type="number" id="cabDerate" value="0.85" min="0.3" max="1" step="0.01" /></div>
+          <div class="input-group"><label for="cabInstall">Installation</label><select id="cabInstall"><option value="tray" selected>Single-core Cu XLPE, trefoil on ladder/tray in air</option><option value="ug">Single-core Cu XLPE, trefoil in underground conduit</option></select></div>
+          <div class="input-group"><label for="cabIzOverride">Iz per run override (A) &mdash; 0 = typical</label><input type="number" id="cabIzOverride" value="0" min="0" /></div>
+        </div>
+      </details>
+
       <button class="calc-button" onclick="calculate()">Size Transformer</button>
       <button class="btn-export" onclick="exportTXResult()">Export TX Result as CSV</button>
+      <div class="btn-row">
+        <button class="btn-export" type="button" onclick="txSaveJSON()">Save JSON</button>
+        <label class="btn-export" style="cursor:pointer;">Load JSON<input type="file" accept=".json,application/json" style="display:none" onchange="txLoadJSON(this)" /></label>
+      </div>
     </div>
 
     <div id="resultSection" style="display:none;">
@@ -49,33 +116,59 @@
           <div class="result-item"><div class="result-label">Selected TX Rating</div><div class="result-value" id="resTX">&mdash;</div></div>
           <div class="result-item"><div class="result-label">Loading (%)</div><div class="result-value" id="resLoading">&mdash;</div></div>
           <div class="result-item"><div class="result-label">%Zk (Impedance)</div><div class="result-value" id="resZ">&mdash;</div></div>
-          <div class="result-item"><div class="result-label">Prospective Fault (kA)</div><div class="result-value" id="resFault">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">LV Fault incl. HV source (kA)</div><div class="result-value" id="resFault">&mdash;</div></div>
           <div class="result-item"><div class="result-label">Secondary FLC (A)</div><div class="result-value" id="resFLC">&mdash;</div></div>
         </div>
       </div>
+
       <div class="calc-section" style="margin-top:24px;">
-        <h2>Estimated Losses & Efficiency</h2>
+        <h2>LV Fault Level</h2>
+        <div class="result-grid" id="faultGrid"></div>
+        <div id="faultNotes"></div>
+      </div>
+
+      <div class="calc-section" style="margin-top:24px;">
+        <h2>Estimated Losses &amp; Efficiency</h2>
         <div class="result-grid" style="color:var(--text-primary);">
           <div class="result-item" style="background:var(--bg-input);"><div class="result-label" style="color:var(--text-secondary);">No-Load Loss (W)</div><div class="result-value small" id="resNLL" style="color:var(--text-primary);">&mdash;</div></div>
           <div class="result-item" style="background:var(--bg-input);"><div class="result-label" style="color:var(--text-secondary);">Load Loss at 100% (W)</div><div class="result-value small" id="resLL" style="color:var(--text-primary);">&mdash;</div></div>
           <div class="result-item" style="background:var(--bg-input);"><div class="result-label" style="color:var(--text-secondary);">Total Losses at Design Load (W)</div><div class="result-value small" id="resTotalLoss" style="color:var(--text-primary);">&mdash;</div></div>
           <div class="result-item" style="background:var(--bg-input);"><div class="result-label" style="color:var(--text-secondary);">Efficiency (%)</div><div class="result-value small" id="resEff" style="color:var(--text-primary);">&mdash;</div></div>
         </div>
+        <div id="mepsOut"></div>
+        <h3>Lifetime loss capitalisation</h3>
+        <div id="capOut"></div>
       </div>
+
+      <div class="calc-section" style="margin-top:24px;">
+        <h2>Voltage Regulation &amp; Tap Selection</h2>
+        <div id="regOut"></div>
+      </div>
+
+      <div class="calc-section" style="margin-top:24px;">
+        <h2>HV Side &mdash; FLC, Inrush &amp; Protection</h2>
+        <div id="hvOut"></div>
+      </div>
+
+      <div class="calc-section" style="margin-top:24px;">
+        <h2>LV Main Switch &amp; Consumer Mains</h2>
+        <div id="lvOut"></div>
+      </div>
+
       <div id="recommendations"></div>
       <div class="calc-section" style="margin-top:24px;">
         <h2>Standard Transformer Ratings Reference</h2>
-        <table class="ref-table">
-          <thead><tr><th>Rating (kVA)</th><th>Typical %Zk (Dry)</th><th>Typical %Zk (Oil)</th><th>NLL (W, est.)</th><th>LL (W, est.)</th><th>Secondary FLC @ 433V (A)</th></tr></thead>
+        <div style="overflow-x:auto;"><table class="ref-table">
+          <thead><tr><th>Rating (kVA)</th><th>Typical %Zk (Dry)</th><th>Typical %Zk (Oil)</th><th id="refNLLh">NLL (W, est.)</th><th id="refLLh">LL (W, est.)</th><th id="refFLCh">Secondary FLC (A)</th></tr></thead>
           <tbody id="refTableBody"></tbody>
-        </table>
+        </table></div>
       </div>
     </div>
   </div>
   <script>
     const stdRatings = [100, 160, 200, 250, 315, 400, 500, 630, 750, 800, 1000, 1250, 1500, 1600, 2000, 2500];
 
-    // Typical impedance values for dry-type transformers (%)
+    // Typical impedance values (%)
     function typicalZ(kva, type) {
       if (type === 'onan') {
         if (kva <= 200) return 4.0;
@@ -92,118 +185,402 @@
       return 6.25;
     }
 
-    // Estimated no-load and load losses
+    // Typical (generic) no-load and load losses, W. Heuristic only, not manufacturer data
+    // and not AS 2374.1.2 table values. Use the override inputs for tendered figures.
     function estLosses(kva, type) {
-      const f = type === 'onan' ? 1 : 1.3; // dry type generally higher losses
-      // Approximate AS 2374.1 loss values (W)
-      const nll = Math.round(kva * (1.5 + kva * 0.0005) * (type === 'onan' ? 1 : 1.3));
-      const ll = Math.round(kva * (5 + kva * 0.002) * (type === 'onan' ? 1 : 1.15));
+      const dry = type !== 'onan';
+      const nll = Math.round(kva * (1.5 + kva * 0.0005) * (dry ? 1.3 : 1));
+      const ll = Math.round(kva * (5 + kva * 0.002) * (dry ? 1.15 : 1));
       return { nll: Math.min(nll, kva*12), ll: Math.min(ll, kva*18) };
     }
 
+    // Indicative MEPS minimum efficiency (%) at 50% load, unity PF — AS 2374.1.2 (GEMS determination).
+    // Values are indicative only: confirm against the current AS 2374.1.2 / GEMS tables (including the
+    // high-efficiency tier) before relying on a pass/fail.
+    const MEPS_OIL = {100:98.28,160:98.40,200:98.47,250:98.53,315:98.60,400:98.68,500:98.75,630:98.82,750:98.86,800:98.88,1000:98.95,1250:99.01,1500:99.06,1600:99.07,2000:99.13,2500:99.20};
+    const MEPS_DRY = {100:97.80,160:98.00,200:98.10,250:98.20,315:98.30,400:98.40,500:98.50,630:98.60,750:98.65,800:98.70,1000:98.80,1250:98.85,1500:98.90,1600:98.92,2000:99.00,2500:99.05};
+
+    const val = id => parseFloat(document.getElementById(id).value);
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+    /* ══ LOAD SCHEDULE ══ */
+    const LS_CATS = { light: 'Lighting', gpo: 'Socket outlets', hvac: 'HVAC', motor: 'Motors / pumps', lift: 'Lifts', kitchen: 'Kitchen / process', ev: 'EV charging', other: 'Other' };
+    let LS_DIV = { light: 0.9, gpo: 0.5, hvac: 0.8, motor: 0.75, lift: 0.6, kitchen: 0.6, ev: 0.8, other: 1.0 };
+    let LS_ITEMS = [];
+    function lsRenderDiv() {
+      document.getElementById('lsDivRow').innerHTML = Object.keys(LS_CATS).map(k =>
+        `<div class="input-group"><label for="lsDiv_${k}">${LS_CATS[k]}</label><input type="number" id="lsDiv_${k}" value="${LS_DIV[k]}" min="0" max="1" step="0.05" onchange="LS_DIV['${k}']=Math.min(1,Math.max(0,parseFloat(this.value)||0));lsSummary();txAutoSave()" /></div>`).join('');
+    }
+    function lsKVA(it) { return it.pf > 0 ? it.kw * it.qty / it.pf : 0; }
+    function lsRender() {
+      const opts = k => Object.keys(LS_CATS).map(c => `<option value="${c}"${c === k ? ' selected' : ''}>${LS_CATS[c]}</option>`).join('');
+      document.getElementById('lsBody').innerHTML = LS_ITEMS.map((it, i) => `<tr>
+        <td><input type="text" value="${esc(it.name)}" onchange="lsSet(${i},'name',this.value)" /></td>
+        <td><select onchange="lsSet(${i},'cat',this.value)">${opts(it.cat)}</select></td>
+        <td><input type="number" min="0" step="any" value="${it.kw}" onchange="lsSet(${i},'kw',this.value)" /></td>
+        <td><input type="number" min="0.1" max="1" step="0.01" value="${it.pf}" onchange="lsSet(${i},'pf',this.value)" /></td>
+        <td><input type="number" min="1" step="1" value="${it.qty}" onchange="lsSet(${i},'qty',this.value)" /></td>
+        <td>${lsKVA(it).toFixed(1)}</td>
+        <td><button type="button" class="btn-export" onclick="lsDel(${i})" aria-label="Remove">&times;</button></td></tr>`).join('') ||
+        '<tr><td colspan="7" class="note-text">No loads entered. The single Total Connected Load figure below is used.</td></tr>';
+      lsSummary();
+    }
+    function lsSet(i, k, v) {
+      const it = LS_ITEMS[i]; if (!it) return;
+      if (k === 'name' || k === 'cat') it[k] = v;
+      else if (k === 'pf') it.pf = Math.min(1, Math.max(0.1, parseFloat(v) || 0.85));
+      else if (k === 'qty') it.qty = Math.max(1, Math.round(parseFloat(v) || 1));
+      else it.kw = Math.max(0, parseFloat(v) || 0);
+      lsRender(); txAutoSave();
+    }
+    function lsAdd() { LS_ITEMS.push({ name: 'Load ' + (LS_ITEMS.length + 1), cat: 'other', kw: 10, pf: 0.85, qty: 1 }); lsRender(); txAutoSave(); }
+    function lsDel(i) { LS_ITEMS.splice(i, 1); lsRender(); txAutoSave(); }
+    function lsTotals() {
+      let conn = 0, div = 0;
+      LS_ITEMS.forEach(it => { const k = lsKVA(it); conn += k; div += k * (LS_DIV[it.cat] ?? 1); });
+      return { conn, div };
+    }
+    function lsSummary() {
+      const t = lsTotals();
+      document.getElementById('lsSummary').innerHTML = LS_ITEMS.length ? `Connected: <strong>${t.conn.toFixed(1)} kVA</strong> &nbsp; After category diversity: <strong>${t.div.toFixed(1)} kVA</strong> (overall ${(t.conn ? t.div / t.conn : 0).toFixed(2)})` : '';
+    }
+    function lsUse() {
+      const t = lsTotals();
+      if (!(t.div > 0)) { OmniToast.show('Add loads to the schedule first', 'warn'); return; }
+      document.getElementById('totalLoadKVA').value = t.div.toFixed(1);
+      document.getElementById('diversityFactor').value = 1;
+      txAutoSave(); calculate();
+    }
+    function lsImportMD() {
+      let st = null;
+      try { st = JSON.parse(localStorage.getItem('omni-maxdemand-project') || 'null'); } catch (e) {}
+      const items = st && Array.isArray(st.c2Items) ? st.c2Items : [];
+      if (!items.length) { OmniToast.show('No Max Demand item list found in this browser. Add items in maxdemand.html Calculation 2 first.', 'warn'); return; }
+      const map = c => { c = String(c || '').toLowerCase();
+        if (/light/.test(c)) return 'light'; if (/socket|gpo|outlet/.test(c)) return 'gpo';
+        if (/hvac|air|heat|cool/.test(c)) return 'hvac'; if (/motor|pump/.test(c)) return 'motor';
+        if (/lift|escal/.test(c)) return 'lift'; if (/cook|kitchen|range|oven|water/.test(c)) return 'kitchen';
+        if (/ev|vehicle/.test(c)) return 'ev'; return 'other'; };
+      items.forEach(it => LS_ITEMS.push({ name: String(it.name || it.cat || 'MD item'), cat: map(it.cat + ' ' + it.name), kw: Math.max(0, parseFloat(it.kw) || 0), pf: Math.min(1, Math.max(0.1, parseFloat(it.pf) || 0.85)), qty: 1 }));
+      lsRender(); txAutoSave();
+      OmniToast.show('Imported ' + items.length + ' loads from Max Demand', 'success');
+    }
+
+    /* ══ SAVE / LOAD ══ */
+    const TX_KEY = 'omni-txsizing-project';
+    function txState() {
+      const inputs = {};
+      document.querySelectorAll('.main-content input, .main-content select').forEach(el => {
+        if (el.id && el.type !== 'file' && !el.id.startsWith('lsDiv_')) inputs[el.id] = el.value;
+      });
+      return { app: 'OMNI Transformer Sizing', version: 1, saved: new Date().toISOString(), inputs, loads: LS_ITEMS, div: LS_DIV };
+    }
+    function txApply(st) {
+      if (!st || typeof st !== 'object' || !st.inputs) throw new Error('Not a Transformer Sizing file');
+      Object.keys(st.inputs).forEach(id => { const el = document.getElementById(id); if (el && el.type !== 'file') el.value = st.inputs[id]; });
+      if (st.div && typeof st.div === 'object') Object.keys(LS_CATS).forEach(k => { const v = parseFloat(st.div[k]); if (v >= 0 && v <= 1) LS_DIV[k] = v; });
+      LS_ITEMS = Array.isArray(st.loads) ? st.loads.filter(it => it && typeof it === 'object').map(it => ({
+        name: String(it.name || ''), cat: LS_CATS[it.cat] ? it.cat : 'other', kw: Math.max(0, parseFloat(it.kw) || 0),
+        pf: Math.min(1, Math.max(0.1, parseFloat(it.pf) || 0.85)), qty: Math.max(1, Math.round(parseFloat(it.qty) || 1)) })) : [];
+      lsRenderDiv(); lsRender();
+    }
+    let txTimer = null;
+    function txAutoSave() { clearTimeout(txTimer); txTimer = setTimeout(() => { try { localStorage.setItem(TX_KEY, JSON.stringify(txState())); } catch (e) {} }, 400); }
+    function txSaveJSON() {
+      const blob = new Blob([JSON.stringify(txState(), null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob); const a = document.createElement('a');
+      a.href = url; a.download = 'transformer-sizing.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    function txLoadJSON(inp) {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => { try { txApply(JSON.parse(rd.result)); txAutoSave(); OmniToast.show('Loaded ' + f.name, 'success'); } catch (e) { OmniToast.show('Could not load: ' + e.message, 'error'); } inp.value = ''; };
+      rd.readAsText(f);
+    }
 
     function exportTXResult() {
       var rb = document.getElementById('resDesign');
-      if (!rb || rb.textContent === '\u2014') { OmniToast.show('Calculate first', 'warn'); return; }
+      if (!rb || rb.textContent === '—') { OmniToast.show('Calculate first', 'warn'); return; }
+      const L = window.TX_LAST || {};
       OmniExport.toCSV(['Parameter','Value'],[
         ['Design Load (kVA)', document.getElementById('resDesign').textContent],
         ['TX Rating (kVA)', document.getElementById('resTX').textContent],
         ['Loading (%)', document.getElementById('resLoading').textContent],
         ['Impedance (%Zk)', document.getElementById('resZ').textContent],
-        ['Fault Level (kA)', document.getElementById('resFault').textContent],
+        ['LV Fault incl. HV source (kA)', document.getElementById('resFault').textContent],
+        ['LV Fault infinite bus (kA)', L.ikInf != null ? L.ikInf.toFixed(1) : ''],
+        ['LV fault X/R', L.xr != null ? L.xr.toFixed(2) : ''],
+        ['Peak fault ip (kA)', L.ip != null ? L.ip.toFixed(1) : ''],
         ['Secondary FLC (A)', document.getElementById('resFLC').textContent],
+        ['Primary FLC (A)', L.iHV != null ? L.iHV.toFixed(1) : ''],
+        ['Suggested HV fuse (A)', L.fuse || ''],
+        ['Voltage regulation at design load (%)', L.reg != null ? L.reg.toFixed(2) : ''],
+        ['Recommended tap (%)', L.tap != null ? L.tap : ''],
+        ['Main switch frame (A)', L.frame || ''],
         ['No-Load Loss (W)', document.getElementById('resNLL').textContent],
         ['Load Loss (W)', document.getElementById('resLL').textContent],
         ['Total Loss (W)', document.getElementById('resTotalLoss').textContent],
         ['Efficiency (%)', document.getElementById('resEff').textContent]
       ], 'transformer-sizing');
     }
+
+    function capacity(kva, type, derate, af) { return kva * derate * (type === 'dry_af' ? af : 1); }
+    function lossesFor(kva, type, useOverride) {
+      const l = estLosses(kva, type);
+      if (useOverride) { const n = val('nllOverride'), ll = val('llOverride'); if (n > 0) l.nll = n; if (ll > 0) l.ll = ll; l.over = n > 0 || ll > 0; }
+      return l;
+    }
+
     function calculate() {
-      const totalLoad = parseFloat(document.getElementById('totalLoadKVA').value);
-      const df = parseFloat(document.getElementById('diversityFactor').value);
-      const growth = parseFloat(document.getElementById('growthFactor').value) / 100;
-      const primaryV = parseFloat(document.getElementById('txVoltage').value);
-      const secV = parseFloat(document.getElementById('secVoltage').value);
+      const totalLoad = val('totalLoadKVA');
+      const df = val('diversityFactor');
+      const growth = val('growthFactor') / 100;
+      const primaryV = val('txVoltage');
+      const secV = val('secVoltage');
+      const threePh = secV > 300;
       const txType = document.getElementById('txType').value;
-      const loadPF = parseFloat(document.getElementById('loadPF').value);
-      const ambTemp = parseFloat(document.getElementById('ambientTemp').value);
-      const userZ = parseFloat(document.getElementById('txImpedance').value);
+      const loadPF = val('loadPF');
+      const ambTemp = val('ambientTemp');
+      const userZ = val('txImpedance');
+      const af = txType === 'dry_af' ? val('afUplift') : 1;
+      const srcMode = document.getElementById('srcMode').value;
+      const srcLevel = val('srcLevel');
+      const srcXR = val('srcXR');
+
+      if (!(totalLoad > 0)) { OmniToast.show('Enter a total connected load greater than 0 kVA', 'warn'); return; }
+      if (!(df > 0 && df <= 1)) { OmniToast.show('Diversity factor must be between 0 and 1', 'warn'); return; }
+      if (!(growth >= 0)) { OmniToast.show('Growth allowance must be 0% or more', 'warn'); return; }
+      if (!(loadPF > 0 && loadPF <= 1)) { OmniToast.show('Power factor must be between 0 and 1', 'warn'); return; }
+      if (isNaN(ambTemp) || ambTemp > 80) { OmniToast.show('Enter a valid ambient temperature', 'warn'); return; }
+      if (userZ < 0) { OmniToast.show('Impedance cannot be negative', 'warn'); return; }
+      if (!(af >= 1 && af <= 2)) { OmniToast.show('AF uplift must be between 1 and 2', 'warn'); return; }
+      if (srcMode !== 'inf' && !(srcLevel > 0)) { OmniToast.show('Enter the HV source fault level, or choose Infinite bus', 'warn'); return; }
+      if (srcMode !== 'inf' && !(srcXR > 0)) { OmniToast.show('Source X/R must be greater than 0', 'warn'); return; }
 
       const designLoad = totalLoad * df * (1 + growth);
 
-      // Temperature derating: dry type derated above 40&deg;C
+      // Temperature derating above 40 °C reference ambient (AS 60076.2 / 60076.11), approx.
       let tempDerate = 1.0;
-      if (txType !== 'onan' && ambTemp > 40) {
-        tempDerate = 1 - (ambTemp - 40) * 0.01; // ~1% per &deg;C above 40
-      } else if (txType === 'onan' && ambTemp > 40) {
-        tempDerate = 1 - (ambTemp - 40) * 0.007;
-      }
+      if (txType !== 'onan' && ambTemp > 40) tempDerate = 1 - (ambTemp - 40) * 0.01;
+      else if (txType === 'onan' && ambTemp > 40) tempDerate = 1 - (ambTemp - 40) * 0.007;
 
-      // Select next standard rating
-      let selectedKVA = stdRatings[stdRatings.length - 1];
-      for (const r of stdRatings) {
-        if (r * tempDerate >= designLoad) { selectedKVA = r; break; }
-      }
+      // Select next standard rating (AF capacity = AN rating × fan uplift)
+      const maxR = stdRatings[stdRatings.length - 1];
+      let selectedKVA = null;
+      for (const r of stdRatings) { if (capacity(r, txType, tempDerate, af) >= designLoad) { selectedKVA = r; break; } }
+      let nParallel = 1;
+      if (selectedKVA === null) { selectedKVA = maxR; nParallel = Math.ceil(designLoad / capacity(maxR, txType, tempDerate, af)); }
 
-      const loading = (designLoad / (selectedKVA * tempDerate) * 100);
+      const cap = capacity(selectedKVA, txType, tempDerate, af);
+      const loading = designLoad / cap * 100;
       const zk = userZ > 0 ? userZ : typicalZ(selectedKVA, txType);
 
-      // Secondary full load current
-      const flc = secV > 300 ? (selectedKVA * 1000) / (secV * Math.sqrt(3)) : (selectedKVA * 1000) / secV;
-
-      // Prospective fault current (symmetrical)
-      const ifault = flc / (zk / 100);
+      // Secondary FLC (AN nameplate rating)
+      const flc = threePh ? (selectedKVA * 1000) / (secV * Math.sqrt(3)) : (selectedKVA * 1000) / secV;
 
       // Losses
-      const losses = estLosses(selectedKVA, txType);
-      const loadFraction = designLoad / selectedKVA;
-      const totalLoss = losses.nll + losses.ll * loadFraction * loadFraction;
+      const losses = lossesFor(selectedKVA, txType, true);
+      const loadFraction = designLoad / nParallel / selectedKVA;   // per unit when paralleled
+      const totalLoss = nParallel * (losses.nll + losses.ll * loadFraction * loadFraction);
       const efficiency = ((designLoad * loadPF * 1000) / (designLoad * loadPF * 1000 + totalLoss) * 100);
 
+      // ── Fault level (per-unit on TX base). TX R from load loss, X from Zk.
+      const rT = losses.ll / (selectedKVA * 1000);            // pu
+      const zT = zk / 100;
+      const xT = Math.sqrt(Math.max(zT * zT - rT * rT, 1e-9));
+      let zS = 0, rS = 0, xS = 0, skMVA = Infinity;
+      if (srcMode !== 'inf') {
+        skMVA = srcMode === 'mva' ? srcLevel : Math.sqrt(3) * (primaryV / 1000) * srcLevel;
+        zS = (selectedKVA / 1000) / skMVA;                     // pu on TX base
+        rS = zS / Math.sqrt(1 + srcXR * srcXR); xS = rS * srcXR;
+      }
+      const rTot = rT + rS, xTot = xT + xS, zTot = Math.hypot(rTot, xTot);
+      const ikInf = flc / zT / 1000;                           // kA, infinite source (existing method)
+      const ik = flc / zTot / 1000;                            // kA, with source
+      const xr = xTot / rTot;
+      const kappa = 1.02 + 0.98 * Math.exp(-3 / xr);            // IEC 60909-0 eq. (55)
+      const ip = kappa * Math.SQRT2 * ik;
+      const ikPar = ik * nParallel;
+
       document.getElementById('resDesign').textContent = designLoad.toFixed(0) + ' kVA';
-      document.getElementById('resTX').textContent = selectedKVA + ' kVA';
-      document.getElementById('resLoading').textContent = loading.toFixed(1) + '%';
+      document.getElementById('resTX').textContent = (nParallel > 1 ? nParallel + ' × ' : '') + selectedKVA + ' kVA';
+      document.getElementById('resLoading').textContent = (nParallel > 1 ? (loading / nParallel).toFixed(1) : loading.toFixed(1)) + '%';
       document.getElementById('resZ').textContent = zk.toFixed(2) + '%';
-      document.getElementById('resFault').textContent = (ifault / 1000).toFixed(1) + ' kA';
+      document.getElementById('resFault').textContent = ik.toFixed(1) + ' kA';
       document.getElementById('resFLC').textContent = flc.toFixed(0) + ' A';
-      document.getElementById('resNLL').textContent = losses.nll.toLocaleString();
-      document.getElementById('resLL').textContent = losses.ll.toLocaleString();
+      document.getElementById('resNLL').textContent = losses.nll.toLocaleString() + (losses.over ? ' (user)' : '');
+      document.getElementById('resLL').textContent = losses.ll.toLocaleString() + (losses.over ? ' (user)' : '');
       document.getElementById('resTotalLoss').textContent = Math.round(totalLoss).toLocaleString();
       document.getElementById('resEff').textContent = efficiency.toFixed(2) + '%';
 
+      const item = (l, v) => `<div class="result-item" style="background:var(--bg-input);"><div class="result-label" style="color:var(--text-secondary);">${l}</div><div class="result-value small" style="color:var(--text-primary);">${v}</div></div>`;
+      document.getElementById('faultGrid').innerHTML =
+        item('Source fault level', srcMode === 'inf' ? 'Infinite' : skMVA.toFixed(0) + ' MVA') +
+        item('Ik" infinite bus (kA)', ikInf.toFixed(1)) +
+        item('Ik" with HV source (kA)', ik.toFixed(1)) +
+        item('X/R at LV bus', xr.toFixed(2)) +
+        item('Peak ip = &kappa;&radic;2&middot;Ik" (kA)', ip.toFixed(1) + ' (&kappa; ' + kappa.toFixed(2) + ')') +
+        item('Total Z (% on TX base)', (zTot * 100).toFixed(2));
+      document.getElementById('faultNotes').innerHTML = `<p class="note-text">Per-unit method on the transformer base: Z<sub>source</sub> = S<sub>TX</sub>/S<sub>k,HV</sub>, split by source X/R; R<sub>TX</sub> = P<sub>LL</sub>/S<sub>TX</sub>, X<sub>TX</sub> = &radic;(Z<sub>k</sub>&sup2; &minus; R<sub>TX</sub>&sup2;). Ik" = I<sub>FLC</sub>/Z<sub>total</sub> (voltage factor c and K<sub>T</sub> correction of IEC 60909-0 not applied). Peak factor &kappa; per IEC 60909-0. Use the infinite-bus value for a conservative equipment rating and the source-inclusive value with the minimum network fault level for protection checks.</p>` +
+        (nParallel > 1 ? `<div class="warn-box"><strong>Parallel transformers:</strong> with ${nParallel} units on a common bus with the bus-tie closed, the LV fault level is about ${ikPar.toFixed(1)} kA.</div>` : '') +
+        (`<p class="note-text"><a href="faultlevel.html" target="_blank">Open the Fault Level tool</a> for downstream cable impedances.</p>`);
+
+      // ── MEPS check and loss capitalisation
+      const mepsTbl = txType === 'onan' ? MEPS_OIL : MEPS_DRY;
+      const eff50 = kva => { const l = lossesFor(kva, txType, kva === selectedKVA); const p = 0.5 * kva * 1000; return p / (p + l.nll + 0.25 * l.ll) * 100; };
+      const e50 = eff50(selectedKVA), mepsMin = mepsTbl[selectedKVA];
+      let meps = `<p class="note-text">Efficiency at 50% load, unity PF: <strong>${e50.toFixed(2)}%</strong>. Indicative MEPS minimum (AS 2374.1.2, ${txType === 'onan' ? 'oil-immersed' : 'dry-type'}): <strong>${mepsMin.toFixed(2)}%</strong>.</p>`;
+      meps += e50 >= mepsMin ? `<div class="pass-box">&#10003; Losses meet the indicative MEPS minimum.</div>`
+        : `<div class="warn-box"><strong>Below indicative MEPS:</strong> the ${losses.over ? 'entered' : 'typical estimated'} losses give an efficiency below the MEPS minimum. Units sold in Australia must comply with AS 2374.1.2 under GEMS; enter tendered NLL/LL figures in the override fields.</div>`;
+      meps += `<p class="note-text">MEPS values here are indicative and must be confirmed against the current AS 2374.1.2 / GEMS determination tables. Typical losses are a generic heuristic, not manufacturer data.</p>`;
+      document.getElementById('mepsOut').innerHTML = meps;
+
+      const price = val('energyPrice'), i = val('discRate') / 100, n = val('lifeYrs'), LF = val('loadFactor');
+      if (price >= 0 && n > 0 && LF > 0 && LF <= 1 && i >= 0) {
+        const pvf = i > 0 ? (1 - Math.pow(1 + i, -n)) / i : n;
+        const LsF = 0.3 * LF + 0.7 * LF * LF;                 // loss factor (Buller–Woodrow approximation)
+        const A = pvf * 8760 * price;                          // $/kW of no-load loss
+        const B = (lf) => A * LsF * lf * lf;                   // $/kW of rated load loss, peak per-unit load lf
+        const idx = stdRatings.indexOf(selectedKVA);
+        const cands = stdRatings.slice(idx, idx + 3);
+        let rows = cands.map(r => {
+          const l = lossesFor(r, txType, r === selectedKVA);
+          const lf = designLoad / nParallel / r;
+          const annual = (l.nll / 1000 * 8760 + l.ll / 1000 * lf * lf * LsF * 8760) * price;
+          const capCost = A * l.nll / 1000 + B(lf) * l.ll / 1000;
+          return `<tr${r === selectedKVA ? ' style="background:var(--bg-info);font-weight:bold;"' : ''}><td>${r}</td><td>${(lf * 100).toFixed(0)}%</td><td>${l.nll.toLocaleString()}</td><td>${l.ll.toLocaleString()}</td><td>$${Math.round(annual).toLocaleString()}</td><td>$${Math.round(capCost).toLocaleString()}</td></tr>`;
+        }).join('');
+        document.getElementById('capOut').innerHTML = `<p class="note-text">A = PVF &times; 8760 &times; c<sub>e</sub> = <strong>$${Math.round(A).toLocaleString()}/kW</strong> (PVF ${pvf.toFixed(2)}); loss factor LsF = 0.3LF + 0.7LF&sup2; = ${LsF.toFixed(3)}; B = A &times; LsF &times; (load/rating)&sup2;. Add each tendered purchase price to the capitalised loss cost to compare total owning cost.</p>
+          <div style="overflow-x:auto;"><table class="ref-table"><thead><tr><th>Rating (kVA)</th><th>Peak loading</th><th>NLL (W)</th><th>LL (W)</th><th>Annual loss cost</th><th>Capitalised loss cost (${n} y)</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      } else {
+        document.getElementById('capOut').innerHTML = '<p class="note-text">Enter valid capitalisation inputs to compare ratings.</p>';
+      }
+
+      // ── Voltage regulation and tap
+      const ur = rT * 100, ux = xT * 100;
+      const nL = designLoad / nParallel / selectedKVA, sinP = Math.sqrt(1 - loadPF * loadPF);
+      const reg = nL * (ur * loadPF + ux * sinP) + Math.pow(nL * (ux * loadPF - ur * sinP), 2) / 200; // AS 60076.1 Annex / IEC 60076-1
+      const regFull = (ur * loadPF + ux * sinP) + Math.pow(ux * loadPF - ur * sinP, 2) / 200;
+      const hvPct = val('hvActual') / 100, target = val('lvTarget');
+      const vSecNom = threePh ? secV : secV * Math.sqrt(3);
+      const step = 2.5, nTaps = document.getElementById('tapSet').value === '2.5x3' ? 3 : 2;
+      let best = null; let tapRows = '';
+      for (let t = -nTaps; t <= nTaps; t++) {
+        const tp = t * step;                                   // +ve tap = more HV turns = lower LV
+        const vNL = vSecNom * hvPct / (1 + tp / 100);
+        const vL = vNL * (1 - reg / 100);
+        const err = Math.abs(vL - target);
+        if (!best || err < best.err - 1e-9) best = { tp, vNL, vL, err };
+        tapRows += `<tr data-tp="${tp}"><td>${tp > 0 ? '+' : ''}${tp.toFixed(1)}%</td><td>${vNL.toFixed(0)}</td><td>${vL.toFixed(0)}</td><td>${(vL / 400 * 100 - 100).toFixed(1)}%</td></tr>`;
+      }
+      tapRows = tapRows.replace(`<tr data-tp="${best.tp}">`, `<tr data-tp="${best.tp}" style="background:var(--bg-info);font-weight:bold;">`);
+      const inBand = v => v <= 440 && v >= 376;
+      document.getElementById('regOut').innerHTML = `<p class="note-text">u<sub>R</sub> = ${ur.toFixed(2)}%, u<sub>X</sub> = ${ux.toFixed(2)}%. Regulation &epsilon; = n(u<sub>R</sub>cos&phi; + u<sub>X</sub>sin&phi;) + n&sup2;(u<sub>X</sub>cos&phi; &minus; u<sub>R</sub>sin&phi;)&sup2;/200 (AS 60076.1 / IEC 60076-1).</p>
+        <div class="result-grid">${item('Regulation at design load', reg.toFixed(2) + '%')}${item('Regulation at full load', regFull.toFixed(2) + '%')}${item('Recommended off-load tap', (best.tp > 0 ? '+' : '') + best.tp.toFixed(1) + '%')}${item('LV on load at that tap', best.vL.toFixed(0) + ' V')}</div>
+        <div style="overflow-x:auto;"><table class="ref-table"><thead><tr><th>HV tap</th><th>LV no-load (V)</th><th>LV at design load (V)</th><th>vs 400 V</th></tr></thead><tbody>${tapRows}</tbody></table></div>
+        ${inBand(best.vL) && inBand(best.vNL) ? '<div class="pass-box">&#10003; LV terminal voltage stays within 400 V +10%/&minus;6% (AS 60038) from no load to design load at the recommended tap. Allow for consumer mains and subcircuit drop (AS/NZS 3000 cl 3.6.2).</div>' : '<div class="warn-box"><strong>Check voltage:</strong> at the recommended tap the LV terminal voltage leaves the 400 V +10%/&minus;6% range (AS 60038) between no load and design load. Discuss HV voltage with the network operator.</div>'}
+        <p class="note-text">A positive tap selects more HV turns and lowers the LV voltage. Change taps only with the transformer de-energised.${!threePh ? ' Single-phase: voltages shown as equivalent 3-phase L-L.' : ''}</p>`;
+
+      // ── HV side
+      const kvaPer = selectedKVA;
+      const iHV = threePh ? kvaPer * 1000 / (Math.sqrt(3) * primaryV) : kvaPer * 1000 / primaryV;
+      const inrushX = txType === 'onan' ? 12 : 10;
+      const iInrush = iHV * inrushX;
+      const throughHV = ik * 1000 * secV / primaryV;          // turns-ratio referral
+      const fuseStd = [6.3, 10, 16, 20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200];
+      const fuse = fuseStd.find(f => f >= 1.5 * iHV) || null;
+      const fuseHi = fuseStd.find(f => f >= 2 * iHV) || null;
+      const pickup = 1.25 * iHV;
+      const inst = Math.max(1.3 * throughHV, 1.2 * iInrush);
+      document.getElementById('hvOut').innerHTML = `<div class="result-grid">
+          ${item('Primary FLC', iHV.toFixed(1) + ' A')}
+          ${item('Magnetising inrush (typ. ' + inrushX + '&times;, ~0.1 s)', iInrush.toFixed(0) + ' A')}
+          ${item('LV fault seen on HV', throughHV.toFixed(0) + ' A')}
+          ${item('Suggested HV fuse (back-up)', fuse ? fuse + ' A' + (fuseHi && fuseHi !== fuse ? ' &ndash; ' + fuseHi + ' A' : '') : 'Use CB + relay')}
+          ${item('51 (IDMT) pickup', '&asymp; ' + pickup.toFixed(0) + ' A (1.25&times;FLC)')}
+          ${item('50 (inst.) setting', '&ge; ' + inst.toFixed(0) + ' A')}
+        </div>
+        <p class="note-text">I<sub>HV</sub> = S/(&radic;3&middot;U<sub>HV</sub>). HV fuse guidance: rated current about 1.5&ndash;2&times; FLC from the IEC 60282-1 (AS 62271.105 for switch-fuse) R10 series; the fuse must not melt at the inrush point (${inrushX}&times;FLC for 0.1 s) and must clear before the transformer through-fault withstand (AS 60076.5: I<sub>k</sub> for 2 s). Relay: IDMT pickup 1.2&ndash;1.5&times;FLC; instantaneous set above both inrush and the reflected LV fault (&times;1.3) so it does not trip for LV faults. Inrush multiples are typical values; confirm against the manufacturer's inrush and damage curves and the network operator's protection requirements. <a href="discrimination.html" target="_blank">Discrimination tool</a>.</p>`;
+
+      // ── LV main switch and consumer mains
+      const frames = [100, 160, 250, 400, 630, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000, 5000, 6300];
+      const iMain = flc * nParallel;
+      const iMainAF = threePh ? cap * 1000 / (Math.sqrt(3) * secV) : cap * 1000 / secV;
+      const iDesign = Math.max(iMain, iMainAF);
+      const frame = frames.find(f => f >= iDesign) || null;
+      const type = frame && frame > 1600 ? 'ACB' : (frame && frame >= 800 ? 'ACB or MCCB' : 'MCCB');
+      const izTyp = document.getElementById('cabInstall').value === 'ug'
+        ? { 120: 300, 150: 335, 185: 380, 240: 440, 300: 495, 400: 560, 500: 630, 630: 700 }
+        : { 120: 345, 150: 395, 185: 450, 240: 530, 300: 610, 400: 700, 500: 790, 630: 890 };
+      const der = val('cabDerate'), izOv = val('cabIzOverride');
+      const iz = iDesign;                                      // AS/NZS 3000 cl 2.5.3.1: IB <= In <= Iz, In set at FLC
+      let cabRows = '', pick = null;
+      Object.keys(izTyp).forEach(s => {
+        const per = (izOv > 0 ? izOv : izTyp[s]) * (der > 0 ? der : 1);
+        const runs = Math.ceil(iz / per);
+        if (!pick || (runs <= 6 && (runs * s) < pick.runs * pick.s)) pick = { s: +s, runs, per };
+        cabRows += `<tr data-s="${s}"><td>${s}</td><td>${per.toFixed(0)}</td><td>${runs}</td><td>${(runs * per).toFixed(0)}</td></tr>`;
+      });
+      cabRows = cabRows.replace(`<tr data-s="${pick.s}">`, `<tr data-s="${pick.s}" style="background:var(--bg-info);font-weight:bold;">`);
+      document.getElementById('lvOut').innerHTML = `<div class="result-grid">
+          ${item('Design current (FLC' + (txType === 'dry_af' ? ', AF rating' : '') + ')', iDesign.toFixed(0) + ' A')}
+          ${item('Main switch frame', frame ? frame + ' A ' + type : 'Exceeds 6300 A &mdash; split board')}
+          ${item('Required Icu/Icw', '&ge; ' + Math.ceil(ik * nParallel) + ' kA (Ipk &ge; ' + Math.ceil(ip * nParallel) + ' kA)')}
+          ${item('Suggested consumer mains', pick.runs + ' &times; ' + pick.s + ' mm&sup2; per phase')}
+        </div>
+        <div style="overflow-x:auto;"><table class="ref-table"><thead><tr><th>Cu XLPE size (mm&sup2;)</th><th>Iz per run, derated (A)</th><th>Parallel runs per phase</th><th>Total Iz (A)</th></tr></thead><tbody>${cabRows}</tbody></table></div>
+        <p class="note-text">Main switch set at or above the TX FLC so the full rating is available; Ib &le; In &le; Iz (AS/NZS 3000 cl 2.5.3.1). Switchboard short-circuit rating per AS/NZS 61439 (Icw for 1 s at the LV fault). Cable Iz values are <strong>indicative typical</strong> figures for the selected arrangement, not AS/NZS 3008.1.1 table values: confirm in the <a href="cablesizing.html?current=${iDesign.toFixed(0)}&voltage=${threePh ? 400 : 230}&phases=${threePh ? 3 : 1}" target="_blank">Cable Sizing tool</a> together with voltage drop and the parallel-cable rules (equal length, same route, cl 3.4.3). Neutral sizing depends on harmonics.</p>`;
+
+      window.TX_LAST = { ikInf, xr, ip, iHV, fuse, reg, tap: best.tp, frame };
+
       // Recommendations
       let rec = '';
-      if (loading > 100) {
-        rec += `<div class="warn-box"><strong>&#9888; Overloaded:</strong> Design load exceeds selected TX rating after derating. Consider next size up (${stdRatings[stdRatings.indexOf(selectedKVA)+1] || 'parallel TX'} kVA) or reduce load.</div>`;
+      const next = stdRatings[stdRatings.indexOf(selectedKVA) + 1];
+      if (nParallel > 1) {
+        rec += `<div class="warn-box"><strong>&#9888; Exceeds largest standard rating:</strong> design load ${designLoad.toFixed(0)} kVA exceeds one ${maxR} kVA unit (${capacity(maxR, txType, tempDerate, af).toFixed(0)} kVA available). Use ${nParallel} &times; ${maxR} kVA in parallel (equal %Zk, vector group and ratio), or split the load across separate substations.</div>`;
       } else if (loading > 85) {
-        rec += `<div class="warn-box"><strong>Caution:</strong> Loading > 85%. Limited capacity for future growth. Consider ${stdRatings[stdRatings.indexOf(selectedKVA)+1] || selectedKVA} kVA.</div>`;
+        rec += `<div class="warn-box"><strong>Caution:</strong> Loading > 85%. Limited capacity for future growth. Consider ${next ? next + ' kVA' : 'a second transformer'}.</div>`;
       } else if (loading < 40) {
         rec += `<div class="info-box"><strong>Note:</strong> TX loading < 40%. Consider down-sizing to reduce no-load losses, or verify growth projection warrants this capacity.</div>`;
       } else {
-        rec += `<div class="pass-box"><strong>&#10003; Suitable selection.</strong> Loading is within recommended 60&ndash;80% range.</div>`;
+        rec += `<div class="pass-box"><strong>&#10003; Suitable selection.</strong> Loading is within the 40&ndash;85% band (60&ndash;80% ideal).</div>`;
+      }
+      if (txType === 'dry_af') {
+        rec += `<div class="info-box"><strong>Forced-air (AF) rating:</strong> capacity taken as ${af}&times; the AN rating (typical 1.25&ndash;1.4; confirm with the manufacturer). Loss of fans reduces capacity to the AN rating, so loading above AN relies on fan monitoring.</div>`;
       }
       if (ambTemp > 40) {
-        rec += `<div class="warn-box"><strong>Temperature Derating Applied:</strong> Ambient ${ambTemp}&deg;C exceeds reference 40&deg;C. Effective TX capacity derated to ${(selectedKVA * tempDerate).toFixed(0)} kVA.</div>`;
+        rec += `<div class="warn-box"><strong>Temperature Derating Applied:</strong> Ambient ${ambTemp}&deg;C exceeds reference 40&deg;C. Effective TX capacity derated to ${cap.toFixed(0)} kVA.</div>`;
       }
-      if (ifault / 1000 > 50) {
-        rec += `<div class="warn-box"><strong>High Fault Level:</strong> Prospective fault current ${(ifault/1000).toFixed(1)} kA exceeds 50 kA. Ensure switchgear rated accordingly per AS/NZS 61439.</div>`;
+      if (ik > 50) {
+        rec += `<div class="warn-box"><strong>High Fault Level:</strong> Prospective fault current ${ik.toFixed(1)} kA exceeds 50 kA. Ensure switchgear rated accordingly per AS/NZS 61439.</div>`;
       }
       rec += `<div class="info-box"><strong>Standards:</strong> AS 2374.1 (general), AS 2374.2 (temperature rise), AS 60076.11 (dry type), AS/NZS 3000 <a href="as3000viewer.html#cl-1.5.4" class="clause" target="_blank">cl 1.5.4</a> (installation). Ensure cable sizing to TX per AS/NZS 3008.1.1 for ${flc.toFixed(0)} A secondary FLC.</div>`;
       document.getElementById('recommendations').innerHTML = rec;
 
-      // Reference table
+      // Reference table — uses selected type and secondary voltage
+      document.getElementById('refNLLh').textContent = 'NLL (W, est. ' + (txType === 'onan' ? 'oil' : 'dry') + ')';
+      document.getElementById('refLLh').textContent = 'LL (W, est. ' + (txType === 'onan' ? 'oil' : 'dry') + ')';
+      document.getElementById('refFLCh').textContent = 'Secondary FLC @ ' + secV + 'V (A)';
       let tbody = '';
       stdRatings.forEach(r => {
-        const z_dry = typicalZ(r, 'dry');
-        const z_oil = typicalZ(r, 'onan');
-        const l = estLosses(r, 'dry');
-        const fla = (r * 1000) / (433 * Math.sqrt(3));
+        const l = estLosses(r, txType);
+        const fla = threePh ? (r * 1000) / (secV * Math.sqrt(3)) : r * 1000 / secV;
         const sel = r === selectedKVA ? ' style="background:var(--bg-info);font-weight:bold;"' : '';
-        tbody += `<tr${sel}><td>${r}</td><td>${z_dry.toFixed(1)}</td><td>${z_oil.toFixed(1)}</td><td>${l.nll.toLocaleString()}</td><td>${l.ll.toLocaleString()}</td><td>${fla.toFixed(0)}</td></tr>`;
+        tbody += `<tr${sel}><td>${r}</td><td>${typicalZ(r, 'dry').toFixed(2)}</td><td>${typicalZ(r, 'onan').toFixed(2)}</td><td>${l.nll.toLocaleString()}</td><td>${l.ll.toLocaleString()}</td><td>${fla.toFixed(0)}</td></tr>`;
       });
       document.getElementById('refTableBody').innerHTML = tbody;
       document.getElementById('resultSection').style.display = 'block';
+      txAutoSave();
     }
+
+    (function init() {
+      let st = null;
+      try { st = JSON.parse(localStorage.getItem(TX_KEY) || 'null'); } catch (e) {}
+      if (st) { try { txApply(st); } catch (e) { lsRenderDiv(); lsRender(); } } else { lsRenderDiv(); lsRender(); }
+      const mc = document.querySelector('.main-content');
+      mc.addEventListener('input', txAutoSave); mc.addEventListener('change', txAutoSave);
+    })();
   </script>
   <script src="omni-utils.js"></script></body>
 </html>

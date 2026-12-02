@@ -138,6 +138,16 @@
     .sched-table td { padding: 6px 8px; border-bottom: 1px solid var(--border-light); }
     .sched-table tr.total td { font-weight: 700; background: var(--bg-input); }
 
+    .sld-warnings { margin: 14px 0; }
+    .sld-warnings ul { margin: 6px 0 0; padding-left: 20px; font-size: 0.84rem; }
+    .sld-warnings li { margin-bottom: 4px; }
+    .sld-warnings li.err { color: #c62828; }
+    .sld-warnings li.warn { color: #b26a00; }
+    .sld-warnings li.ok { color: var(--text-secondary); }
+    .load-table .col-small input { width: 62px; }
+    .load-table td.col-ls { text-align: center; }
+    .load-table td.col-ls input { width: 16px; height: 16px; }
+    .sched-table td.bad { color: #c62828; font-weight: 700; }
     @media print {
       .top-tabs, .input-section, .symbol-legend, #circuitScheduleContainer,
       .page-band, .omni-footer, .omni-fab, .omni-backtop { display: none !important; }
@@ -205,6 +215,38 @@
         </div>
 
         <div class="sld-card">
+          <h3>Fault level &amp; cables</h3>
+          <div class="sld-field">
+            <label for="pscc">Prospective fault current at incomer (kA)</label>
+            <input type="number" id="pscc" value="10" min="0" step="0.5">
+            <div class="sld-hint">From the network / transformer study. Applied to every device on the board (conservative: no reduction for busbar impedance).</div>
+          </div>
+          <div class="sld-field">
+            <label for="vdLimit">Voltage drop allowance per way (%)</label>
+            <input type="number" id="vdLimit" value="3" min="0.5" max="5" step="0.1">
+            <div class="sld-hint">AS/NZS 3000 cl 3.6.2 limits the total from point of supply to 5%.</div>
+          </div>
+          <div class="sld-field">
+            <label for="cableIns">Cable insulation</label>
+            <select id="cableIns">
+              <option value="xlpe" selected>X-90 (XLPE) Cu multicore</option>
+              <option value="pvc">V-90 (PVC) Cu multicore</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="sld-card">
+          <h3>Title block</h3>
+          <div class="sld-field"><label for="tbProject">Project</label><input type="text" id="tbProject" placeholder="Project name"></div>
+          <div class="sld-field"><label for="tbDwg">Drawing no.</label><input type="text" id="tbDwg" placeholder="E-SLD-001"></div>
+          <div class="sld-field"><label for="tbRev">Revision</label><input type="text" id="tbRev" value="A"></div>
+          <div class="sld-field"><label for="tbRevDesc">Revision description</label><input type="text" id="tbRevDesc" value="Preliminary issue"></div>
+          <div class="sld-field"><label for="tbDrawn">Drawn</label><input type="text" id="tbDrawn"></div>
+          <div class="sld-field"><label for="tbChecked">Checked</label><input type="text" id="tbChecked"></div>
+          <div class="sld-hint">Shown in the A1 PDF title block.</div>
+        </div>
+
+        <div class="sld-card">
           <h3>Essential supply</h3>
           <div class="sld-field">
             <label for="essRating">Essential main switch (A)</label>
@@ -229,6 +271,12 @@
               <th>Section</th>
               <th>Floor</th>
               <th>Destination</th>
+              <th title="Diversity factor applied to this way for maximum demand">Diversity %</th>
+              <th>Cable method</th>
+              <th class="col-small">Length (m)</th>
+              <th class="col-small" title="Leave blank for auto size">Cable mm&sup2;</th>
+              <th class="col-small" title="Device breaking capacity Icu; blank = typical default">Icu kA</th>
+              <th title="Fire / life-safety / smoke control circuit (AS/NZS 3000 cl 7.2)">Life safety</th>
               <th></th>
             </tr>
           </thead>
@@ -236,11 +284,15 @@
         </table>
       </div>
       <button class="omni-btn" type="button" onclick="addRow()">+ Add circuit</button>
+      <div class="sld-hint">Cable sizes use <strong>indicative generic</strong> Cu multicore ratings (40&deg;C ambient, single circuit, no derating) &mdash; verify against AS/NZS 3008.1.1 tables and apply grouping/thermal derating before issue. Diversity is a user-entered factor per way following the AS/NZS 3000 Appendix C method.</div>
 
       <div class="sld-actions">
         <button class="omni-btn omni-btn-primary" type="button" onclick="generateDiagram()">Generate diagram</button>
         <button class="omni-btn" type="button" onclick="saveConfig()">Save</button>
         <button class="omni-btn" type="button" onclick="loadConfig()">Load</button>
+        <button class="omni-btn" type="button" onclick="exportCSV()">Export CSV</button>
+        <button class="omni-btn" type="button" onclick="document.getElementById('csvFile').click()">Import CSV</button>
+        <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none" onchange="importCSV(this)">
         <button class="omni-btn" type="button" onclick="window.print()">Print</button>
         <button class="omni-btn" type="button" onclick="exportSVG()">Export SVG</button>
         <button class="omni-btn" type="button" onclick="exportPNG()">Export PNG</button>
@@ -306,6 +358,8 @@
       <svg id="sldCanvas" width="1000" height="600"></svg>
     </div>
 
+    <div class="sld-warnings sld-card" id="sldWarnings" style="display:none"></div>
+
     <div id="circuitScheduleContainer" style="margin-top: 24px; display: none;">
       <h2>Circuit schedule</h2>
       <div class="schedule-wrap">
@@ -338,6 +392,8 @@
     .sld-section{fill:var(--accent);font-size:15px;font-weight:700;}
     .sld-symlabel{fill:var(--text-primary);font-size:11px;font-weight:700;}
     .sld-metertext{fill:var(--text-primary);font-size:8px;font-weight:700;}
+    .sld-warn{fill:#c62828;font-size:10px;font-weight:700;}
+    .sld-cable{fill:var(--text-secondary);font-size:9.5px;}
     .sld-title{fill:var(--text-primary);font-size:20px;font-weight:700;}`;
   const EXPORT_CSS = SCREEN_CSS
     .replace(/var\(--text-primary\)/g, '#111')
@@ -353,7 +409,7 @@
 
   // ── string-building SVG helpers ──
   const ax = e => e ? ' ' + e : '';
-  const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   const line = (x1,y1,x2,y2,c,e) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${c}"${ax(e)}/>`;
   const rect = (x,y,w,h,c,e) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="${c}"${ax(e)}/>`;
   const circ = (cx,cy,r,c,e) => `<circle cx="${cx}" cy="${cy}" r="${r}" class="${c}"${ax(e)}/>`;
@@ -379,7 +435,7 @@
     const sel = (val, opt) => val === opt ? ' selected' : '';
     return `<tr>
       <td><input type="text" class="load-name" value="${esc(v.name || '')}" placeholder="Circuit name"></td>
-      <td class="col-rating"><input type="number" class="load-rating" value="${v.rating != null ? v.rating : 10}" min="0" step="0.1"></td>
+      <td class="col-rating"><input type="number" class="load-rating" value="${esc(v.rating != null ? v.rating : 10)}" min="0" step="0.1"></td>
       <td><select class="load-unit">
         <option value="kW"${sel(v.unit,'kW')}>kW</option>
         <option value="A"${sel(v.unit,'A')}>A</option></select></td>
@@ -396,6 +452,15 @@
         <option value="db"${sel(v.dest,'db')}>Sub-board</option>
         <option value="motor"${sel(v.dest,'motor')}>Motor</option>
         <option value="load"${sel(v.dest,'load')}>Load</option></select></td>
+      <td class="col-small"><input type="number" class="load-df" value="${esc(v.df != null && v.df !== '' ? v.df : 100)}" min="0" max="100" step="5"></td>
+      <td><select class="load-method">
+        <option value="enclosed"${sel(v.method,'enclosed')}>Enclosed (conduit)</option>
+        <option value="unenclosed"${sel(v.method,'unenclosed') || (v.method ? '' : ' selected')}>Unenclosed (tray/clipped)</option>
+        <option value="buried"${sel(v.method,'buried')}>Buried direct</option></select></td>
+      <td class="col-small"><input type="number" class="load-len" value="${esc(v.len != null ? v.len : 30)}" min="0" step="1"></td>
+      <td class="col-small"><input type="number" class="load-cable" value="${esc(v.cable != null ? v.cable : '')}" min="1" step="any" placeholder="auto"></td>
+      <td class="col-small"><input type="number" class="load-ka" value="${esc(v.ka != null ? v.ka : '')}" min="0" step="0.5" placeholder="auto"></td>
+      <td class="col-ls"><input type="checkbox" class="load-ls"${v.ls === true || v.ls === 'true' || v.ls === 'Y' || v.ls === 'y' || v.ls === '1' ? ' checked' : ''}></td>
       <td><button class="remove-row-btn" type="button" onclick="removeRow(this)" title="Remove">&#10005;</button></td>
     </tr>`;
   }
@@ -428,11 +493,64 @@
     const sizes = [6,10,16,20,25,32,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3200,4000];
     return sizes.find(s => s >= design) || sizes[sizes.length - 1];
   }
+  /* Cable data. Earth sizes: AS/NZS 3000 Table 5.1 (Cu active -> Cu earth).
+     Current ratings below are INDICATIVE generic values for Cu multicore,
+     90°C conductor, 40°C air / 25°C ground, single circuit, no derating.
+     They are NOT reproduced from AS/NZS 3008.1.1 — verify before issue. */
+  const CABLE_SIZES = [1.5,2.5,4,6,10,16,25,35,50,70,95,120,150,185,240,300];
+  const IZ = {
+    enclosed:   [13,18,24,31,42,56,73,89,108,136,164,188,213,242,285,323],
+    unenclosed: [16,22,30,38,52,70,91,112,135,171,207,239,272,310,364,416],
+    buried:     [20,27,35,44,59,76,98,118,140,172,205,233,262,297,345,390]
+  };
+  const EARTH = {1.5:1.5,2.5:2.5,4:2.5,6:2.5,10:4,16:6,25:6,35:10,50:16,70:25,95:25,120:35,150:50,185:70,240:95,300:120};
+  const RHO_CU_90 = 0.0225;          // Ω·mm²/m, Cu at ~75–90°C operating temperature
+  const X_PER_M = 0.00008;           // Ω/m typical multicore reactance
+  function cableRating(size, method, ins) {
+    const i = CABLE_SIZES.indexOf(size);
+    let iz = i >= 0 ? IZ[method][i] : NaN;
+    if (i < 0) { // interpolate for non-standard override sizes
+      const j = CABLE_SIZES.findIndex(c => c > size);
+      iz = j <= 0 ? (j === 0 ? IZ[method][0] * size / CABLE_SIZES[0] : IZ[method][CABLE_SIZES.length-1]) : IZ[method][j-1];
+    }
+    return ins === 'pvc' ? iz * 0.87 : iz; // V-90 typically ~13% lower than X-90 in the same method
+  }
+  // Voltage drop (%) — AS/NZS 3008.1.1 cl 4.4 impedance method: Vd = k·I·L·(R cosφ + X sinφ)
+  function voltDrop(I, L, size, V, pf) {
+    const R = RHO_CU_90 / size, sinp = Math.sqrt(Math.max(0, 1 - pf*pf));
+    const k = V === 230 ? 2 : Math.sqrt(3);
+    return 100 * k * I * L * (R * pf + X_PER_M * sinp) / V;
+  }
+  function earthSize(size) {
+    if (EARTH[size]) return EARTH[size];
+    const k = CABLE_SIZES.find(c => c >= size); return k ? EARTH[k] : Math.round(size / 2.5);
+  }
+  function sizeCable(w, V, pf, vdLim, ins) {
+    if (w.cableOverride > 0) {
+      const sz = w.cableOverride;
+      return { size: sz, iz: cableRating(sz, w.method, ins), vd: voltDrop(w.current, w.len, sz, V, pf), earth: earthSize(sz), auto: false };
+    }
+    for (const sz of CABLE_SIZES) {
+      const iz = cableRating(sz, w.method, ins);
+      const vd = voltDrop(w.current, w.len, sz, V, pf);
+      if (iz >= w.cb && vd <= vdLim) return { size: sz, iz, vd, earth: earthSize(sz), auto: true };
+    }
+    const sz = 300; // exceeds single-cable range: flag parallel cables
+    return { size: sz, iz: cableRating(sz, w.method, ins), vd: voltDrop(w.current, w.len, sz, V, pf), earth: earthSize(sz), auto: true, exceeded: true };
+  }
+  // Typical (generic) breaking capacities when no device data is entered
+  function defaultIcu(cls) { return cls === 'ACB' ? 65 : cls === 'MCCB' ? 36 : 10; }
+  const LS_NAME = /fire|smoke|sprinkler|evac|ewis|emerg|stair\s*press|hydrant|jockey|lift/i;
+
   function breakerClass(rating) { return rating > 800 ? 'ACB' : rating > 100 ? 'MCCB' : 'MCB'; }
 
   function parseLoads() {
     const V = parseInt(document.getElementById('supplyVoltage').value);
-    const pf = parseFloat(document.getElementById('powerFactor').value) || 0.9;
+    let pf = parseFloat(document.getElementById('powerFactor').value);
+    if (!(pf >= 0.5 && pf <= 1)) pf = 0.9; // guard against out-of-range / blank PF
+    let vdLim = parseFloat(document.getElementById('vdLimit').value);
+    if (!(vdLim > 0 && vdLim <= 10)) vdLim = 3;
+    const ins = document.getElementById('cableIns').value;
     const out = [];
     document.querySelectorAll('#loadTableBody tr').forEach(row => {
       const name = row.querySelector('.load-name').value.trim();
@@ -443,12 +561,22 @@
       const section = row.querySelector('.load-section').value;
       const floor = row.querySelector('.load-floor').value;
       const dest = row.querySelector('.load-dest').value;
+      let df = parseFloat(row.querySelector('.load-df').value);
+      if (!(df >= 0 && df <= 100)) df = 100;
+      const method = row.querySelector('.load-method').value;
+      const len = Math.max(0, parseFloat(row.querySelector('.load-len').value) || 0);
+      const cableOverride = parseFloat(row.querySelector('.load-cable').value) || 0;
+      const kaOverride = parseFloat(row.querySelector('.load-ka').value) || 0;
+      const ls = row.querySelector('.load-ls').checked;
       let power, current;
       if (unit === 'kW') { power = rating; current = calcCurrent(rating, V, pf); }
       else { current = rating; power = calcPower(rating, V, pf); }
       const isMotor = dest === 'motor';
       const cb = selectCBSize(current, isMotor);
-      out.push({ name, power, current, prot, section, floor, dest, cb });
+      const icu = prot === 'isolator' ? null : (kaOverride > 0 ? kaOverride : defaultIcu(prot === 'mccb' && cb <= 800 ? 'MCCB' : breakerClass(cb)));
+      const w = { name, power, current, prot, section, floor, dest, cb, df, method, len, cableOverride, icu, icuAuto: !(kaOverride > 0), ls };
+      w.cable = sizeCable(w, V, pf, vdLim, ins);
+      out.push(w);
     });
     return out;
   }
@@ -524,6 +652,9 @@
     const optSpd = document.getElementById('optSpd').checked;
     const optEarth = document.getElementById('optEarth').checked;
     const optGen = document.getElementById('optGen').checked;
+    const pscc = Math.max(0, parseFloat(document.getElementById('pscc').value) || 0);
+    let vdLimit = parseFloat(document.getElementById('vdLimit').value);
+    if (!(vdLimit > 0 && vdLimit <= 10)) vdLimit = 3;
 
     const loads = parseLoads();
     const normal = loads.filter(l => l.section !== 'essential');
@@ -584,6 +715,14 @@
                   : (w.prot === 'rcd' ? 'RCD ' : '') + breakerClass(w.cb);
         P.push(txt(x + 16, breakerY - 1, `${w.cb}A`, 'sld-symlabel'));
         P.push(txt(x + 16, breakerY + 11, lbl, 'sld-small'));
+        if (w.icu != null) {
+          const low = pscc > 0 && w.icu < pscc;
+          P.push(txt(x + 16, breakerY + 23, `${w.icu}kA${low ? ' < ' + pscc + 'kA!' : ''}`, low ? 'sld-warn' : 'sld-small'));
+        }
+        const c = w.cable;
+        const cblBad = c.iz < w.cb || c.vd > vdLimit || c.exceeded;
+        P.push(txt(x + 16, breakerY + 35, `${c.size}+${c.earth}E ${w.len}m ${c.vd.toFixed(1)}%`, cblBad ? 'sld-warn' : 'sld-cable'));
+        if (w.ls) P.push(txt(x - 8, breakerY + 4, 'LS', 'sld-warn', END));
         P.push(destSym(w.dest, x, fy, w.name));
       });
 
@@ -593,6 +732,12 @@
       P.push(line(incX, busbarY, incX, msY - DEV_H/2, 'sld-line'));
       P.push(deviceSym(mainType === 'isolator' ? 'isolator' : 'mccb', sec.rating, incX, msY));
       P.push(txt(incX + 18, msY + 2, `${sec.rating}A ${breakerClass(sec.rating)}`, 'sld-symlabel'));
+      if (mainType !== 'isolator') {
+        const mIcu = defaultIcu(breakerClass(sec.rating)), low = pscc > 0 && mIcu < pscc;
+        P.push(txt(incX - 10, msY + 14, `${mIcu}kA (typ)${low ? ' < ' + pscc + 'kA!' : ''}`, low ? 'sld-warn' : 'sld-small', END));
+      }
+      const md = sec.ways.reduce((a, w) => a + w.current * w.df / 100, 0);
+      P.push(txt(busL, busbarY - 10, `MD ${md.toFixed(0)}A / ${sec.rating}A`, md > sec.rating ? 'sld-warn' : 'sld-small'));
 
       let y = msY + DEV_H/2;
       if (sec.key === 'normal') {
@@ -656,27 +801,73 @@
     svg.innerHTML = `<style class="sld-style">${SCREEN_CSS}</style>` + P.join('');
 
     buildSchedules(normal, essential);
+    buildWarnings(sections, pscc, vdLimit, mainType, optGen);
+  }
+
+  /* ── compliance checks ──────────────────────────────────────── */
+  function buildWarnings(sections, pscc, vdLimit, mainType, optGen) {
+    const W = [];
+    const add = (lvl, m) => W.push(`<li class="${lvl}">${esc(m)}</li>`);
+    sections.forEach(sec => {
+      const conn = sec.ways.reduce((a, w) => a + w.current, 0);
+      const md = sec.ways.reduce((a, w) => a + w.current * w.df / 100, 0);
+      const lbl = sec.label.charAt(0) + sec.label.slice(1).toLowerCase();
+      if (md > sec.rating) add('err', `${lbl} section: maximum demand ${md.toFixed(0)} A exceeds ${sec.rating} A main switch (connected ${conn.toFixed(0)} A). AS/NZS 3000 cl 2.2.2 / Appendix C.`);
+      else add('ok', `${lbl} section: maximum demand ${md.toFixed(0)} A of ${sec.rating} A (${(100*md/Math.max(1,sec.rating)).toFixed(0)}%), connected ${conn.toFixed(0)} A.`);
+      sec.ways.forEach(w => {
+        if (w.cb > sec.rating) add('err', `${w.name}: ${w.cb} A outgoing device exceeds ${sec.rating} A section rating.`);
+      });
+      if (mainType !== 'isolator' && pscc > 0 && defaultIcu(breakerClass(sec.rating)) < pscc)
+        add('err', `${lbl} main switch typical ${defaultIcu(breakerClass(sec.rating))} kA is below ${pscc} kA prospective fault current.`);
+    });
+    sections.forEach(sec => sec.ways.forEach(w => {
+      if (w.icu != null && pscc > 0 && w.icu < pscc)
+        add('err', `${w.name}: breaking capacity ${w.icu} kA${w.icuAuto ? ' (typical default)' : ''} < ${pscc} kA prospective fault — select a higher-rated device or verify cascade/back-up protection per manufacturer tables (AS/NZS 3000 cl 2.5.5, IEC 60947-2).`);
+      const c = w.cable;
+      if (c.exceeded) add('err', `${w.name}: no single cable up to 300 mm² satisfies rating and voltage drop — consider parallel cables.`);
+      else {
+        if (c.iz < w.cb) add('err', `${w.name}: cable ${c.size} mm² (~${c.iz.toFixed(0)} A) is below ${w.cb} A protective device (AS/NZS 3000 cl 2.5.3.1, IB ≤ IN ≤ IZ).`);
+        if (c.vd > vdLimit) add('warn', `${w.name}: voltage drop ${c.vd.toFixed(2)}% exceeds ${vdLimit}% allowance (AS/NZS 3000 cl 3.6.2).`);
+      }
+      if (w.ls) {
+        if (w.prot === 'rcd') add('err', `${w.name}: life-safety circuit must not be RCD protected (AS/NZS 3000 cl 2.6.3.2.3 / 7.2).`);
+        if (w.section !== 'essential') add('err', `${w.name}: life-safety circuit is on the normal section — connect to the essential section so it is supplied independently of other circuits (AS/NZS 3000 cl 7.2.2 / 7.2.3).`);
+      } else if (LS_NAME.test(w.name)) {
+        add('warn', `${w.name}: name suggests a safety service — tick "Life safety" if it is one, so cl 7.2 checks apply.`);
+      }
+      if (w.section === 'essential' && !w.ls && w.prot === 'rcd')
+        add('warn', `${w.name}: RCD on the essential section — confirm the circuit is not a safety service (AS/NZS 3000 cl 7.2).`);
+    }));
+    const box = document.getElementById('sldWarnings');
+    box.style.display = 'block';
+    box.innerHTML = `<h3 style="margin:0">Design checks</h3><ul>${W.join('')}</ul>
+      <div class="sld-hint">Fault check applies the incomer PSCC to every device (conservative). Typical kA defaults: MCB 10, MCCB 36, ACB 65 kA — enter actual device Icu to override.</div>`;
   }
 
   /* ── schedules ──────────────────────────────────────────────── */
   function scheduleTable(title, loads) {
     if (!loads.length) return '';
-    let pw = 0, pc = 0;
+    let pw = 0, pc = 0, md = 0;
     let rows = loads.map(l => {
-      pw += l.power; pc += l.current;
+      pw += l.power; pc += l.current; md += l.current * l.df / 100;
       const lbl = l.prot === 'isolator' ? 'Isolator'
         : (l.prot === 'rcd' ? 'RCD ' : '') + breakerClass(l.cb);
       return `<tr><td>${esc(l.name)}</td><td>${esc(l.floor)}</td><td style="text-align:center">${l.cb}</td>
         <td>${lbl}</td><td style="text-align:right">${l.power.toFixed(1)}</td>
-        <td style="text-align:right">${l.current.toFixed(1)}</td></tr>`;
+        <td style="text-align:right">${l.current.toFixed(1)}</td>
+        <td style="text-align:right">${l.df}</td>
+        <td class="${l.cable.iz < l.cb || l.cable.exceeded ? 'bad' : ''}">${l.cable.size}+${l.cable.earth}E</td>
+        <td style="text-align:right">${l.len}</td>
+        <td style="text-align:right">${l.cable.vd.toFixed(2)}</td>
+        <td style="text-align:right">${l.icu == null ? '—' : l.icu}</td></tr>`;
     }).join('');
-    return `<div><h3>${esc(title)}</h3><table class="sched-table">
-      <thead><tr><th>Circuit</th><th>Floor</th><th>CB (A)</th><th>Type</th><th>kW</th><th>A</th></tr></thead>
+    return `<div><h3>${esc(title)}</h3><div class="table-scroll"><table class="sched-table">
+      <thead><tr><th>Circuit</th><th>Floor</th><th>CB (A)</th><th>Type</th><th>kW</th><th>A</th><th>DF %</th><th>Cable mm&sup2;</th><th>m</th><th>VD %</th><th>Icu kA</th></tr></thead>
       <tbody>${rows}
         <tr class="total"><td colspan="4">TOTAL</td>
         <td style="text-align:right">${pw.toFixed(1)}</td>
-        <td style="text-align:right">${pc.toFixed(1)}</td></tr>
-      </tbody></table></div>`;
+        <td style="text-align:right">${pc.toFixed(1)}</td><td colspan="5">MD ${md.toFixed(1)} A</td></tr>
+      </tbody></table></div></div>`;
   }
   function buildSchedules(normal, essential) {
     document.getElementById('circuitScheduleContainer').style.display = 'block';
@@ -698,6 +889,10 @@
       optSpd: document.getElementById('optSpd').checked,
       optEarth: document.getElementById('optEarth').checked,
       optGen: document.getElementById('optGen').checked,
+      pscc: document.getElementById('pscc').value,
+      vdLimit: document.getElementById('vdLimit').value,
+      cableIns: document.getElementById('cableIns').value,
+      tb: Object.fromEntries(TB_FIELDS.map(id => [id, document.getElementById(id).value])),
       rows: [...document.querySelectorAll('#loadTableBody tr')].map(r => ({
         name: r.querySelector('.load-name').value,
         rating: r.querySelector('.load-rating').value,
@@ -705,7 +900,13 @@
         prot: r.querySelector('.load-prot').value,
         section: r.querySelector('.load-section').value,
         floor: r.querySelector('.load-floor').value,
-        dest: r.querySelector('.load-dest').value
+        dest: r.querySelector('.load-dest').value,
+        df: r.querySelector('.load-df').value,
+        method: r.querySelector('.load-method').value,
+        len: r.querySelector('.load-len').value,
+        cable: r.querySelector('.load-cable').value,
+        ka: r.querySelector('.load-ka').value,
+        ls: r.querySelector('.load-ls').checked
       }))
     };
   }
@@ -729,6 +930,10 @@
       document.getElementById('optSpd').checked = c.optSpd !== false;
       document.getElementById('optEarth').checked = c.optEarth !== false;
       document.getElementById('optGen').checked = c.optGen === true;
+      document.getElementById('pscc').value = c.pscc != null ? c.pscc : 10;
+      document.getElementById('vdLimit').value = c.vdLimit != null ? c.vdLimit : 3;
+      document.getElementById('cableIns').value = c.cableIns || 'xlpe';
+      TB_FIELDS.forEach(id => { if (c.tb && c.tb[id] != null) document.getElementById(id).value = c.tb[id]; });
       const tb = document.getElementById('loadTableBody');
       tb.innerHTML = '';
       (c.rows && c.rows.length ? c.rows : [{}]).forEach(addRow);
@@ -736,6 +941,67 @@
       toast('Configuration loaded.', 'success');
     } catch (e) { toast('Saved configuration is corrupt.', 'error'); }
   }
+  /* ── CSV import / export ────────────────────────────────────── */
+  const TB_FIELDS = ['tbProject','tbDwg','tbRev','tbRevDesc','tbDrawn','tbChecked'];
+  const CSV_COLS = ['name','rating','unit','prot','section','floor','dest','df','method','len','cable','ka','ls'];
+  const csvCell = v => { v = v == null ? '' : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  function exportCSV() {
+    const rows = gatherConfig().rows;
+    const byName = {}; parseLoads().forEach(l => { byName[l.name] = l; });
+    const head = CSV_COLS.concat(['calc_current_A','cb_A','cable_mm2','earth_mm2','vd_pct','icu_kA']);
+    const lines = [head.join(',')].concat(rows.map(r => {
+      const l = byName[(r.name || '').trim()];
+      const calc = l ? [l.current.toFixed(1), l.cb, l.cable.size, l.cable.earth, l.cable.vd.toFixed(2), l.icu == null ? '' : l.icu] : ['','','','','',''];
+      return CSV_COLS.map(k => csvCell(k === 'ls' ? (r.ls ? 'Y' : 'N') : r[k])).concat(calc).join(',');
+    }));
+    const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/csv' }));
+    const a = document.createElement('a'); a.href = url; a.download = fileName() + '_schedule.csv'; a.click();
+    URL.revokeObjectURL(url);
+  }
+  function parseCSV(text) {
+    const out = []; let row = [], cur = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (q) { if (ch === '"') { if (text[i+1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === ',') { row.push(cur); cur = ''; }
+      else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i+1] === '\n') i++; row.push(cur); out.push(row); row = []; cur = ''; }
+      else cur += ch;
+    }
+    if (cur !== '' || row.length) { row.push(cur); out.push(row); }
+    return out.filter(r => r.some(c => c.trim() !== ''));
+  }
+  function importCSV(input) {
+    const f = input.files && input.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      const data = parseCSV(String(rd.result).replace(/^\ufeff/, ''));
+      if (data.length < 2) { toast('CSV has no circuit rows.', 'warn'); return; }
+      const head = data[0].map(h => h.trim().toLowerCase());
+      if (!head.includes('name')) { toast('CSV needs a "name" header column.', 'error'); return; }
+      const norm = (k, v) => {
+        v = (v || '').trim();
+        if (k === 'unit') return /^a$/i.test(v) ? 'A' : 'kW';
+        if (['prot','section','dest','method'].includes(k)) return v.toLowerCase();
+        return v;
+      };
+      const rows = data.slice(1).map(r => {
+        const o = {}; CSV_COLS.forEach(k => { const i = head.indexOf(k); if (i >= 0 && r[i] != null && r[i].trim() !== '') o[k] = norm(k, r[i]); });
+        return o;
+      }).filter(o => o.name);
+      if (!rows.length) { toast('No named circuits found in CSV.', 'warn'); return; }
+      // add any unknown floors so rows keep their floor
+      const floors = getFloors();
+      rows.forEach(o => { if (o.floor && !floors.includes(o.floor)) floors.push(o.floor); });
+      document.getElementById('floorsInput').value = floors.join(', ');
+      const tb = document.getElementById('loadTableBody'); tb.innerHTML = '';
+      rows.forEach(addRow);
+      generateDiagram();
+      toast(`Imported ${rows.length} circuits.`, 'success');
+    };
+    rd.readAsText(f); input.value = '';
+  }
+
   function toast(msg, type) {
     if (window.OmniToast && OmniToast.show) OmniToast.show(msg, type);
     else console.log('[' + (type || 'info') + '] ' + msg);
@@ -790,13 +1056,37 @@
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a1', compress: true });
       const pw = 841, ph = 594, m = 18;
-      const scale = Math.min((pw - 2*m) / w, (ph - 2*m) / h);
-      const dw = w * scale, dh = h * scale, ox = (pw - dw) / 2, oy = (ph - dh) / 2;
+      const scale = Math.min((pw - 2*m) / w, (ph - 2*m - 84) / h); // keep clear of title block
+      const dw = w * scale, dh = h * scale, ox = (pw - dw) / 2, oy = m;
       pdf.addImage(cv.toDataURL('image/jpeg', 0.9), 'JPEG', ox, oy, dw, dh);
       pdf.setDrawColor(0); pdf.rect(6, 6, pw - 12, ph - 12);
-      pdf.setFontSize(12); pdf.text(document.getElementById('boardName').value || 'Switchboard', pw - m, ph - 24, { align: 'right' });
-      pdf.setFontSize(8);
-      pdf.text('Single Line Diagram · ' + new Date().toLocaleDateString(), pw - m, ph - 14, { align: 'right' });
+      // title block (bottom-right) + revision table
+      const g = id => document.getElementById(id).value || '';
+      const tbW = 180, tbH = 56, tx = pw - 6 - tbW, ty = ph - 6 - tbH;
+      pdf.setFillColor(255, 255, 255); pdf.rect(tx, ty - 22, tbW, tbH + 22, 'FD');
+      pdf.setLineWidth(0.3);
+      // revision table header + row
+      pdf.line(tx, ty - 11, tx + tbW, ty - 11); pdf.line(tx, ty, tx + tbW, ty);
+      [14, 120, 150].forEach(dx => pdf.line(tx + dx, ty - 22, tx + dx, ty));
+      pdf.setFontSize(7);
+      pdf.text('REV', tx + 2, ty - 15); pdf.text('DESCRIPTION', tx + 16, ty - 15); pdf.text('BY', tx + 122, ty - 15); pdf.text('DATE', tx + 152, ty - 15);
+      pdf.setFontSize(9);
+      const today = new Date().toLocaleDateString();
+      pdf.text(g('tbRev'), tx + 2, ty - 4); pdf.text(g('tbRevDesc').slice(0, 60), tx + 16, ty - 4);
+      pdf.text(g('tbDrawn').slice(0, 12), tx + 122, ty - 4); pdf.text(today, tx + 152, ty - 4);
+      // main block
+      pdf.line(tx, ty + 18, tx + tbW, ty + 18); pdf.line(tx, ty + 30, tx + tbW, ty + 30); pdf.line(tx, ty + 43, tx + tbW, ty + 43);
+      pdf.line(tx + 90, ty + 30, tx + 90, ty + tbH); pdf.line(tx + 135, ty + 43, tx + 135, ty + tbH);
+      pdf.setFontSize(7); pdf.text('PROJECT', tx + 2, ty + 4);
+      pdf.setFontSize(13); pdf.text(g('tbProject').slice(0, 48), tx + 2, ty + 13);
+      pdf.setFontSize(7); pdf.text('TITLE', tx + 2, ty + 22);
+      pdf.setFontSize(10); pdf.text(((g('boardName') || 'Switchboard') + ' - Single Line Diagram').slice(0, 70), tx + 2, ty + 28);
+      pdf.setFontSize(7);
+      pdf.text('DRAWN', tx + 2, ty + 34); pdf.text('CHECKED', tx + 92, ty + 34);
+      pdf.text('DRAWING NO.', tx + 2, ty + 47); pdf.text('REV', tx + 92, ty + 47); pdf.text('SCALE', tx + 137, ty + 47);
+      pdf.setFontSize(10);
+      pdf.text(g('tbDrawn'), tx + 2, ty + 40); pdf.text(g('tbChecked'), tx + 92, ty + 40);
+      pdf.text(g('tbDwg'), tx + 2, ty + 53); pdf.text(g('tbRev'), tx + 92, ty + 53); pdf.text('NTS', tx + 137, ty + 53);
       pdf.save(fileName() + '_A1.pdf');
     });
   }
@@ -811,7 +1101,7 @@
       { name: 'GPO Power',      rating: 12,  unit: 'kW', prot: 'mcb',  section: 'normal',    floor: 'L1', dest: 'load' },
       { name: 'HVAC Unit',      rating: 22,  unit: 'kW', prot: 'mccb', section: 'normal',    floor: 'L2', dest: 'motor' },
       { name: 'DB-L3',          rating: 100, unit: 'A',  prot: 'mccb', section: 'normal',    floor: 'L3', dest: 'db' },
-      { name: 'Fire Pump',      rating: 11,  unit: 'kW', prot: 'rcd',  section: 'essential', floor: 'GF', dest: 'motor' },
+      { name: 'Fire Pump',      rating: 11,  unit: 'kW', prot: 'mccb',  section: 'essential', floor: 'GF', dest: 'motor', ls: true, method: 'enclosed', len: 15 },
       { name: 'Essential DB',   rating: 63,  unit: 'A',  prot: 'mccb', section: 'essential', floor: 'L1', dest: 'db' }
     ].forEach(addRow);
 

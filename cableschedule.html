@@ -15,6 +15,17 @@
         .schedule-table tr:hover { background: var(--bg-info); }
         @media (max-width: 768px) { .input-row.six { grid-template-columns: 1fr 1fr 1fr; } }
         @media print { .top-tabs, .calc-button, .btn-row, .input-row { display: none !important; } .schedule-table input, .schedule-table select { border: none !important; background: transparent !important; } }
+        .schedule-table td.bad { background: #fee2e2; color: #991b1b; font-weight: bold; }
+        .schedule-table td.ok { color: #15803d; font-weight: bold; }
+        .schedule-table input.auto::placeholder { color: var(--text-secondary); font-style: italic; }
+        .schedule-table .acts { white-space: nowrap; }
+        .schedule-table .acts button { border: 1px solid var(--border-light); background: var(--bg-input); color: var(--text-primary); border-radius: 4px; padding: 1px 5px; margin: 0 1px; cursor: pointer; font-size: 0.9em; }
+        .schedule-table .cust { margin-top: 2px; }
+        .cs-title { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 12px 0; }
+        .cs-title label, .cs-takeoff-ctl label { font-size: 0.85em; color: var(--text-secondary); display: flex; flex-direction: column; gap: 2px; }
+        .cs-takeoff-ctl { margin-bottom: 8px; }
+        .cs-title input { width: 100%; box-sizing: border-box; }
+        @media print { .no-print, .acts, .cs-takeoff-ctl { display: none !important; } .cs-title input { border: none !important; background: transparent !important; font-weight: bold; } }
   </style>
 </head>
 <body>
@@ -23,13 +34,24 @@
     <h1>Cable Schedule Builder</h1>
     <p>Build a cable schedule table for project documentation. Enter cable details, then export as CSV or print.</p>
 
+    <div class="cs-title" id="titleBlock">
+      <label>Project<input type="text" data-t="project" placeholder="Project name" /></label>
+      <label>Document No.<input type="text" data-t="docno" placeholder="E-CS-001" /></label>
+      <label>Revision<input type="text" data-t="rev" placeholder="A" /></label>
+      <label>Date<input type="date" data-t="date" /></label>
+      <label>Drawn<input type="text" data-t="drawn" placeholder="Initials" /></label>
+      <label>Checked<input type="text" data-t="checked" placeholder="Initials" /></label>
+    </div>
+
     <div class="btn-row">
       <button class="calc-button sm" onclick="addRow()">+ Add Cable</button>
       <button class="calc-button sm" onclick="addMultipleRows(5)">+ Add 5 Rows</button>
       <button class="calc-button sm red" onclick="deleteLastRow()">- Delete Last Row</button>
       <button class="btn-export" onclick="exportCSV()">Export CSV</button>
       <button class="calc-button sm" onclick="window.print()">Print</button>
-      <button class="calc-button sm" onclick="clearAll()">Clear All</button>
+      <button class="calc-button sm" onclick="document.getElementById('csvImport').click()">Import CSV</button>
+      <input type="file" id="csvImport" accept=".csv,text/csv" style="display:none;" onchange="importCSVFile(this)" />
+      <button class="calc-button sm red" onclick="clearAll()">Clear</button>
     </div>
 
     <div style="overflow-x:auto;">
@@ -46,12 +68,38 @@
             <th>Length (m)</th>
             <th>Route / Containment</th>
             <th>Circuit #</th>
-            <th>Voltage Drop (%)</th>
+            <th title="Design current">I<sub>b</sub> (A)</th>
+            <th title="Protective device rating">I<sub>n</sub> (A)</th>
+            <th>Install</th>
+            <th title="Combined derating factor (grouping, ambient, etc.)">Derate</th>
+            <th title="Derated current-carrying capacity. Leave blank to use the indicative value shown.">I<sub>z</sub> (A)</th>
+            <th>VD (%)</th>
+            <th>Check</th>
             <th>Notes</th>
+            <th class="no-print">Actions</th>
           </tr>
         </thead>
         <tbody id="scheduleBody"></tbody>
       </table>
+    </div>
+
+    <h2 style="margin-top:24px;">Cable Take-off</h2>
+    <div class="cs-takeoff-ctl">
+      <label>Wastage / termination allowance (%) <input type="number" id="wastage" min="0" step="1" value="10" style="width:70px;" /></label>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="schedule-table" id="takeoffTable">
+        <thead><tr><th>Cable Type</th><th>Cores &times; Size</th><th>Runs</th><th>Scheduled (m)</th><th>Incl. wastage (m)</th></tr></thead>
+        <tbody id="takeoffBody"></tbody>
+      </table>
+    </div>
+
+    <div class="info-box" style="margin-top:16px;">
+      <strong>Calculation basis (indicative &mdash; verify before issue):</strong><br>
+      <strong>Earth:</strong> auto-set to the minimum Cu earthing conductor for the active size per AS/NZS 3000:2018 Table 5.1 (per cable for parallel runs). Type over it to override; it re-syncs when the cable size changes.<br>
+      <strong>VD:</strong> V<sub>d</sub> = (mV/A&middot;m &times; I<sub>b</sub> &times; L) / 1000, as a % of 230 V (2C) or 400 V (3C/4C). mV/A&middot;m values are generic Cu multicore at 75&deg;C conductor temperature, derived from typical R and X (&radic;3&middot;Z three-phase, 2&middot;Z single-phase) in the manner of AS/NZS 3008.1.1 Tables 30&ndash;42. Flagged above the 5% limit of AS/NZS 3000 Clause 3.6.2.<br>
+      <strong>I<sub>z</sub>:</strong> indicative CCC for Cu multicore X-90 by installation method, multiplied by the number of parallel cables and the derating factor. These are typical figures, not AS/NZS 3008.1.1 table values &mdash; enter the I<sub>z</sub> from AS/NZS 3008.1.1 (or the manufacturer) to override.<br>
+      <strong>Check:</strong> I<sub>b</sub> &le; I<sub>n</sub> &le; I<sub>z</sub> per AS/NZS 3000 Clause 2.5.3.1 (circuit-breakers; for fuses also check I<sub>2</sub> &le; 1.45 I<sub>z</sub>) and VD &le; 5%.
     </div>
 
     <div class="info-box" style="margin-top:24px;">
@@ -65,70 +113,367 @@
     </div>
   </div>
   <script>
-    let rowCount = 0;
+    const STORAGE_KEY = 'cableschedule.v1';
+    const TITLE_KEY = 'cableschedule.title.v1';
+    const FIELDS = ['tag', 'from', 'to', 'type', 'cores', 'custom', 'earth', 'length', 'route', 'circuit', 'ib', 'in', 'method', 'derate', 'iz', 'notes'];
+    const CSV_COLS = [
+      ['tag', 'Cable Tag'], ['from', 'From'], ['to', 'To'], ['type', 'Cable Type'], ['cores', 'Cores x Size'],
+      ['earth', 'Earth (mm2)'], ['length', 'Length (m)'], ['route', 'Route'], ['circuit', 'Circuit #'],
+      ['ib', 'Ib (A)'], ['in', 'In (A)'], ['method', 'Install Method'], ['derate', 'Derate'], ['iz', 'Iz (A)'],
+      ['vd', 'VD (%)'], ['check', 'Check'], ['notes', 'Notes']
+    ];
+    const LEGACY_ORDER = ['tag', 'from', 'to', 'type', 'cores', 'earth', 'length', 'route', 'circuit', 'vd', 'notes'];
+    let restoring = false;
 
     const cableTypes = ['V-90', 'X-90', 'X-HF', 'MICC', 'TPS', 'SDI', 'Other'];
-    const coreOptions = ['2C+E 1.5mm&sup2;', '2C+E 2.5mm&sup2;', '2C+E 4mm&sup2;', '2C+E 6mm&sup2;', '3C+E 2.5mm&sup2;', '3C+E 4mm&sup2;', '3C+E 6mm&sup2;', '4C+E 2.5mm&sup2;', '4C+E 4mm&sup2;', '4C+E 6mm&sup2;', '4C+E 10mm&sup2;', '4C+E 16mm&sup2;', '4C+E 25mm&sup2;', '4C+E 35mm&sup2;', '4C+E 50mm&sup2;', '4C+E 70mm&sup2;', '4C+E 95mm&sup2;', '4C+E 120mm&sup2;', '4C+E 150mm&sup2;', '4C+E 185mm&sup2;', '4C+E 240mm&sup2;', '4C+E 300mm&sup2;', '2&times;(4C+E 240mm&sup2;)', '3&times;(4C+E 240mm&sup2;)', 'Custom'];
+    const coreOptions = ['2C+E 1.5mm²', '2C+E 2.5mm²', '2C+E 4mm²', '2C+E 6mm²', '3C+E 2.5mm²', '3C+E 4mm²', '3C+E 6mm²', '4C+E 2.5mm²', '4C+E 4mm²', '4C+E 6mm²', '4C+E 10mm²', '4C+E 16mm²', '4C+E 25mm²', '4C+E 35mm²', '4C+E 50mm²', '4C+E 70mm²', '4C+E 95mm²', '4C+E 120mm²', '4C+E 150mm²', '4C+E 185mm²', '4C+E 240mm²', '4C+E 300mm²', '2×(4C+E 240mm²)', '3×(4C+E 240mm²)', 'Custom'];
+    const METHODS = ['Enclosed', 'Unenclosed (air)', 'Buried direct'];
 
-    function makeSelect(options, defaultVal) {
-      return `<select>${options.map(o => `<option${o===defaultVal?' selected':''}>${o}</option>`).join('')}</select>`;
+    // AS/NZS 3000:2018 Table 5.1 - minimum Cu earthing conductor vs Cu active size (mm²)
+    const EARTH_T51 = { 1: 1, 1.5: 1.5, 2.5: 2.5, 4: 2.5, 6: 2.5, 10: 4, 16: 6, 25: 6, 35: 10, 50: 16, 70: 25, 95: 25, 120: 35, 150: 50, 185: 70, 240: 95, 300: 120 };
+    // Typical Cu conductor R (mΩ/m, 75°C) and X (mΩ/m, multicore) - generic values, not manufacturer data
+    const R75 = { 1: 21.9, 1.5: 14.6, 2.5: 8.76, 4: 5.48, 6: 3.65, 10: 2.19, 16: 1.37, 25: 0.876, 35: 0.626, 50: 0.438, 70: 0.313, 95: 0.230, 120: 0.183, 150: 0.146, 185: 0.122, 240: 0.0913, 300: 0.0744 };
+    function xTyp(s) { return s <= 16 ? 0.09 : s <= 50 ? 0.085 : s <= 150 ? 0.08 : 0.078; }
+    // Indicative CCC (A), Cu multicore 90°C XLPE, by method - verify against AS/NZS 3008.1.1
+    const CCC = {
+      'Enclosed':         { 1: 19, 1.5: 24, 2.5: 32, 4: 42, 6: 54, 10: 73, 16: 98, 25: 129, 35: 158, 50: 198, 70: 245, 95: 292, 120: 334, 150: 382, 185: 435, 240: 514 },
+      'Unenclosed (air)': { 1: 23, 1.5: 28, 2.5: 37, 4: 49, 6: 63, 10: 86, 16: 115, 25: 151, 35: 185, 50: 232, 70: 287, 95: 341, 120: 391, 150: 447, 185: 509, 240: 601 },
+      'Buried direct':    { 1: 20, 1.5: 25, 2.5: 34, 4: 45, 6: 58, 10: 79, 16: 107, 25: 140, 35: 172, 50: 215, 70: 267, 95: 318, 120: 365, 150: 417, 185: 476, 240: 562 }
+    };
+
+    // Parse "2C+E 2.5mm²", "2×(4C+E 240mm²)", "4C+E 400" etc.
+    function parseCable(str) {
+      if (!str) return null;
+      const m = String(str).match(/^\s*(?:(\d+)\s*[×x]\s*\(?)?\s*(\d+)\s*C[^\d]*?(\d+(?:\.\d+)?)\s*(?:mm)?/i);
+      if (!m) return null;
+      return { n: m[1] ? parseInt(m[1], 10) : 1, cores: parseInt(m[2], 10), size: parseFloat(m[3]) };
     }
 
-    function addRow(data) {
-      rowCount++;
-      const d = data || {};
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td style="text-align:center;font-weight:bold;color:var(--text-secondary);">${rowCount}</td>
-        <td><input type="text" value="${d.tag || 'C' + String(rowCount).padStart(3,'0')}" /></td>
-        <td><input type="text" value="${d.from || ''}" placeholder="MSB" /></td>
-        <td><input type="text" value="${d.to || ''}" placeholder="DB-L01" /></td>
-        <td>${makeSelect(cableTypes, d.type || 'X-90')}</td>
-        <td>${makeSelect(coreOptions, d.cores || '4C+E 16mm&sup2;')}</td>
-        <td><input type="text" value="${d.earth || '16'}" style="width:40px;" /></td>
-        <td><input type="number" value="${d.length || ''}" style="width:50px;" /></td>
-        <td><input type="text" value="${d.route || ''}" placeholder="CT1 &#8594; Riser" /></td>
-        <td><input type="text" value="${d.circuit || ''}" style="width:50px;" /></td>
-        <td><input type="text" value="${d.vd || ''}" style="width:40px;" /></td>
-        <td><input type="text" value="${d.notes || ''}" /></td>`;
-      document.getElementById('scheduleBody').appendChild(tr);
+    function el(tag, props) { const e = document.createElement(tag); Object.assign(e, props || {}); return e; }
+    function mkSelect(opts, f) { const s = el('select'); s.dataset.f = f; opts.forEach(o => s.appendChild(el('option', { textContent: o }))); return s; }
+    function mkInput(f, props) { const i = el('input', Object.assign({ type: 'text' }, props || {})); i.dataset.f = f; return i; }
+    function fieldEl(tr, f) { return tr.querySelector('[data-f="' + f + '"]'); }
+    function rowCable(tr) {
+      const c = fieldEl(tr, 'cores').value;
+      return parseCable(c === 'Custom' ? fieldEl(tr, 'custom').value : c);
+    }
+    function cableLabel(tr) { const c = fieldEl(tr, 'cores').value; return c === 'Custom' ? (fieldEl(tr, 'custom').value || 'Custom') : c; }
+
+    function nextTag() {
+      let max = 0;
+      document.querySelectorAll('#scheduleBody [data-f="tag"]').forEach(i => { const m = i.value.match(/^C(\d+)$/); if (m) max = Math.max(max, +m[1]); });
+      return 'C' + String(max + 1).padStart(3, '0');
+    }
+
+    function buildRow(d) {
+      const tr = el('tr');
+      const numTd = el('td'); numTd.className = 'rn'; numTd.style.cssText = 'text-align:center;font-weight:bold;color:var(--text-secondary);';
+      tr.appendChild(numTd);
+      const td = (child) => { const c = el('td'); if (child) c.appendChild(child); tr.appendChild(c); return c; };
+      td(mkInput('tag'));
+      td(mkInput('from', { placeholder: 'MSB' }));
+      td(mkInput('to', { placeholder: 'DB-L01' }));
+      td(mkSelect(cableTypes, 'type'));
+      const coresTd = td(mkSelect(coreOptions, 'cores'));
+      const cust = mkInput('custom', { placeholder: 'e.g. 4C+E 400mm²', className: 'cust' }); cust.style.display = 'none';
+      coresTd.appendChild(cust);
+      td(mkInput('earth', { style: 'width:44px;' }));
+      td(mkInput('length', { type: 'number', min: 0, step: 'any', style: 'width:56px;' }));
+      td(mkInput('route', { placeholder: 'CT1 → Riser' }));
+      td(mkInput('circuit', { style: 'width:50px;' }));
+      td(mkInput('ib', { type: 'number', min: 0, step: 'any', style: 'width:52px;' }));
+      td(mkInput('in', { type: 'number', min: 0, step: 'any', style: 'width:52px;' }));
+      td(mkSelect(METHODS, 'method'));
+      td(mkInput('derate', { type: 'number', min: 0, max: 1.5, step: 0.01, style: 'width:52px;' }));
+      td(mkInput('iz', { type: 'number', min: 0, step: 'any', className: 'auto', style: 'width:56px;' }));
+      const vdTd = td(); vdTd.className = 'vd';
+      const ckTd = td(); ckTd.className = 'ck';
+      td(mkInput('notes'));
+      const acts = td(); acts.className = 'acts no-print';
+      [['↑', 'up', 'Move up'], ['↓', 'down', 'Move down'], ['+', 'ins', 'Insert row below'], ['⧉', 'dup', 'Duplicate row'], ['✕', 'del', 'Delete row']].forEach(([t, a, title]) => {
+        const b = el('button', { type: 'button', textContent: t, title }); b.dataset.act = a; b.setAttribute('aria-label', title); acts.appendChild(b);
+      });
+
+      // defaults then supplied data (set via DOM - never parsed as HTML)
+      const vals = Object.assign({ type: 'X-90', cores: '4C+E 16mm²', method: 'Enclosed', derate: '1' }, d || {});
+      if (!vals.tag) vals.tag = null;
+      FIELDS.forEach(f => {
+        const e = fieldEl(tr, f); let v = vals[f] == null ? '' : String(vals[f]);
+        if (f === 'cores') v = v.replace(/&sup2;/g, '²').replace(/&times;/g, '×');
+        if (e.tagName === 'SELECT') {
+          if (!v) return;
+          if (!Array.from(e.options).some(o => o.value === v)) {
+            if (f === 'cores') { fieldEl(tr, 'custom').value = v; v = 'Custom'; }
+            else e.appendChild(el('option', { textContent: v }));
+          }
+        }
+        if (f === 'custom' && !v) return;
+        e.value = v;
+      });
+      // earth: manual if supplied and differs from Table 5.1
+      const ear = fieldEl(tr, 'earth');
+      const autoE = autoEarth(tr);
+      ear.dataset.manual = (vals.earth && autoE != null && String(autoE) !== String(vals.earth)) ? '1' : '';
+      if (!vals.earth && autoE != null) ear.value = autoE;
+      return tr;
+    }
+
+    function autoEarth(tr) { const c = rowCable(tr); return c && EARTH_T51[c.size] != null ? EARTH_T51[c.size] : null; }
+
+    function recalcRow(tr) {
+      const c = rowCable(tr);
+      fieldEl(tr, 'custom').style.display = fieldEl(tr, 'cores').value === 'Custom' ? '' : 'none';
+      const ear = fieldEl(tr, 'earth');
+      if (!ear.dataset.manual) { const e = autoEarth(tr); ear.value = e != null ? e : ''; ear.placeholder = e != null ? '' : 'enter'; }
+      const ib = parseFloat(fieldEl(tr, 'ib').value), inn = parseFloat(fieldEl(tr, 'in').value);
+      const L = parseFloat(fieldEl(tr, 'length').value);
+      const der = parseFloat(fieldEl(tr, 'derate').value);
+      const izIn = fieldEl(tr, 'iz');
+      let izAuto = null;
+      if (c) { const base = CCC[fieldEl(tr, 'method').value]?.[c.size]; if (base) izAuto = base * c.n * (der > 0 ? der : 1); }
+      izIn.placeholder = izAuto ? String(Math.round(izAuto)) : '';
+      const iz = izIn.value !== '' ? parseFloat(izIn.value) : izAuto;
+      // VD
+      const vdTd = tr.querySelector('.vd'); let vd = null;
+      if (c && R75[c.size] && ib > 0 && L > 0) {
+        const z = Math.hypot(R75[c.size], xTyp(c.size));
+        const threePh = c.cores >= 3;
+        const mvam = (threePh ? Math.sqrt(3) : 2) * z;
+        vd = (mvam * (ib / c.n) * L / 1000) / (threePh ? 400 : 230) * 100;
+        vdTd.textContent = vd.toFixed(2);
+        vdTd.title = mvam.toFixed(2) + ' mV/A·m (typical), ' + (threePh ? '400 V 3φ' : '230 V 1φ');
+      } else { vdTd.textContent = ''; vdTd.title = ''; }
+      vdTd.classList.toggle('bad', vd != null && vd > 5);
+      // Check Ib <= In <= Iz, VD <= 5%
+      const ck = tr.querySelector('.ck'); const issues = [];
+      if (ib > 0 && inn > 0 && ib > inn) issues.push('Ib>In');
+      if (inn > 0 && iz > 0 && inn > iz) issues.push('In>Iz');
+      if (!(inn > 0) && ib > 0 && iz > 0 && ib > iz) issues.push('Ib>Iz');
+      if (vd != null && vd > 5) issues.push('VD>5%');
+      const complete = ib > 0 && inn > 0 && iz > 0;
+      ck.textContent = issues.length ? issues.join(' ') : (complete ? 'OK' : '');
+      ck.className = 'ck' + (issues.length ? ' bad' : complete ? ' ok' : '');
+      tr._vd = vd; tr._check = ck.textContent;
+    }
+
+    function renumber() {
+      document.querySelectorAll('#scheduleBody tr').forEach((tr, i) => { tr.querySelector('.rn').textContent = i + 1; });
+    }
+
+    function refresh() {
+      document.querySelectorAll('#scheduleBody tr').forEach(recalcRow);
+      renumber(); updateTakeoff(); saveSchedule();
+    }
+
+    function getRowsData() {
+      return Array.from(document.querySelectorAll('#scheduleBody tr')).map(tr => {
+        const o = {}; FIELDS.forEach(f => { o[f] = fieldEl(tr, f).value; });
+        if (o.cores !== 'Custom') o.custom = '';
+        o.earthManual = fieldEl(tr, 'earth').dataset.manual ? 1 : 0;
+        return o;
+      });
+    }
+
+    function saveSchedule() {
+      if (restoring) return;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(getRowsData())); } catch (e) {}
+    }
+
+    function loadSchedule() {
+      let rows = null;
+      try { rows = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch (e) {}
+      if (!Array.isArray(rows)) return false;
+      restoring = true;
+      rows.forEach(r => { const tr = addRow(r || {}); if (r && 'earthManual' in r) fieldEl(tr, 'earth').dataset.manual = r.earthManual ? '1' : ''; });
+      restoring = false;
+      refresh();
+      return true;
+    }
+
+    // RFC 4180-style parser: handles quoted fields, escaped quotes, embedded commas/newlines
+    function parseCSV(text) {
+      text = text.replace(/^﻿/, '');
+      const rows = []; let row = [], field = '', q = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (q) {
+          if (c === '"') { if (text[i+1] === '"') { field += '"'; i++; } else q = false; }
+          else field += c;
+        } else if (c === '"') q = true;
+        else if (c === ',') { row.push(field); field = ''; }
+        else if (c === '\n' || c === '\r') {
+          if (c === '\r' && text[i+1] === '\n') i++;
+          row.push(field); rows.push(row); row = []; field = '';
+        } else field += c;
+      }
+      if (field !== '' || row.length) { row.push(field); rows.push(row); }
+      return rows.filter(r => r.some(v => v.trim() !== ''));
+    }
+
+    function importCSVText(text) {
+      const rows = parseCSV(text);
+      // Map columns by header name when present (current format); otherwise legacy positional order
+      let map = LEGACY_ORDER.map((f, i) => [f, i + 1]);
+      const hi = rows.findIndex(r => r.some(v => /^\s*cable tag\s*$/i.test(v)));
+      if (hi >= 0 && hi < 3) {
+        rows.splice(0, hi);
+        const hdr = rows.shift().map(h => h.trim().toLowerCase());
+        map = [];
+        CSV_COLS.forEach(([f, h]) => { const i = hdr.indexOf(h.toLowerCase()); if (i >= 0) map.push([f, i]); });
+      }
+      if (!rows.length) { alert('No cable rows found in CSV.'); return 0; }
+      if (document.querySelectorAll('#scheduleBody tr').length && !confirm('Replace the current schedule with ' + rows.length + ' imported row(s)?')) return 0;
+      document.getElementById('scheduleBody').innerHTML = '';
+      restoring = true;
+      rows.forEach(r => {
+        const d = {};
+        map.forEach(([f, i]) => { if (f !== 'vd' && f !== 'check') d[f] = (r[i] || '').trim(); });
+        const tr = addRow(d);
+        // an exported auto Iz is not a user override: drop it when it matches the indicative value
+        if (d.iz) { recalcRow(tr); const z = fieldEl(tr, 'iz'); z.value = ''; recalcRow(tr); if (z.placeholder !== String(Math.round(parseFloat(d.iz)))) z.value = d.iz; }
+      });
+      restoring = false;
+      refresh();
+      return rows.length;
+    }
+
+    function importCSVFile(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { importCSVText(String(reader.result)); input.value = ''; };
+      reader.readAsText(file);
+    }
+
+    function addRow(data, afterTr) {
+      const d = Object.assign({}, data || {});
+      if (!d.tag) d.tag = nextTag();
+      const tr = buildRow(d);
+      const body = document.getElementById('scheduleBody');
+      if (afterTr) afterTr.after(tr); else body.appendChild(tr);
+      if (!restoring) refresh();
+      return tr;
     }
 
     function addMultipleRows(n) {
+      restoring = true;
       for (let i = 0; i < n; i++) addRow();
+      restoring = false;
+      refresh();
     }
 
     function deleteLastRow() {
       const body = document.getElementById('scheduleBody');
-      if (body.lastChild) { body.removeChild(body.lastChild); rowCount--; }
+      if (body.lastElementChild) { body.removeChild(body.lastElementChild); refresh(); }
     }
 
     function clearAll() {
       if (confirm('Clear all cable entries?')) {
         document.getElementById('scheduleBody').innerHTML = '';
-        rowCount = 0;
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        updateTakeoff();
       }
     }
 
+    function rowAction(btn) {
+      const tr = btn.closest('tr'); const body = tr.parentNode;
+      switch (btn.dataset.act) {
+        case 'up': if (tr.previousElementSibling) body.insertBefore(tr, tr.previousElementSibling); break;
+        case 'down': if (tr.nextElementSibling) body.insertBefore(tr.nextElementSibling, tr); break;
+        case 'ins': addRow(null, tr); return;
+        case 'dup': {
+          const src = getRowsData()[Array.from(body.children).indexOf(tr)];
+          src.tag = nextTag();
+          restoring = true; const n = addRow(src, tr); restoring = false;
+          fieldEl(n, 'earth').dataset.manual = src.earthManual ? '1' : '';
+          break;
+        }
+        case 'del': tr.remove(); break;
+      }
+      refresh();
+    }
+
+    function updateTakeoff() {
+      const w = Math.max(0, parseFloat(document.getElementById('wastage').value) || 0);
+      const groups = new Map();
+      document.querySelectorAll('#scheduleBody tr').forEach(tr => {
+        const L = parseFloat(fieldEl(tr, 'length').value);
+        if (!(L > 0)) return;
+        const c = rowCable(tr);
+        const type = fieldEl(tr, 'type').value;
+        // parallel runs: n cables per run -> procure n x length of the single cable
+        const single = c && c.n > 1 ? cableLabel(tr).replace(/^\s*\d+\s*[×x]\s*\((.*)\)\s*$/, '$1') : cableLabel(tr);
+        const key = type + '|' + single;
+        const g = groups.get(key) || { type, size: single, runs: 0, len: 0 };
+        g.runs += c ? c.n : 1; g.len += L * (c ? c.n : 1);
+        groups.set(key, g);
+      });
+      const body = document.getElementById('takeoffBody'); body.innerHTML = '';
+      let tot = 0, totW = 0;
+      Array.from(groups.values()).sort((a, b) => (a.type + a.size).localeCompare(b.type + b.size, undefined, { numeric: true })).forEach(g => {
+        const tr = el('tr');
+        [g.type, g.size, g.runs, g.len.toFixed(1), (g.len * (1 + w / 100)).toFixed(1)].forEach(v => tr.appendChild(el('td', { textContent: v })));
+        body.appendChild(tr); tot += g.len; totW += g.len * (1 + w / 100);
+      });
+      const tr = el('tr'); tr.style.fontWeight = 'bold';
+      if (!groups.size) tr.appendChild(Object.assign(el('td', { textContent: 'Enter lengths to see the take-off.' }), { colSpan: 5 }));
+      else ['Total', '', '', tot.toFixed(1), totW.toFixed(1)].forEach(v => tr.appendChild(el('td', { textContent: v })));
+      body.appendChild(tr);
+    }
+
     function exportCSV() {
-      const headers = ['#', 'Cable Tag', 'From', 'To', 'Cable Type', 'Cores &times; Size', 'Earth (mm&sup2;)', 'Length (m)', 'Route', 'Circuit #', 'VD (%)', 'Notes'];
-      const rows = document.querySelectorAll('#scheduleBody tr');
-      let csv = headers.join(',') + '\n';
-      rows.forEach((row, i) => {
-        const cells = row.querySelectorAll('input, select');
-        const vals = [(i+1)];
-        cells.forEach(c => vals.push('"' + (c.value || '').replace(/"/g, '""') + '"'));
+      const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const t = {}; document.querySelectorAll('#titleBlock [data-t]').forEach(i => t[i.dataset.t] = i.value);
+      let csv = '';
+      if (Object.values(t).some(v => v)) csv += ['Project', 'Doc No', 'Rev', 'Date', 'Drawn', 'Checked'].map((h, i) => q(h + ': ' + [t.project, t.docno, t.rev, t.date, t.drawn, t.checked][i])).join(',') + '\n';
+      csv += ['#'].concat(CSV_COLS.map(c => c[1])).join(',') + '\n';
+      document.querySelectorAll('#scheduleBody tr').forEach((tr, i) => {
+        const vals = [i + 1].concat(CSV_COLS.map(([f]) => {
+          if (f === 'cores') return q(cableLabel(tr));
+          if (f === 'vd') return q(tr._vd != null ? tr._vd.toFixed(2) : '');
+          if (f === 'check') return q(tr._check || '');
+          if (f === 'iz') { const e = fieldEl(tr, 'iz'); return q(e.value || e.placeholder); }
+          return q(fieldEl(tr, f).value);
+        }));
         csv += vals.join(',') + '\n';
       });
-      const blob = new Blob([csv], { type: 'text/csv' });
+      const blob = new Blob(['﻿' + csv], { type: 'text/csv' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'cable_schedule.csv';
       a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
 
-    // Start with 5 empty rows
-    addMultipleRows(5);
+    const sb = document.getElementById('scheduleBody');
+    sb.addEventListener('input', e => {
+      if (e.target.dataset.f === 'earth') e.target.dataset.manual = e.target.value ? '1' : '';
+      const tr = e.target.closest('tr'); if (tr) recalcRow(tr); updateTakeoff(); saveSchedule();
+    });
+    sb.addEventListener('change', e => {
+      const tr = e.target.closest('tr');
+      if (tr && (e.target.dataset.f === 'cores' || e.target.dataset.f === 'custom')) fieldEl(tr, 'earth').dataset.manual = '';
+      if (tr) recalcRow(tr); updateTakeoff(); saveSchedule();
+    });
+    sb.addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b) rowAction(b); });
+
+    // Title block + wastage persistence
+    (function () {
+      let t = {};
+      try { t = JSON.parse(localStorage.getItem(TITLE_KEY) || '{}') || {}; } catch (e) {}
+      const save = () => {
+        const o = { wastage: document.getElementById('wastage').value };
+        document.querySelectorAll('#titleBlock [data-t]').forEach(i => o[i.dataset.t] = i.value);
+        try { localStorage.setItem(TITLE_KEY, JSON.stringify(o)); } catch (e) {}
+      };
+      document.querySelectorAll('#titleBlock [data-t]').forEach(i => { if (t[i.dataset.t]) i.value = t[i.dataset.t]; i.addEventListener('input', save); });
+      const w = document.getElementById('wastage');
+      if (t.wastage != null && t.wastage !== '') w.value = t.wastage;
+      w.addEventListener('input', () => { updateTakeoff(); save(); });
+    })();
+
+    // Restore saved schedule, otherwise start with 5 empty rows
+    if (!loadSchedule()) addMultipleRows(5);
   </script>
   <script src="omni-utils.js"></script></body>
 </html>

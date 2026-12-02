@@ -9,6 +9,16 @@
     .input-group small { margin-top: 4px; color: var(--text-secondary); font-size: 0.85em; }
     .chart-container { background: var(--bg-card); padding: 20px; margin-top: 24px; }
     .chart-canvas { width: 100%; max-width: 800px; margin: 0 auto; display: block; }
+    .calc-section h3 { margin: 22px 0 10px; }
+    details.pv-sec { border: 1px solid var(--border-light); border-radius: 8px; padding: 10px 14px; margin: 14px 0; }
+    details.pv-sec > summary { cursor: pointer; font-weight: 600; color: var(--text-heading2); }
+    .pv-note { font-size: 0.88em; color: var(--text-secondary); }
+    .pv-out { margin-top: 20px; }
+    .pv-out table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+    .pv-out th, .pv-out td { padding: 6px 8px; border-bottom: 1px solid var(--border-light); text-align: left; }
+    .pv-out td.num, .pv-out th.num { text-align: right; }
+    .pv-out .table-scroll table { min-width: 520px; }
+    @media (max-width: 600px) { .chart-container { padding: 10px; } }
   </style>
 </head>
 <body>
@@ -18,6 +28,7 @@
     <div class="calc-section">
       <h2>Solar PV System Sizing Calculator</h2>
       
+      <h3>Site &amp; Load</h3>
       <div class="input-row">
         <div class="input-group">
           <label for="dailyUsage">Daily Energy Usage (kWh)</label>
@@ -26,22 +37,35 @@
         </div>
         <div class="input-group">
           <label for="location">Location</label>
-          <select id="location">
-            <option value="5.5">Sydney, NSW (5.5 peak sun hours)</option>
-            <option value="5.3">Melbourne, VIC (5.3 peak sun hours)</option>
-            <option value="5.8">Brisbane, QLD (5.8 peak sun hours)</option>
-            <option value="5.9">Perth, WA (5.9 peak sun hours)</option>
-            <option value="5.7">Adelaide, SA (5.7 peak sun hours)</option>
-            <option value="5.2">Hobart, TAS (5.2 peak sun hours)</option>
-            <option value="6.1">Darwin, NT (6.1 peak sun hours)</option>
-            <option value="5.6">Canberra, ACT (5.6 peak sun hours)</option>
-            <option value="4.5">Rural/Low Sun Area (4.5 peak sun hours)</option>
-            <option value="6.5">High Sun Area (6.5 peak sun hours)</option>
+          <select id="location" onchange="applyLocationDefaults()">
+            <option value="Sydney">Sydney, NSW (5.5 PSH)</option>
+            <option value="Melbourne">Melbourne, VIC (5.3 PSH)</option>
+            <option value="Brisbane">Brisbane, QLD (5.8 PSH)</option>
+            <option value="Perth">Perth, WA (5.9 PSH)</option>
+            <option value="Adelaide">Adelaide, SA (5.7 PSH)</option>
+            <option value="Hobart">Hobart, TAS (5.2 PSH)</option>
+            <option value="Darwin">Darwin, NT (6.1 PSH)</option>
+            <option value="Canberra">Canberra, ACT (5.6 PSH)</option>
+            <option value="Rural">Rural/Low Sun Area (4.5 PSH)</option>
+            <option value="HighSun">High Sun Area (6.5 PSH)</option>
           </select>
-          <small>Annual average peak sun hours per day</small>
+          <small>Sets PSH, latitude, temperatures and STC zone below (editable)</small>
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="psh">Peak Sun Hours (kWh/m&sup2;/day)</label>
+          <input type="number" id="psh" value="5.5" min="1" max="9" step="0.1" />
+          <small>Annual average, north-facing at latitude tilt (typical values)</small>
+        </div>
+        <div class="input-group">
+          <label for="latitude">Latitude (&deg;S)</label>
+          <input type="number" id="latitude" value="33.9" min="0" max="45" step="0.1" />
+          <small>Used for the tilt/azimuth correction</small>
         </div>
       </div>
 
+      <h3>Array &amp; Orientation</h3>
       <div class="input-row">
         <div class="input-group">
           <label for="panelWattage">Solar Panel Wattage (W)</label>
@@ -54,40 +78,212 @@
             <option value="500">500W</option>
             <option value="550">550W</option>
           </select>
-          <small>Individual panel rated power</small>
+          <small>Individual panel rated power (STC)</small>
         </div>
-        <div class="input-group">
-          <label for="systemEfficiency">System Efficiency (%)</label>
-          <input type="number" id="systemEfficiency" value="80" min="60" max="95" step="1" />
-          <small>Typical: 75-85% (losses from inverter, wiring, temperature)</small>
-        </div>
-      </div>
-
-      <div class="input-row">
         <div class="input-group">
           <label for="offsetPercent">Energy Offset Target (%)</label>
           <input type="number" id="offsetPercent" value="100" min="10" max="150" step="5" />
           <small>% of daily usage to cover with solar</small>
         </div>
+      </div>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="tilt">Roof Tilt (&deg; from horizontal)</label>
+          <input type="number" id="tilt" value="22.5" min="0" max="90" step="0.5" />
+          <small>Typical pitched roof 15-25&deg;</small>
+        </div>
+        <div class="input-group">
+          <label for="azimuth">Azimuth (&deg; from true north)</label>
+          <input type="number" id="azimuth" value="0" min="0" max="359" step="1" />
+          <small>0 = N, 90 = E, 180 = S, 270 = W</small>
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="invKW">Inverter AC Rating (kW)</label>
+          <input type="number" id="invKW" value="5" min="0.5" step="0.1" />
+          <small>Used for clipping; CEC allows DC up to 133% of inverter AC</small>
+        </div>
+        <div class="input-group">
+          <label for="exportLimit">DNSP Export Limit (kW)</label>
+          <input type="number" id="exportLimit" value="5" min="0" step="0.5" />
+          <small>Typically 5 kW per phase (check your DNSP connection rules)</small>
+        </div>
+      </div>
+
+      <h3>Derate Factors (AS/NZS 4509.2 method)</h3>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="tAmb">Avg Daytime Ambient (&deg;C)</label>
+          <input type="number" id="tAmb" value="22" min="-10" max="50" step="0.5" />
+          <small>Annual average daytime temperature (typical value per city)</small>
+        </div>
+        <div class="input-group">
+          <label for="mounting">Mounting (cell temp rise)</label>
+          <select id="mounting">
+            <option value="20">Open rack / ground mount (+20&deg;C)</option>
+            <option value="25" selected>Roof, &gt;150 mm gap (+25&deg;C)</option>
+            <option value="30">Flush / building-integrated (+30&deg;C)</option>
+          </select>
+          <small>T<sub>cell</sub> = T<sub>amb</sub> + rise (AS/NZS 4509.2 uses +25&deg;C)</small>
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="gammaP">Pmax Temp Coefficient (%/&deg;C)</label>
+          <input type="number" id="gammaP" value="-0.35" min="-1" max="0" step="0.01" />
+          <small>From module datasheet (generic mono-Si: -0.35)</small>
+        </div>
+        <div class="input-group">
+          <label for="soiling">Soiling Loss (%)</label>
+          <input type="number" id="soiling" value="5" min="0" max="30" step="0.5" />
+          <small>AS/NZS 4509.2 typical 5%</small>
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="tolerance">Manufacturer Tolerance Loss (%)</label>
+          <input type="number" id="tolerance" value="3" min="0" max="10" step="0.5" />
+          <small>Use 0 for positive-only (0/+5 W) tolerance modules</small>
+        </div>
+        <div class="input-group">
+          <label for="shading">Shading Loss (%)</label>
+          <input type="number" id="shading" value="0" min="0" max="80" step="1" />
+          <small>From site shading assessment</small>
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="dcLoss">DC Cable Loss (%)</label>
+          <input type="number" id="dcLoss" value="1" min="0" max="10" step="0.1" />
+          <small>Linked from DC voltage drop below when calculated</small>
+        </div>
+        <div class="input-group">
+          <label for="acLoss">AC Cable Loss (%)</label>
+          <input type="number" id="acLoss" value="1" min="0" max="10" step="0.1" />
+          <small>Linked from AC voltage drop below when calculated</small>
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="invEff">Inverter Efficiency (%)</label>
+          <input type="number" id="invEff" value="96" min="80" max="100" step="0.1" />
+          <small>Weighted (Euro/CEC) efficiency from datasheet</small>
+        </div>
+        <div class="input-group">
+          <label for="linkVD"><input type="checkbox" id="linkVD" checked style="width:auto;margin-right:6px;" />Use calculated cable VD as cable loss</label>
+          <small>When ticked, DC/AC cable loss = calculated % voltage drop (approximation: % power loss &asymp; % VD at full load)</small>
+        </div>
+      </div>
+
+      <h3>Tariffs &amp; Self-Consumption</h3>
+      <div class="input-row">
         <div class="input-group">
           <label for="exportTariff">Feed-in Tariff (c/kWh)</label>
           <input type="number" id="exportTariff" value="8" min="0" max="30" step="0.5" />
           <small>Payment for exported solar energy</small>
         </div>
-      </div>
-
-      <div class="input-row">
         <div class="input-group">
           <label for="importTariff">Import Tariff (c/kWh)</label>
           <input type="number" id="importTariff" value="30" min="0" max="60" step="0.5" />
           <small>Cost of electricity from grid</small>
         </div>
+      </div>
+      <div class="input-row">
         <div class="input-group">
           <label for="selfConsumptionPercent">Self-Consumption (%)</label>
           <input type="number" id="selfConsumptionPercent" value="70" min="0" max="100" step="5" />
-          <small>% of solar energy used directly</small>
+          <small>% of solar energy used directly (without battery)</small>
         </div>
+        <div class="input-group"></div>
       </div>
+
+      <details class="pv-sec" open>
+        <summary>String Sizing (AS/NZS 5033)</summary>
+        <p class="pv-note">Generic typical module values shown &mdash; replace with the actual module and inverter datasheet values.</p>
+        <div class="input-row">
+          <div class="input-group"><label for="mVoc">Module Voc (V)</label><input type="number" id="mVoc" value="37.5" step="0.1" min="1" /><small>Open-circuit voltage at STC</small></div>
+          <div class="input-group"><label for="mVmp">Module Vmp (V)</label><input type="number" id="mVmp" value="31.4" step="0.1" min="1" /><small>Max-power voltage at STC</small></div>
+        </div>
+        <div class="input-row">
+          <div class="input-group"><label for="mIsc">Module Isc (A)</label><input type="number" id="mIsc" value="13.6" step="0.01" min="0.1" /><small>Short-circuit current at STC</small></div>
+          <div class="input-group"><label for="mFuse">Module Max Series Fuse (A)</label><input type="number" id="mFuse" value="25" step="1" min="1" /><small>Reverse current rating, I<sub>MOD_REVERSE</sub></small></div>
+        </div>
+        <div class="input-row">
+          <div class="input-group"><label for="betaVoc">Voc Temp Coefficient (%/&deg;C)</label><input type="number" id="betaVoc" value="-0.27" step="0.01" max="0" min="-1" /></div>
+          <div class="input-group"><label for="gammaVmp">Vmp Temp Coefficient (%/&deg;C)</label><input type="number" id="gammaVmp" value="-0.35" step="0.01" max="0" min="-1" /><small>Often taken equal to the Pmax coefficient</small></div>
+        </div>
+        <div class="input-row">
+          <div class="input-group"><label for="tMin">Site Min Ambient (&deg;C)</label><input type="number" id="tMin" value="0" step="1" /><small>Lowest expected; cell temp taken = ambient at dawn</small></div>
+          <div class="input-group"><label for="tMax">Site Max Ambient (&deg;C)</label><input type="number" id="tMax" value="40" step="1" /><small>Max cell temp = ambient + mounting rise + 10&deg;C (full sun)</small></div>
+        </div>
+        <div class="input-row">
+          <div class="input-group"><label for="invVmax">Inverter Max DC Input (V)</label><input type="number" id="invVmax" value="600" step="10" min="1" /></div>
+          <div class="input-group"><label for="sysVlimit">Array Voltage Limit (V)</label>
+            <select id="sysVlimit"><option value="600" selected>600 V d.c. (domestic dwelling)</option><option value="1000">1000 V d.c.</option><option value="1500">1500 V d.c.</option></select>
+            <small>AS/NZS 5033: PV arrays on domestic dwellings limited to 600 V</small></div>
+        </div>
+        <div class="input-row">
+          <div class="input-group"><label for="mpptMin">MPPT Min (V)</label><input type="number" id="mpptMin" value="90" step="5" min="0" /></div>
+          <div class="input-group"><label for="mpptMax">MPPT Max (V)</label><input type="number" id="mpptMax" value="550" step="5" min="1" /></div>
+        </div>
+        <div class="input-row">
+          <div class="input-group"><label for="nMppt">Number of MPPTs</label><input type="number" id="nMppt" value="2" step="1" min="1" /></div>
+          <div class="input-group"><label for="mpptImax">Max Input Isc per MPPT (A)</label><input type="number" id="mpptImax" value="18" step="0.5" min="0.1" /></div>
+        </div>
+      </details>
+
+      <details class="pv-sec">
+        <summary>Cable Voltage Drop (AS/NZS 3008.1.1)</summary>
+        <div class="input-row">
+          <div class="input-group"><label for="dcLen">DC String Cable Route Length (m, one way)</label><input type="number" id="dcLen" value="20" min="0" step="1" /></div>
+          <div class="input-group"><label for="dcVdTarget">DC VD Target (%)</label><input type="number" id="dcVdTarget" value="3" min="0.1" max="10" step="0.1" /><small>Common design target 1-3% (installer guideline)</small></div>
+        </div>
+        <div class="input-row">
+          <div class="input-group"><label for="acLen">Inverter to MSB Route Length (m, one way)</label><input type="number" id="acLen" value="15" min="0" step="1" /></div>
+          <div class="input-group"><label for="acVdTarget">AC VD Target (%)</label><input type="number" id="acVdTarget" value="1" min="0.1" max="5" step="0.1" /><small>Inverter to main switchboard, typically 1% (AS/NZS 4777.1 voltage rise)</small></div>
+        </div>
+        <div class="input-row">
+          <div class="input-group"><label for="acPhases">AC Supply</label><select id="acPhases"><option value="1" selected>Single phase 230 V</option><option value="3">Three phase 400 V</option></select></div>
+          <div class="input-group"></div>
+        </div>
+      </details>
+
+      <details class="pv-sec">
+        <summary>Battery Add-on</summary>
+        <div class="input-row">
+          <div class="input-group"><label for="batEnable"><input type="checkbox" id="batEnable" style="width:auto;margin-right:6px;" />Include battery</label></div>
+          <div class="input-group"><label for="eveningPct">Evening/Night Load (% of daily usage)</label><input type="number" id="eveningPct" value="50" min="0" max="100" step="5" /><small>Load after solar hours that the battery can serve</small></div>
+        </div>
+        <div class="input-row">
+          <div class="input-group"><label for="batDoD">Usable Depth of Discharge (%)</label><input type="number" id="batDoD" value="90" min="10" max="100" step="1" /><small>Typical LFP 90-95%</small></div>
+          <div class="input-group"><label for="batRTE">Round-trip Efficiency (%)</label><input type="number" id="batRTE" value="90" min="50" max="100" step="1" /></div>
+        </div>
+        <div class="input-row">
+          <div class="input-group"><label for="batKWh">Battery Nominal Capacity (kWh)</label><input type="number" id="batKWh" value="" min="0" step="0.5" placeholder="auto" /><small>Leave blank to auto-size from evening load</small></div>
+          <div class="input-group"><label for="batCost">Battery Installed Cost ($, net of rebates)</label><input type="number" id="batCost" value="9000" min="0" step="100" /></div>
+        </div>
+      </details>
+
+      <details class="pv-sec">
+        <summary>Payback &amp; NPV (25 years)</summary>
+        <div class="input-row">
+          <div class="input-group"><label for="costPerKW">PV Installed Cost ($/kW, before STCs)</label><input type="number" id="costPerKW" value="1400" min="0" step="50" /><small>Typical market value; enter your quote</small></div>
+          <div class="input-group"><label for="stcZone">STC Zone</label><select id="stcZone"><option value="1.622">Zone 1 (1.622)</option><option value="1.536">Zone 2 (1.536)</option><option value="1.382" selected>Zone 3 (1.382)</option><option value="1.185">Zone 4 (1.185)</option></select><small>Postcode zone rating (CER)</small></div>
+        </div>
+        <div class="input-row">
+          <div class="input-group"><label for="deeming">Deeming Period (years)</label><input type="number" id="deeming" value="5" min="0" max="15" step="1" /><small>SRES ends 2030: 5 years for 2026 installs</small></div>
+          <div class="input-group"><label for="stcPrice">STC Price ($)</label><input type="number" id="stcPrice" value="38" min="0" step="0.5" /></div>
+        </div>
+        <div class="input-row">
+          <div class="input-group"><label for="degrad">Panel Degradation (%/yr)</label><input type="number" id="degrad" value="0.5" min="0" max="3" step="0.05" /></div>
+          <div class="input-group"><label for="escal">Tariff Escalation (%/yr)</label><input type="number" id="escal" value="3" min="-5" max="15" step="0.5" /></div>
+        </div>
+        <div class="input-row">
+          <div class="input-group"><label for="discount">Discount Rate (%/yr)</label><input type="number" id="discount" value="5" min="0" max="20" step="0.5" /></div>
+          <div class="input-group"><label for="invReplace">Inverter Replacement Cost at Year 12 ($)</label><input type="number" id="invReplace" value="1500" min="0" step="100" /></div>
+        </div>
+      </details>
 
       <button class="calc-button" onclick="calculatePV()">Calculate System Size</button>
       <button class="btn-export" onclick="exportPVResult()">Export PV Result as CSV</button>
@@ -127,13 +323,21 @@
           <h3>Monthly Energy Generation</h3>
           <canvas id="monthlyChart" class="chart-canvas" width="800" height="400"></canvas>
         </div>
+        <div id="derateOut" class="pv-out"></div>
+        <div id="orientOut" class="pv-out"></div>
+        <div id="stringOut" class="pv-out"></div>
+        <div id="cableOut" class="pv-out"></div>
+        <div id="batteryOut" class="pv-out"></div>
+        <div id="npvOut" class="pv-out"></div>
       </div>
 
       <div class="info-box">
         <strong>Notes:</strong>
         <ul style="margin:8px 0 0 20px; padding:0;">
-          <li>System efficiency accounts for inverter losses (~3-5%), wiring losses (~2%), temperature derating (~10%), and soiling (~2%)</li>
-          <li>Peak sun hours vary by season - these are annual averages</li>
+          <li>Overall derate = f<sub>temp</sub> &times; f<sub>soil</sub> &times; f<sub>man</sub> &times; f<sub>shade</sub> &times; &eta;<sub>DC cable</sub> &times; &eta;<sub>inv</sub> &times; &eta;<sub>AC cable</sub>, with f<sub>temp</sub> = 1 + &gamma;(T<sub>cell</sub> &minus; 25) (AS/NZS 4509.2 method)</li>
+          <li>Peak sun hours are typical annual averages for a north-facing array at latitude tilt; the orientation factor is a ratio from a simplified clear-sky isotropic transposition model (approximate, not a substitute for PVWatts/SAM or BoM data)</li>
+          <li>Clipping and export limiting are estimated from a modelled average-day power profile per month (cloud variability is not modelled)</li>
+          <li>Cable sizes are selected on voltage drop only using AS/NZS 3008.1.1 conductor resistance at 75&deg;C (reactance neglected). Always confirm current-carrying capacity from AS/NZS 3008.1.1 tables for the actual installation method</li>
           <li>Self-consumption typically 60-80% for residential systems with daytime usage</li>
           <li>Actual performance depends on panel orientation, tilt angle, shading, and weather patterns</li>
           <li>System sizing assumes typical installation with north-facing panels at optimal tilt</li>
@@ -143,9 +347,8 @@
   </div>
 
     <script src="omni-utils.js"></script>
-  <script>
+<script>
     // Monthly solar radiation multipliers for Australia (relative to annual average)
-    // Accounts for seasonal variation - summer months have more sun, winter less
     const MONTHLY_MULTIPLIERS = {
       'Sydney': [1.15, 1.10, 1.05, 0.95, 0.85, 0.80, 0.80, 0.90, 1.00, 1.10, 1.15, 1.20],
       'Melbourne': [1.20, 1.15, 1.05, 0.90, 0.75, 0.70, 0.70, 0.85, 0.95, 1.10, 1.20, 1.25],
@@ -157,176 +360,412 @@
       'Canberra': [1.20, 1.15, 1.05, 0.90, 0.75, 0.70, 0.70, 0.85, 1.00, 1.15, 1.20, 1.25],
       'Default': [1.15, 1.10, 1.05, 0.95, 0.85, 0.80, 0.80, 0.90, 1.00, 1.10, 1.15, 1.20]
     };
+    // Typical site values (approximate, editable). zone = CER STC zone rating.
+    const LOC = {
+      Sydney:    { psh: 5.5, lat: 33.9, tAmb: 22, tMin: 2,  tMax: 42, zone: '1.382', prof: 'Sydney' },
+      Melbourne: { psh: 5.3, lat: 37.8, tAmb: 18, tMin: -1, tMax: 43, zone: '1.185', prof: 'Melbourne' },
+      Brisbane:  { psh: 5.8, lat: 27.5, tAmb: 25, tMin: 3,  tMax: 40, zone: '1.382', prof: 'Brisbane' },
+      Perth:     { psh: 5.9, lat: 31.9, tAmb: 23, tMin: 1,  tMax: 44, zone: '1.382', prof: 'Perth' },
+      Adelaide:  { psh: 5.7, lat: 34.9, tAmb: 21, tMin: 0,  tMax: 45, zone: '1.382', prof: 'Adelaide' },
+      Hobart:    { psh: 5.2, lat: 42.9, tAmb: 15, tMin: -3, tMax: 40, zone: '1.185', prof: 'Hobart' },
+      Darwin:    { psh: 6.1, lat: 12.5, tAmb: 31, tMin: 13, tMax: 38, zone: '1.536', prof: 'Darwin' },
+      Canberra:  { psh: 5.6, lat: 35.3, tAmb: 18, tMin: -8, tMax: 40, zone: '1.382', prof: 'Canberra' },
+      Rural:     { psh: 4.5, lat: 33.0, tAmb: 20, tMin: -3, tMax: 42, zone: '1.382', prof: 'Default' },
+      HighSun:   { psh: 6.5, lat: 23.7, tAmb: 27, tMin: 0,  tMax: 45, zone: '1.622', prof: 'Default' }
+    };
+    // AS/NZS 3008.1.1 / AS/NZS 1125 copper conductor d.c. resistance at 20 degC (ohm/km); corrected to 75 degC
+    const CU_R20 = { 1.5: 12.1, 2.5: 7.41, 4: 4.61, 6: 3.08, 10: 1.83, 16: 1.15, 25: 0.727, 35: 0.524 };
+    const R75 = s => CU_R20[s] * (1 + 0.00393 * 55) / 1000; // ohm/m
+    const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    const MID_DOY = [17, 47, 75, 105, 135, 162, 198, 228, 258, 288, 318, 344];
+    const DT = 0.25; // h
+    let lastChart = null, lastResult = null;
 
-    let monthlyChart = null;
+    const v = id => parseFloat(document.getElementById(id).value);
+    const el = id => document.getElementById(id);
+    const f1 = x => (Math.round(x * 10) / 10).toLocaleString('en-AU');
+    const f0 = x => Math.round(x).toLocaleString('en-AU');
+    const money = x => (x < 0 ? '-$' : '$') + Math.abs(Math.round(x)).toLocaleString('en-AU');
+    function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
-    function getLocationName(peakSunHours) {
-      const locationMap = {
-        '5.5': 'Sydney',
-        '5.3': 'Melbourne',
-        '5.8': 'Brisbane',
-        '5.9': 'Perth',
-        '5.7': 'Adelaide',
-        '5.2': 'Hobart',
-        '6.1': 'Darwin',
-        '5.6': 'Canberra'
-      };
-      return locationMap[peakSunHours] || 'Default';
+    function applyLocationDefaults() {
+      const L = LOC[el('location').value] || LOC.Sydney;
+      el('psh').value = L.psh; el('latitude').value = L.lat; el('tAmb').value = L.tAmb;
+      el('tMin').value = L.tMin; el('tMax').value = L.tMax; el('stcZone').value = L.zone;
     }
 
-    function drawMonthlyChart(monthlyData) {
-      const canvas = document.getElementById('monthlyChart');
-      const ctx = canvas.getContext('2d');
-      
-      // Clear canvas
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      
-      const padding = 60;
-      const chartWidth = canvas.width - padding * 2;
-      const chartHeight = canvas.height - padding * 2;
-      const barWidth = chartWidth / 12 - 10;
-      
-      const maxValue = Math.max(...monthlyData);
-      const scale = chartHeight / maxValue;
-      
-      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      
-      // Draw bars
-      monthlyData.forEach((value, i) => {
-        const barHeight = value * scale;
-        const x = padding + i * (chartWidth / 12) + 5;
-        const y = canvas.height - padding - barHeight;
-        
-        // Gradient fill
-        const gradient = ctx.createLinearGradient(x, y, x, y + barHeight);
-        gradient.addColorStop(0, '#1976d2');
-        gradient.addColorStop(1, '#1565c0');
-        
-        ctx.fillStyle = gradient;
-        ctx.fillRect(x, y, barWidth, barHeight);
-        
-        // Value label on top of bar
-        ctx.fillStyle = '#333';
-        ctx.font = 'bold 11px Arial';
-        ctx.textAlign = 'center';
-        ctx.fillText(Math.round(value), x + barWidth / 2, y - 5);
-        
-        // Month label
-        ctx.fillStyle = '#666';
-        ctx.font = '12px Arial';
-        ctx.fillText(months[i], x + barWidth / 2, canvas.height - padding + 20);
-      });
-      
-      // Y-axis
-      ctx.strokeStyle = '#999';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(padding, padding);
-      ctx.lineTo(padding, canvas.height - padding);
-      ctx.lineTo(canvas.width - padding, canvas.height - padding);
-      ctx.stroke();
-      
-      // Y-axis labels
-      ctx.fillStyle = '#666';
-      ctx.font = '11px Arial';
-      ctx.textAlign = 'right';
-      for (let i = 0; i <= 5; i++) {
-        const value = (maxValue / 5) * i;
-        const y = canvas.height - padding - (chartHeight / 5) * i;
-        ctx.fillText(Math.round(value), padding - 10, y + 4);
+    // Simplified clear-sky irradiance on a plane (W/m2) over one day at 15-min steps.
+    // Meinel beam model, diffuse ~30% of GHI (isotropic sky), ground albedo 0.2.
+    function planeProfile(latS, tiltDeg, azDeg, doy) {
+      const r = Math.PI / 180, phi = -latS * r, b = tiltDeg * r, A = azDeg * r;
+      const dec = 23.45 * r * Math.sin(2 * Math.PI * (284 + doy) / 365);
+      const n = [Math.sin(b) * Math.sin(A), Math.sin(b) * Math.cos(A), Math.cos(b)];
+      const out = [];
+      for (let k = 0; k < 24 / DT; k++) {
+        const w = ((k + 0.5) * DT - 12) * 15 * r;
+        const sE = -Math.cos(dec) * Math.sin(w);
+        const sN = Math.cos(phi) * Math.sin(dec) - Math.sin(phi) * Math.cos(dec) * Math.cos(w);
+        const sU = Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(w);
+        if (sU <= 0.02) { out.push(0); continue; }
+        const dni = 1353 * Math.pow(0.7, Math.pow(1 / sU, 0.678));
+        const dhi = 0.43 * dni * sU;
+        const ghi = dni * sU + dhi;
+        const cosT = Math.max(0, n[0] * sE + n[1] * sN + n[2] * sU);
+        out.push(dni * cosT + dhi * (1 + Math.cos(b)) / 2 + 0.2 * ghi * (1 - Math.cos(b)) / 2);
       }
-      
-      // Y-axis label
-      ctx.save();
-      ctx.translate(20, canvas.height / 2);
-      ctx.rotate(-Math.PI / 2);
-      ctx.fillStyle = '#333';
-      ctx.font = 'bold 13px Arial';
-      ctx.textAlign = 'center';
-      ctx.fillText('Monthly Generation (kWh)', 0, 0);
-      ctx.restore();
+      return out;
+    }
+    const sum = a => a.reduce((x, y) => x + y, 0);
+
+    // Constant daytime load L such that sum(min(P, L)) * DT = target (bisection)
+    function solveLoad(P, target) {
+      let lo = 0, hi = Math.max(...P);
+      if (target <= 0) return 0;
+      if (sum(P) * DT <= target) return hi;
+      for (let i = 0; i < 50; i++) {
+        const m = (lo + hi) / 2;
+        if (sum(P.map(p => Math.min(p, m))) * DT < target) lo = m; else hi = m;
+      }
+      return (lo + hi) / 2;
     }
 
+    function stringSizing(N, P) {
+      const Voc = v('mVoc'), Vmp = v('mVmp'), Isc = v('mIsc'), bV = v('betaVoc') / 100, gV = v('gammaVmp') / 100;
+      const tMin = v('tMin'), tMax = v('tMax'), rise = v('mounting');
+      const vLim = Math.min(v('invVmax'), v('sysVlimit'));
+      const tCellMax = tMax + rise + 10;
+      const VocCold = Voc * (1 + bV * (tMin - 25));
+      const VmpCold = Vmp * (1 + gV * (tMin - 25));
+      const VmpHot = Vmp * (1 + gV * (tCellMax - 25));
+      const nMax = Math.floor(vLim / VocCold);
+      const nMaxMppt = Math.floor(v('mpptMax') / VmpCold);
+      const nMin = Math.ceil(v('mpptMin') / VmpHot);
+      const nMppt = Math.max(1, Math.round(v('nMppt')));
+      const IscMax = 1.25 * Isc; // AS/NZS 5033 I_SC MAX
+      const perMppt = Math.floor(v('mpptImax') / IscMax);
+      const hi = Math.min(nMax, nMaxMppt);
+      // Equal strings preferred; otherwise two lengths (ceil/floor), each length group on its own MPPT(s)
+      let best = null;
+      const cap = nMppt * Math.max(perMppt, 0);
+      if (hi >= nMin && perMppt > 0) {
+        for (let S = Math.ceil(N / hi); S <= cap; S++) {
+          const a = Math.ceil(N / S), b2 = Math.floor(N / S);
+          if (b2 < nMin) break;
+          if (N % S === 0) { best = { n: a, S, lens: [[a, S]] }; break; }
+          const na = N - b2 * S, nb = S - na; // na strings of a, nb strings of b2
+          const mA = Math.ceil(na / perMppt), mB = Math.ceil(nb / perMppt);
+          if (mA + mB <= nMppt) { best = { n: a, S, lens: [[a, na], [b2, nb]] }; break; }
+        }
+        if (!best) {
+          const n = Math.max(nMin, Math.min(hi, Math.ceil(N / cap)));
+          const S = Math.min(Math.floor(N / n), cap);
+          if (S > 0) best = { n, S, lens: [[n, S]], partial: true };
+        }
+      }
+      let fuse = null;
+      if (best) {
+        const Np = Math.ceil(best.S / nMppt);
+        const need = Np >= 3 && (Np - 1) * IscMax > v('mFuse');
+        fuse = { Np, need, lo: 1.5 * Isc, hi: Math.min(2.4 * Isc, v('mFuse')) };
+      }
+      return { Voc, Vmp, Isc, VocCold, VmpCold, VmpHot, tCellMax, nMax, nMaxMppt, nMin, vLim, perMppt, IscMax, best, fuse, nMppt, Pmod: P };
+    }
+
+    function cableCalc(str, Npanels) {
+      const sizesDC = [2.5, 4, 6, 10, 16], sizesAC = [2.5, 4, 6, 10, 16, 25, 35];
+      let dc = null;
+      if (str.best) {
+        const n = str.best.n, Vstr = n * str.Vmp, Imp = str.Pmod / str.Vmp, L = v('dcLen'), tgt = v('dcVdTarget');
+        const vd = s => 2 * L * Imp * R75(s) / Vstr * 100;
+        const size = sizesDC.find(s => vd(s) <= tgt) || sizesDC[sizesDC.length - 1];
+        dc = { size, vd: vd(size), Imp, Vstr, Ireq: 1.25 * str.Isc, ok: vd(size) <= tgt };
+      }
+      const ph = v('acPhases'), kW = v('invKW'), L = v('acLen'), tgt = v('acVdTarget');
+      const I = ph === 3 ? kW * 1000 / (Math.sqrt(3) * 400) : kW * 1000 / 230;
+      const vdA = s => (ph === 3 ? Math.sqrt(3) * L * I * R75(s) / 400 : 2 * L * I * R75(s) / 230) * 100;
+      const size = sizesAC.find(s => vdA(s) <= tgt) || sizesAC[sizesAC.length - 1];
+      return { dc, ac: { size, vd: vdA(size), I, ph, ok: vdA(size) <= tgt } };
+    }
+
+    function compute() {
+      const loc = LOC[el('location').value] || LOC.Sydney;
+      const I = {
+        dailyUsage: v('dailyUsage'), psh: v('psh'), lat: v('latitude'), panelW: v('panelWattage'),
+        offset: v('offsetPercent') / 100, tilt: v('tilt'), az: v('azimuth'), invKW: v('invKW'), expLim: v('exportLimit'),
+        tAmb: v('tAmb'), rise: v('mounting'), gammaP: v('gammaP') / 100, soil: v('soiling') / 100, tol: v('tolerance') / 100,
+        shade: v('shading') / 100, dcLoss: v('dcLoss') / 100, acLoss: v('acLoss') / 100, invEff: v('invEff') / 100,
+        fit: v('exportTariff'), imp: v('importTariff'), sc: v('selfConsumptionPercent') / 100
+      };
+      const bad = (x, lo, hi) => !isFinite(x) || x < lo || x > hi;
+      if (bad(I.dailyUsage, 0.1, 1e5) || bad(I.psh, 0.5, 12) || bad(I.lat, 0, 60) || bad(I.offset, 0.01, 5) ||
+          bad(I.tilt, 0, 90) || bad(I.az, 0, 360) || bad(I.invKW, 0.1, 1e4) || bad(I.expLim, 0, 1e4) || bad(I.tAmb, -30, 60) ||
+          bad(I.gammaP, -0.02, 0) || bad(I.soil, 0, 0.5) || bad(I.tol, 0, 0.2) || bad(I.shade, 0, 0.9) ||
+          bad(I.dcLoss, 0, 0.2) || bad(I.acLoss, 0, 0.2) || bad(I.invEff, 0.5, 1) || bad(I.fit, 0, 1000) ||
+          bad(I.imp, 0, 1000) || bad(I.sc, 0, 1) || !(I.panelW > 0)) return { error: 'Check inputs: all values must be numeric and within the ranges shown (usage > 0, PSH > 0, tilt 0-90, azimuth 0-360, losses 0-20%, inverter efficiency 50-100%)' };
+
+      // Itemised derates (AS/NZS 4509.2 method)
+      const tCell = I.tAmb + I.rise;
+      const fTemp = 1 + I.gammaP * (tCell - 25);
+      const derates = [
+        ['Temperature (T<sub>cell</sub> = ' + f1(tCell) + ' &deg;C)', fTemp],
+        ['Soiling', 1 - I.soil], ['Manufacturer tolerance', 1 - I.tol], ['Shading', 1 - I.shade],
+        ['DC cable loss', 1 - I.dcLoss], ['Inverter efficiency', I.invEff], ['AC cable loss', 1 - I.acLoss]
+      ];
+      const derate = derates.reduce((p, d) => p * d[1], 1);
+
+      // Orientation factor relative to north-facing at latitude tilt (PSH basis)
+      const prof = MID_DOY.map(d => planeProfile(I.lat, I.tilt, I.az, d));
+      const ref = MID_DOY.map(d => planeProfile(I.lat, I.lat, 0, d));
+      const mPOA = prof.map(sum), mRef = ref.map(sum);
+      const orient = sum(mPOA.map((x, i) => x * DAYS[i])) / sum(mRef.map((x, i) => x * DAYS[i]));
+
+      const effPSH = I.psh * orient;
+      const reqDaily = I.dailyUsage * I.offset;
+      const sizeKW = reqDaily / (effPSH * derate);
+      const N = Math.ceil(sizeKW * 1000 / I.panelW);
+      const kWdc = N * I.panelW / 1000;
+      const dailyGen = kWdc * effPSH * derate; // AC, before clipping
+      const yearlyRaw = dailyGen * 365;
+
+      // Monthly split: location seasonal profile reshaped by orientation ratio per month
+      const mult = MONTHLY_MULTIPLIERS[loc.prof];
+      const raw = mult.map((m, i) => m * DAYS[i] * (mPOA[i] / mRef[i]));
+      const rs = sum(raw);
+      const monthlyRaw = raw.map(x => yearlyRaw * x / rs);
+
+      // Battery parameters
+      const batOn = el('batEnable').checked;
+      const evening = I.dailyUsage * v('eveningPct') / 100;
+      const dod = v('batDoD') / 100, rte = v('batRTE') / 100;
+      let batNom = v('batKWh');
+      const batAuto = !(batNom > 0);
+      if (batOn && (bad(dod, 0.05, 1) || bad(rte, 0.3, 1) || !isFinite(evening) || evening < 0)) return { error: 'Check battery inputs (DoD 5-100%, RTE 30-100%)' };
+      if (batAuto) batNom = Math.ceil(evening / rte / dod * 2) / 2;
+      const batUsable = batOn ? batNom * dod : 0;
+
+      // Average-day power profile per month: inverter clipping, battery charge, export limiting
+      const M = monthlyRaw.map((E, i) => {
+        const eDay = E / DAYS[i], s = mPOA[i] * DT;
+        const P = prof[i].map(p => s > 0 ? eDay * p / s : 0); // kW
+        let clipInv = 0;
+        const Pac = P.map(p => { const c = Math.min(p, I.invKW); clipInv += (p - c) * DT; return c; });
+        const eAc = sum(Pac) * DT;
+        const Lw = solveLoad(Pac, I.sc * eAc);
+        let selfUse = 0, charge = 0, exp = 0, clipExp = 0;
+        const cap = Math.min(batUsable, evening / Math.max(rte, 0.01));
+        Pac.forEach(p => {
+          const u = Math.min(p, Lw); selfUse += u * DT;
+          let sur = p - u;
+          if (sur > 0 && charge < cap) { const c = Math.min(sur, (cap - charge) / DT); charge += c * DT; sur -= c; }
+          const e = Math.min(sur, I.expLim); exp += e * DT; clipExp += (sur - e) * DT;
+        });
+        const delivered = Math.min(charge * rte, evening);
+        return { gross: E, clipInv: clipInv * DAYS[i], clipExp: clipExp * DAYS[i], selfUse: selfUse * DAYS[i],
+                 charge: charge * DAYS[i], delivered: delivered * DAYS[i], exp: exp * DAYS[i] };
+      });
+      const tot = k => sum(M.map(m => m[k]));
+      const T = { gross: yearlyRaw, clipInv: tot('clipInv'), clipExp: tot('clipExp'), selfUse: tot('selfUse'),
+                  charge: tot('charge'), delivered: tot('delivered'), exp: tot('exp') };
+      T.net = T.gross - T.clipInv - T.clipExp;
+      const bill = (T.selfUse + T.delivered) * I.imp / 100;
+      const expEarn = T.exp * I.fit / 100;
+      const benefit = bill + expEarn;
+
+      const str = stringSizing(N, I.panelW);
+      const cab = cableCalc(str, N);
+
+      // 25-year cashflow
+      const stcs = Math.floor(kWdc * parseFloat(el('stcZone').value) * v('deeming'));
+      const stcVal = stcs * v('stcPrice');
+      const pvCost = kWdc * v('costPerKW');
+      const capex = pvCost - stcVal + (batOn ? v('batCost') : 0);
+      const deg = v('degrad') / 100, escl = v('escal') / 100, dr = v('discount') / 100, invRep = v('invReplace');
+      const rows = []; let cum = -capex, npv = -capex, payback = null;
+      for (let y = 1; y <= 25; y++) {
+        const df = Math.pow(1 - deg, y - 1), tf = Math.pow(1 + escl, y - 1);
+        const ben = benefit * df * tf, out = y === 12 ? invRep : 0, cf = ben - out;
+        const prev = cum; cum += cf; npv += cf / Math.pow(1 + dr, y);
+        if (payback === null && cum >= 0 && cf > 0) payback = y - 1 + (-prev) / cf;
+        rows.push({ y, gen: T.net * df, ben, out, cf, cum });
+      }
+      return { I, loc, tCell, fTemp, derates, derate, orient, effPSH, sizeKW, N, kWdc, dailyGen, monthlyRaw, M, T,
+               bill, expEarn, benefit, str, cab, batOn, batNom, batAuto, batUsable, evening, rte,
+               stcs, stcVal, pvCost, capex, rows, npv, payback };
+    }
+
+    function calculatePV() {
+      let R = null;
+      for (let k = 0; k < 4; k++) {
+        R = compute();
+        if (R.error) { OmniToast.show(R.error, 'warn'); return; }
+        if (!el('linkVD').checked) break;
+        const dcv = R.cab.dc ? +R.cab.dc.vd.toFixed(2) : v('dcLoss');
+        const acv = +R.cab.ac.vd.toFixed(2);
+        if (Math.abs(dcv - v('dcLoss')) < 0.005 && Math.abs(acv - v('acLoss')) < 0.005) break;
+        el('dcLoss').value = dcv; el('acLoss').value = acv;
+      }
+      render(R);
+    }
+
+    function render(R) {
+      lastResult = R;
+      const T = R.T, I = R.I;
+      el('systemSize').textContent = R.kWdc.toFixed(2) + ' kW';
+      el('numPanels').textContent = R.N;
+      el('dailyGen').textContent = (T.net / 365).toFixed(1) + ' kWh';
+      el('yearlyGen').textContent = (T.net / 1000).toFixed(1) + ' MWh';
+      el('annualProduction').textContent = f0(T.net);
+      const scPct = T.net > 0 ? (T.selfUse + T.charge) / T.net * 100 : 0;
+      el('selfConsDisplay').textContent = scPct.toFixed(0);
+      el('exportDisplay').textContent = (T.net > 0 ? T.exp / T.net * 100 : 0).toFixed(0);
+      el('selfConsumption').textContent = f0(T.selfUse + T.charge);
+      el('gridExport').textContent = f0(T.exp);
+      el('billSavings').textContent = Math.round(R.bill);
+      el('exportEarnings').textContent = Math.round(R.expEarn);
+      el('totalBenefit').textContent = Math.round(R.benefit);
+
+      // Derates
+      el('derateOut').innerHTML = '<h3>Itemised Derate (AS/NZS 4509.2)</h3><div class="table-scroll"><table><thead><tr><th>Factor</th><th class="num">Value</th></tr></thead><tbody>' +
+        R.derates.map(d => '<tr><td>' + d[0] + '</td><td class="num">' + d[1].toFixed(3) + '</td></tr>').join('') +
+        '<tr><th>Overall derate</th><th class="num">' + R.derate.toFixed(3) + ' (' + (R.derate * 100).toFixed(1) + '%)</th></tr></tbody></table></div>';
+
+      // Orientation and clipping
+      const dcac = R.kWdc / I.invKW;
+      let o = '<h3>Orientation, Clipping &amp; Export Limit</h3><div class="result-grid">' +
+        item('Orientation factor', (R.orient * 100).toFixed(1) + '%') + item('Effective PSH', R.effPSH.toFixed(2) + ' h') +
+        item('DC:AC ratio', dcac.toFixed(2)) + item('Gross yield', f0(T.gross) + ' kWh/yr') +
+        item('Inverter clipping', f0(T.clipInv) + ' kWh/yr') + item('Export-limit loss', f0(T.clipExp) + ' kWh/yr') + '</div>';
+      const lost = T.clipInv + T.clipExp;
+      o += '<p class="pv-note">Orientation factor is relative to north-facing at ' + I.lat + '&deg; tilt (the PSH basis). Energy lost to clipping and export limiting: <strong>' + f0(lost) + ' kWh/yr (' + (T.gross > 0 ? lost / T.gross * 100 : 0).toFixed(1) + '%)</strong>, worth about ' + money(T.clipExp * I.fit / 100) + '/yr in lost feed-in.</p>';
+      if (dcac > 1.33) o += '<div class="warn-box">DC:AC ratio ' + dcac.toFixed(2) + ' exceeds the CEC/SRES limit of 133% of inverter AC rating &mdash; increase the inverter size or reduce the array.</div>';
+      el('orientOut').innerHTML = o;
+
+      // Strings
+      const S = R.str;
+      let s = '<h3>String Sizing (AS/NZS 5033)</h3><div class="table-scroll"><table><tbody>' +
+        tr('Max array voltage limit (min of inverter and system limit)', f0(S.vLim) + ' V') +
+        tr('Voc at min temp ' + v('tMin') + ' &deg;C', S.VocCold.toFixed(1) + ' V') +
+        tr('Vmp at min temp', S.VmpCold.toFixed(1) + ' V') +
+        tr('Vmp at max cell temp ' + f1(S.tCellMax) + ' &deg;C', S.VmpHot.toFixed(1) + ' V') +
+        tr('Max modules per string (voltage limit)', S.nMax) + tr('Max modules per string (MPPT max)', S.nMaxMppt) +
+        tr('Min modules per string (MPPT min, hot)', S.nMin) +
+        tr('I<sub>SC MAX</sub> = 1.25 &times; I<sub>SC STC</sub>', S.IscMax.toFixed(2) + ' A') +
+        tr('Max parallel strings per MPPT (input current)', S.perMppt) + '</tbody></table></div>';
+      if (S.nMin > Math.min(S.nMax, S.nMaxMppt)) s += '<div class="fail-box">No valid string length: minimum (' + S.nMin + ') exceeds maximum (' + Math.min(S.nMax, S.nMaxMppt) + '). Check module and inverter voltages.</div>';
+      else if (!S.best && S.perMppt >= 1) s += '<div class="fail-box">Too few modules (' + R.N + ') for the minimum string length of ' + S.nMin + ' &mdash; add modules or choose an inverter with a lower MPPT minimum voltage.</div>';
+      else if (!S.best) s += '<div class="fail-box">Module I<sub>SC MAX</sub> exceeds the MPPT input current rating &mdash; choose a different inverter.</div>';
+      else {
+        const b = S.best, used = b.lens.reduce((t, l) => t + l[0] * l[1], 0);
+        const desc = b.lens.map(l => l[1] + ' &times; ' + l[0] + ' modules').join(' + ');
+        s += '<div class="' + (b.partial ? 'warn-box' : 'pass-box') + '">Suggested layout: <strong>' + desc + '</strong> across ' + S.nMppt + ' MPPT(s)' + (b.lens.length > 1 ? ' (unequal strings on separate MPPTs)' : '') + ', longest string Voc(cold) = ' + (b.n * S.VocCold).toFixed(0) + ' V' +
+          (b.partial ? '. ' + used + ' of ' + R.N + ' modules fit evenly &mdash; adjust module count, use unequal strings on separate MPPTs or a larger inverter.' : '.') + '</div>';
+        if (R.str.fuse && R.str.fuse.need) s += '<div class="warn-box">' + R.str.fuse.Np + ' strings in parallel on one MPPT and (N<sub>p</sub>&minus;1) &times; I<sub>SC MAX</sub> &gt; module reverse current rating: string overcurrent protection required (AS/NZS 5033), rated 1.5 &times; I<sub>SC</sub> &le; I<sub>n</sub> &le; 2.4 &times; I<sub>SC</sub> and &le; module max series fuse: ' + R.str.fuse.lo.toFixed(1) + '&ndash;' + R.str.fuse.hi.toFixed(1) + ' A.</div>';
+        else if (R.str.fuse) s += '<p class="pv-note">' + R.str.fuse.Np + ' string(s) per MPPT &mdash; string overcurrent protection not required on reverse-current grounds (AS/NZS 5033).</p>';
+      }
+      el('stringOut').innerHTML = s;
+
+      // Cables
+      const C = R.cab;
+      let c = '<h3>Cable Voltage Drop (AS/NZS 3008.1.1)</h3><div class="table-scroll"><table><thead><tr><th>Circuit</th><th class="num">Design I</th><th class="num">Min rating</th><th class="num">Size</th><th class="num">VD</th></tr></thead><tbody>';
+      if (C.dc) c += '<tr><td>DC string (' + f0(C.dc.Vstr) + ' V)</td><td class="num">' + C.dc.Imp.toFixed(1) + ' A</td><td class="num">' + C.dc.Ireq.toFixed(1) + ' A (1.25 I<sub>SC</sub>)</td><td class="num">' + C.dc.size + ' mm&sup2;</td><td class="num">' + C.dc.vd.toFixed(2) + '%</td></tr>';
+      c += '<tr><td>Inverter &rarr; MSB (' + (C.ac.ph === 3 ? '3&#981; 400 V' : '1&#981; 230 V') + ')</td><td class="num">' + C.ac.I.toFixed(1) + ' A</td><td class="num">' + C.ac.I.toFixed(1) + ' A</td><td class="num">' + C.ac.size + ' mm&sup2;</td><td class="num">' + C.ac.vd.toFixed(2) + '%</td></tr></tbody></table></div>';
+      if ((C.dc && !C.dc.ok) || !C.ac.ok) c += '<div class="warn-box">Voltage drop target not met with the largest size considered &mdash; shorten the route or split the circuit.</div>';
+      c += '<p class="pv-note">Copper, resistance at 75 &deg;C, reactance neglected. Sizes chosen on voltage drop; verify current-carrying capacity (AS/NZS 3008.1.1 tables, installation method and derating) is at least the minimum rating shown.' + (el('linkVD').checked ? ' Cable losses in the derate table use these VD values.' : '') + '</p>';
+      el('cableOut').innerHTML = c;
+
+      // Battery
+      if (R.batOn) {
+        const scNo = T.net > 0 ? T.selfUse / T.net * 100 : 0, scB = T.net > 0 ? (T.selfUse + T.charge) / T.net * 100 : 0;
+        el('batteryOut').innerHTML = '<h3>Battery</h3><div class="result-grid">' +
+          item('Nominal capacity', R.batNom.toFixed(1) + ' kWh' + (R.batAuto ? ' (auto)' : '')) + item('Usable', R.batUsable.toFixed(1) + ' kWh') +
+          item('Evening load', R.evening.toFixed(1) + ' kWh/day') + item('Delivered to load', f0(T.delivered) + ' kWh/yr') +
+          item('Self-consumption', scNo.toFixed(0) + '% &rarr; ' + scB.toFixed(0) + '%') + item('Self-sufficiency', ((T.selfUse + T.delivered) / (I.dailyUsage * 365) * 100).toFixed(0) + '%') + '</div>' +
+          '<p class="pv-note">Auto size = evening load / (round-trip efficiency &times; DoD). Battery charges from surplus solar before export (so it also recovers export-limited energy), one cycle per day on an average day per month.</p>';
+      } else el('batteryOut').innerHTML = '';
+
+      // NPV
+      let n = '<h3>Payback &amp; NPV (25 years)</h3><div class="result-grid">' +
+        item('PV cost', money(R.pvCost)) + item('STC rebate', R.stcs + ' STCs = ' + money(R.stcVal)) +
+        item('Net upfront cost', money(R.capex)) + item('Year-1 benefit', money(R.benefit)) +
+        item('Simple payback', R.payback === null ? '&gt; 25 yr' : R.payback.toFixed(1) + ' yr') + item('NPV @ ' + v('discount') + '%', money(R.npv)) + '</div>';
+      n += '<div class="table-scroll"><table><thead><tr><th>Year</th><th class="num">Yield (kWh)</th><th class="num">Benefit</th><th class="num">Outlay</th><th class="num">Net cash</th><th class="num">Cumulative</th></tr></thead><tbody>' +
+        R.rows.map(r => '<tr><td>' + r.y + '</td><td class="num">' + f0(r.gen) + '</td><td class="num">' + money(r.ben) + '</td><td class="num">' + (r.out ? money(r.out) : '') + '</td><td class="num">' + money(r.cf) + '</td><td class="num">' + money(r.cum) + '</td></tr>').join('') +
+        '</tbody></table></div><p class="pv-note">STCs = floor(kW &times; zone rating &times; deeming years). Benefits scale with degradation (1&minus;d)<sup>y&minus;1</sup> and tariff escalation; clipping and self-consumption fractions held at year 1.</p>';
+      el('npvOut').innerHTML = n;
+
+      el('resultBox').style.display = 'block';
+      lastChart = { net: R.M.map(m => m.gross - m.clipInv - m.clipExp), lost: R.M.map(m => m.clipInv + m.clipExp) };
+      drawMonthlyChart();
+    }
+    function item(l, val) { return '<div class="result-item"><div class="result-label">' + l + '</div><div class="result-value">' + val + '</div></div>'; }
+    function tr(l, val) { return '<tr><td>' + l + '</td><td class="num">' + val + '</td></tr>'; }
+
+    function drawMonthlyChart() {
+      if (!lastChart) return;
+      const canvas = el('monthlyChart'), ctx = canvas.getContext('2d');
+      const W = canvas.clientWidth || 800, H = Math.round(Math.min(400, Math.max(240, W * 0.55)));
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.height = H + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      const cs = getComputedStyle(document.body);
+      const txt = (cs.getPropertyValue('--text-primary') || '#333').trim(), sub = (cs.getPropertyValue('--text-secondary') || '#666').trim();
+      const narrow = W < 500;
+      const padL = narrow ? 46 : 64, padR = 12, padT = 28, padB = 36;
+      const cw = W - padL - padR, ch = H - padT - padB, slot = cw / 12, bw = slot * 0.75;
+      const tot = lastChart.net.map((x, i) => x + lastChart.lost[i]);
+      const max = Math.max(...tot, 1), sc = ch / max;
+      lastChart.net.forEach((val, i) => {
+        const x = padL + i * slot + (slot - bw) / 2, h = val * sc, y = padT + ch - h;
+        ctx.fillStyle = '#1976d2'; ctx.fillRect(x, y, bw, h);
+        const lh = lastChart.lost[i] * sc;
+        if (lh > 0.5) { ctx.fillStyle = '#ef4444'; ctx.fillRect(x, y - lh, bw, lh); }
+        ctx.fillStyle = txt; ctx.font = (narrow ? 'bold 9px' : 'bold 11px') + ' Arial'; ctx.textAlign = 'center';
+        ctx.fillText(Math.round(val), x + bw / 2, y - lh - 4);
+        ctx.fillStyle = sub; ctx.font = (narrow ? '10px' : '12px') + ' Arial';
+        ctx.fillText(narrow ? MONTHS[i][0] : MONTHS[i], x + bw / 2, padT + ch + 16);
+      });
+      ctx.strokeStyle = sub; ctx.lineWidth = 1.5; ctx.beginPath();
+      ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + ch); ctx.lineTo(W - padR, padT + ch); ctx.stroke();
+      ctx.fillStyle = sub; ctx.font = (narrow ? '10px' : '11px') + ' Arial'; ctx.textAlign = 'right';
+      for (let i = 0; i <= 5; i++) ctx.fillText(Math.round(max / 5 * i), padL - 6, padT + ch - ch / 5 * i + 4);
+      ctx.save(); ctx.translate(12, padT + ch / 2); ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = txt; ctx.font = 'bold 12px Arial'; ctx.textAlign = 'center'; ctx.fillText('kWh / month', 0, 0); ctx.restore();
+      if (lastChart.lost.some(x => x > 0.5)) {
+        ctx.textAlign = 'left'; ctx.font = '11px Arial';
+        ctx.fillStyle = '#1976d2'; ctx.fillRect(padL + 4, 6, 10, 10); ctx.fillStyle = txt; ctx.fillText('Net', padL + 18, 15);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(padL + 50, 6, 10, 10); ctx.fillStyle = txt; ctx.fillText('Clipped/export-limited', padL + 64, 15);
+      }
+    }
+    window.addEventListener('resize', OmniUtils && OmniUtils.debounce ? OmniUtils.debounce(drawMonthlyChart, 200) : drawMonthlyChart);
+    new MutationObserver(drawMonthlyChart).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+    new MutationObserver(drawMonthlyChart).observe(document.body, { attributes: true, attributeFilter: ['data-theme', 'class'] });
 
     function exportPVResult() {
-      var rb = document.getElementById('systemSize');
-      if (!rb || rb.textContent === '\u2014') { OmniToast.show('Calculate first', 'warn'); return; }
-      OmniExport.toCSV(['Parameter','Value'],[
-        ['System Size (kW)', document.getElementById('systemSize').textContent],
-        ['Number of Panels', document.getElementById('numPanels').textContent],
-        ['Daily Generation (kWh)', document.getElementById('dailyGen').textContent],
-        ['Yearly Generation (kWh)', document.getElementById('yearlyGen').textContent],
-        ['Bill Savings (dollar/yr)', document.getElementById('billSavings').textContent],
-        ['Export Earnings (dollar/yr)', document.getElementById('exportEarnings').textContent],
-        ['Total Benefit (dollar/yr)', document.getElementById('totalBenefit').textContent]
-      ], 'pv-sizing');
+      const R = lastResult;
+      if (!R) { OmniToast.show('Calculate first', 'warn'); return; }
+      const T = R.T, rows = [
+        ['System Size (kW DC)', R.kWdc.toFixed(2)], ['Number of Panels', R.N],
+        ['Overall Derate', R.derate.toFixed(3)], ['Orientation Factor', R.orient.toFixed(3)],
+        ['Gross Yield (kWh/yr)', T.gross.toFixed(0)], ['Inverter Clipping (kWh/yr)', T.clipInv.toFixed(0)],
+        ['Export-limit Loss (kWh/yr)', T.clipExp.toFixed(0)], ['Net Yield (kWh/yr)', T.net.toFixed(0)],
+        ['Daily Generation (kWh)', (T.net / 365).toFixed(1)], ['Grid Export (kWh/yr)', T.exp.toFixed(0)],
+        ['Bill Savings (dollar/yr)', R.bill.toFixed(0)], ['Export Earnings (dollar/yr)', R.expEarn.toFixed(0)],
+        ['Total Benefit (dollar/yr)', R.benefit.toFixed(0)]
+      ];
+      R.derates.forEach(d => rows.push(['Derate: ' + d[0].replace(/<[^>]+>/g, '').replace(/&deg;/g, 'deg'), d[1].toFixed(3)]));
+      if (R.str.best) rows.push(['String Layout', R.str.best.lens.map(l => l[1] + ' x ' + l[0]).join(' + ')], ['Voc cold per module (V)', R.str.VocCold.toFixed(1)]);
+      if (R.cab.dc) rows.push(['DC Cable (mm2) / VD %', R.cab.dc.size + ' / ' + R.cab.dc.vd.toFixed(2)]);
+      rows.push(['AC Cable (mm2) / VD %', R.cab.ac.size + ' / ' + R.cab.ac.vd.toFixed(2)]);
+      if (R.batOn) rows.push(['Battery Nominal (kWh)', R.batNom.toFixed(1)], ['Battery Delivered (kWh/yr)', T.delivered.toFixed(0)]);
+      rows.push(['STCs', R.stcs], ['Net Upfront Cost (dollar)', R.capex.toFixed(0)], ['Simple Payback (yr)', R.payback === null ? '>25' : R.payback.toFixed(1)], ['NPV 25yr (dollar)', R.npv.toFixed(0)]);
+      OmniExport.toCSV(['Parameter', 'Value'], rows, 'pv-sizing');
     }
-    function calculatePV() {
-      const dailyUsage = parseFloat(document.getElementById('dailyUsage').value);
-      const peakSunHours = parseFloat(document.getElementById('location').value);
-      const panelWattage = parseFloat(document.getElementById('panelWattage').value);
-      const efficiency = parseFloat(document.getElementById('systemEfficiency').value) / 100;
-      const offsetPercent = parseFloat(document.getElementById('offsetPercent').value) / 100;
-      const exportTariff = parseFloat(document.getElementById('exportTariff').value);
-      const importTariff = parseFloat(document.getElementById('importTariff').value);
-      const selfConsumptionPercent = parseFloat(document.getElementById('selfConsumptionPercent').value);
 
-      // Calculate required daily generation
-      const requiredDailyGen = dailyUsage * offsetPercent;
-
-      // Calculate required system size (kW)
-      // Daily generation = System Size (kW) &times; Peak Sun Hours &times; Efficiency
-      const systemSizeKW = requiredDailyGen / (peakSunHours * efficiency);
-
-      // Calculate number of panels
-      const numPanels = Math.ceil((systemSizeKW * 1000) / panelWattage);
-
-      // Actual system size based on whole panels
-      const actualSystemSizeKW = (numPanels * panelWattage) / 1000;
-
-      // Calculate actual daily and yearly generation
-      const actualDailyGen = actualSystemSizeKW * peakSunHours * efficiency;
-      const yearlyGen = actualDailyGen * 365;
-
-      // Calculate monthly generation based on location
-      const locationName = getLocationName(peakSunHours.toString());
-      const multipliers = MONTHLY_MULTIPLIERS[locationName];
-      const daysInMonth = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-      const monthlyGeneration = multipliers.map((mult, i) => 
-        actualDailyGen * mult * daysInMonth[i]
-      );
-
-      // Financial calculations
-      const selfConsRatio = selfConsumptionPercent / 100;
-      const exportRatio = 1 - selfConsRatio;
-      
-      const selfConsumptionKWh = yearlyGen * selfConsRatio;
-      const gridExportKWh = yearlyGen * exportRatio;
-      
-      const billSavings = (selfConsumptionKWh * importTariff / 100).toFixed(0);
-      const exportEarnings = (gridExportKWh * exportTariff / 100).toFixed(0);
-      const totalBenefit = (parseFloat(billSavings) + parseFloat(exportEarnings)).toFixed(0);
-
-      // Display results
-      document.getElementById('systemSize').textContent = actualSystemSizeKW.toFixed(2) + ' kW';
-      document.getElementById('numPanels').textContent = numPanels;
-      document.getElementById('dailyGen').textContent = actualDailyGen.toFixed(1) + ' kWh';
-      document.getElementById('yearlyGen').textContent = (yearlyGen / 1000).toFixed(1) + ' MWh';
-      
-      document.getElementById('annualProduction').textContent = yearlyGen.toFixed(0);
-      document.getElementById('selfConsDisplay').textContent = selfConsumptionPercent;
-      document.getElementById('exportDisplay').textContent = (exportRatio * 100).toFixed(0);
-      document.getElementById('selfConsumption').textContent = selfConsumptionKWh.toFixed(0);
-      document.getElementById('gridExport').textContent = gridExportKWh.toFixed(0);
-      document.getElementById('billSavings').textContent = billSavings;
-      document.getElementById('exportEarnings').textContent = exportEarnings;
-      document.getElementById('totalBenefit').textContent = totalBenefit;
-
-      // Draw monthly generation chart
-      drawMonthlyChart(monthlyGeneration);
-
-      document.getElementById('resultBox').style.display = 'block';
-    }
+    document.addEventListener('DOMContentLoaded', () => {
+      setTimeout(() => { if (!LOC[el('location').value]) { el('location').value = 'Sydney'; } }, 0);
+    });
   </script>
 </body>
 </html>

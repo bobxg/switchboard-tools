@@ -113,6 +113,67 @@
       opacity: 0; pointer-events: none;
       transition: opacity 0.2s, transform 0.2s; z-index: 999;
     }
+    @media (max-width: 700px) {
+      .viewer-wrap { flex-direction: column; }
+      .as-sidebar { width: 100%; height: 38vh; min-width: 0; resize: none;
+                    border-right: none; border-bottom: 2px solid var(--border-light); }
+      .as-content { min-height: 0; }
+    }
+
+    .sb-tools { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+    .sb-tools select, .sb-tools button {
+      font-size: 0.78em; padding: 3px 6px; border-radius: 4px; font-family: inherit;
+      border: 1px solid var(--accent-light); background: var(--bg-input); color: var(--text-primary); cursor: pointer;
+    }
+    .data-menu { position: relative; }
+    .data-pop {
+      display: none; position: absolute; top: 100%; right: 0; z-index: 50; margin-top: 3px;
+      background: var(--bg-input); border: 1px solid var(--border-input); border-radius: 6px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.2); padding: 4px; min-width: 190px;
+    }
+    .data-pop.open { display: block; }
+    .data-pop button { display: block; width: 100%; text-align: left; border: none; margin: 1px 0; }
+    .data-pop button:hover { background: var(--bg-info); }
+    .data-pop .pop-h { font-size: 0.7em; color: var(--text-secondary); padding: 4px 6px 1px; text-transform: uppercase; }
+    .cl-star {
+      background: none; border: none; cursor: pointer; padding: 0 2px; font-size: 0.9em;
+      color: var(--text-secondary); opacity: 0.45; flex-shrink: 0;
+    }
+    .cl-star.on { color: #f59e0b; opacity: 1; }
+    .cl-row.active .cl-star { color: #fff; }
+    .cl-row.active .cl-star.on { color: #fde68a; }
+    .cl-note { font-size: 0.72em; color: var(--text-secondary); padding: 0 6px 3px 26px; font-style: italic;
+               white-space: pre-wrap; word-break: break-word; }
+    .ft-results { flex: 1; overflow-y: auto; padding: 4px 0 16px; display: none; }
+    .ft-results.show { display: block; }
+    .ft-hit { display: block; width: 100%; text-align: left; background: none; border: none; cursor: pointer;
+              font-family: inherit; padding: 6px 10px; border-bottom: 1px solid var(--border-light); color: var(--text-primary); }
+    .ft-hit:hover { background: var(--bg-info); }
+    .ft-hit .ft-h { font-size: 0.78em; font-weight: 600; color: var(--accent); }
+    .ft-hit .ft-s { font-size: 0.76em; line-height: 1.35; color: var(--text-secondary); word-break: break-word; }
+    .ft-hit mark { background: #fde68a; color: #1e293b; padding: 0 1px; }
+    .ft-info { font-size: 0.78em; color: var(--text-secondary); padding: 8px 10px; }
+    .related-bar {
+      display: none; align-items: center; gap: 6px; flex-wrap: wrap; flex-shrink: 0;
+      padding: 4px 12px; font-size: 0.8em; background: var(--bg-info);
+      border-bottom: 1px solid var(--border-light);
+    }
+    .related-bar.show { display: flex; }
+    .related-bar a {
+      padding: 1px 8px; border-radius: 10px; border: 1px solid var(--accent-light);
+      color: var(--accent); text-decoration: none; white-space: nowrap; background: var(--bg-input);
+    }
+    .related-bar a:hover { border-color: var(--accent); }
+    .related-bar a.std { border-style: dashed; }
+    .note-bar { display: none; gap: 6px; padding: 4px 12px; flex-shrink: 0; border-bottom: 1px solid var(--border-light); }
+    .note-bar.show { display: flex; }
+    .note-bar textarea { flex: 1; min-width: 0; height: 40px; resize: vertical; font-family: inherit; font-size: 0.85em;
+      padding: 4px 6px; border: 1px solid var(--border-input); border-radius: 4px; background: var(--bg-input); color: var(--text-primary); }
+    .tb-btn.on { background: #f59e0b; }
+    @media (max-width: 700px) {
+      .as-toolbar { padding: 5px 8px; gap: 4px; }
+      .tb-hint { display: none; }
+    }
     #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
 </head>
@@ -123,10 +184,32 @@
     <div class="as-sidebar">
       <div class="as-sidebar-header">
         <h2>NSW Service &amp; Installation Rules</h2>
-        <p>November 2018 &mdash; green badges = verified page</p>
-        <input type="text" id="tocSearch" placeholder="Search clauses…" autocomplete="off" />
+        <p title="Edition of the bundled PDF. Check your distributor's website for the current edition before relying on it.">November 2018 edition (bundled PDF) &mdash; green badges = verified page</p>
+        <input type="text" id="tocSearch" placeholder="Search clauses…" autocomplete="off" aria-label="Search" />
+        <div class="sb-tools">
+          <select id="searchMode" aria-label="Search mode" title="Titles: clause headings only. Full text: searches the whole document text.">
+            <option value="titles">Titles</option>
+            <option value="full">Full text</option>
+          </select>
+          <button type="button" id="btnStarredOnly" title="Show starred clauses only">&#9734; Starred</button>
+          <div class="data-menu">
+            <button type="button" id="btnData" title="Bookmarks &amp; page calibration data">Data &#9662;</button>
+            <div class="data-pop" id="dataPop">
+              <div class="pop-h">Bookmarks &amp; notes</div>
+              <button type="button" data-act="bm-export">Export bookmarks (JSON)</button>
+              <button type="button" data-act="bm-import">Import bookmarks&hellip;</button>
+              <button type="button" data-act="bm-clear">Clear all bookmarks</button>
+              <div class="pop-h">Page calibration</div>
+              <button type="button" data-act="cal-export">Export page map (JSON)</button>
+              <button type="button" data-act="cal-import">Import page map&hellip;</button>
+              <button type="button" data-act="cal-reset">Reset to verified defaults</button>
+            </div>
+          </div>
+          <input type="file" id="fileImport" accept=".json,application/json" hidden />
+        </div>
       </div>
       <div class="toc-tree" id="tocTree"></div>
+      <div class="ft-results" id="ftResults"></div>
     </div>
 
     <div class="as-content">
@@ -135,10 +218,21 @@
         <input type="number" id="pageInput" class="tb-input" min="1" value="1" />
         <button id="btnGo" class="tb-btn">Go</button>
         <span class="sep">|</span>
-        <span class="tb-label" style="font-size:0.82em;">Ctrl+F to search in document</span>
+        <button id="btnCopyRef" class="tb-btn" title="Copy a clause reference for review comments / RFIs">Copy ref</button>
+        <button id="btnCopyLink" class="tb-btn" title="Copy a deep link to this clause/page">Copy link</button>
+        <button id="btnStar" class="tb-btn" title="Star / unstar the active clause">&#9734; Star</button>
+        <button id="btnNote" class="tb-btn" title="Add a project note to the active clause">Note</button>
+        <a id="btnOpenPdf" class="tb-btn" href="NSWIR/2018_11_NSW_ServiceAndInstallationRulesOfNSW_unmarked.pdf" target="_blank" rel="noopener" style="text-decoration:none;" title="Open the PDF in a new tab (use this if the PDF does not display inline, e.g. on mobile)">Open PDF</a>
+        <span class="sep tb-hint">|</span>
+        <span class="tb-label tb-hint" style="font-size:0.82em;">Ctrl+F to search in document</span>
         <span class="sep">|</span>
         <span id="statusMsg">Loading…</span>
       </div>
+      <div class="note-bar" id="noteBar">
+        <textarea id="noteText" maxlength="1000" placeholder="Project note for this clause (saved in this browser)"></textarea>
+        <button id="btnNoteSave" class="tb-btn">Save</button>
+      </div>
+      <div class="related-bar" id="relatedBar"></div>
       <div class="pdf-wrap">
         <iframe id="pdfFrame"
                 src="NSWIR/2018_11_NSW_ServiceAndInstallationRulesOfNSW_unmarked.pdf"
@@ -155,6 +249,10 @@
 
     const PDF_URL = 'NSWIR/2018_11_NSW_ServiceAndInstallationRulesOfNSW_unmarked.pdf';
     const LS_KEY  = 'nswir-pages-v2';
+    const LS_BM   = 'nswir-bookmarks-v1';
+    const HTML_URL = 'NSWIR/2018_11_NSW_ServiceAndInstallationRulesOfNSW_unmarked.html';
+    const MAX_PAGE = 148;          /* physical pages in the bundled 2018 PDF */
+    const EDITION  = '2018';
 
     const frame     = document.getElementById('pdfFrame');
     const pageInput = document.getElementById('pageInput');
@@ -329,9 +427,23 @@
           calibrate(c.cl, badge);
         });
 
+        var star = document.createElement('button');
+        star.className = 'cl-star';
+        star.dataset.cl = c.cl;
+        star.title = 'Star this clause';
+        star.innerHTML = '&#9734;';
+        star.addEventListener('click', function (e) { e.stopPropagation(); toggleStar(c.cl); });
+
+        var note = document.createElement('div');
+        note.className = 'cl-note';
+        note.dataset.cl = c.cl;
+        note.hidden = true;
+
+        row.appendChild(star);
         row.appendChild(clBtn);
         row.appendChild(badge);
         li.appendChild(row);
+        li.appendChild(note);
         ul.appendChild(li);
       });
 
@@ -352,41 +464,85 @@
     /* ── Navigate ── */
     function goToPage(page) {
       page = parseInt(page, 10);
-      if (!page || page < 1) return;
+      if (!page || page < 1) { showToast('Enter a valid page number'); return false; }
+      if (page > MAX_PAGE) { showToast('The document has ' + MAX_PAGE + ' pages'); return false; }
       pageInput.value = page;
       frame.src = 'about:blank';
       setTimeout(function () { frame.src = PDF_URL + '#page=' + page; }, 30);
+      document.getElementById('btnOpenPdf').href = PDF_URL + '#page=' + page;
+      currentPage = page;
+      return true;
     }
 
     function tocNav(cl, rowEl) {
       document.querySelectorAll('.cl-row.active').forEach(function (r) { r.classList.remove('active'); });
       rowEl.classList.add('active');
       rowEl.scrollIntoView({ block: 'nearest' });
+      activeCl = cl;
+      updateActiveUI();
       var page = pageMap[cl];
       if (!page) { showToast('Page unknown for ' + cl + ' — click the badge to set it'); return; }
       goToPage(page);
+      setUrl('cl', cl);
       setStatus('Clause ' + cl + ' — page ' + page, exactFlags[cl] ? 'ok' : '');
     }
 
-    document.getElementById('btnGo').addEventListener('click', function () { goToPage(pageInput.value); });
-    pageInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') goToPage(this.value); });
+    function pageNav(p) {
+      if (!goToPage(p)) return;
+      var cl = clauseForPage(currentPage);
+      activeCl = cl;
+      document.querySelectorAll('.cl-row.active').forEach(function (r) { r.classList.remove('active'); });
+      var row = cl && rowFor(cl);
+      if (row) row.classList.add('active');
+      updateActiveUI();
+      setUrl('page', currentPage);
+      setStatus('Page ' + currentPage + (cl ? ' (within cl ' + cl + ')' : ''), '');
+    }
+
+    document.getElementById('btnGo').addEventListener('click', function () { pageNav(pageInput.value); });
+    pageInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') pageNav(this.value); });
 
     /* ── TOC search ── */
-    document.getElementById('tocSearch').addEventListener('input', function () {
-      var q = this.value.toLowerCase().trim();
+    var tocSearch = document.getElementById('tocSearch');
+    var searchMode = document.getElementById('searchMode');
+    var ftTimer;
+    tocSearch.addEventListener('input', function () {
+      if (searchMode.value === 'full') { clearTimeout(ftTimer); ftTimer = setTimeout(runFullText, 250); return; }
+      filterToc();
+    });
+    searchMode.addEventListener('change', function () {
+      var full = searchMode.value === 'full';
+      tree.style.display = full ? 'none' : '';
+      ftResults.classList.toggle('show', full);
+      tocSearch.placeholder = full ? 'Search document text (e.g. consumer mains)…' : 'Search clauses…';
+      if (full) runFullText(); else filterToc();
+    });
+    document.getElementById('btnStarredOnly').addEventListener('click', function () {
+      starredOnly = !starredOnly;
+      this.classList.toggle('tb-on', starredOnly);
+      this.innerHTML = (starredOnly ? '&#9733;' : '&#9734;') + ' Starred';
+      this.style.fontWeight = starredOnly ? '700' : '';
+      if (searchMode.value === 'full') { searchMode.value = 'titles'; searchMode.dispatchEvent(new Event('change')); }
+      else filterToc();
+    });
+
+    function filterToc() {
+      var q = tocSearch.value.toLowerCase().trim();
       document.querySelectorAll('.toc-section').forEach(function (sec) {
         var sb = sec.querySelector('.toc-section-title');
         var ul = sec.querySelector('.toc-clauses');
         var any = false;
         sec.querySelectorAll('.cl-row').forEach(function (row) {
-          var show = !q || row.textContent.toLowerCase().includes(q);
+          var show = (!q || row.textContent.toLowerCase().includes(q)) &&
+                     (!starredOnly || !!(bookmarks[row.dataset.cl] && bookmarks[row.dataset.cl].star));
           row.parentElement.style.display = show ? '' : 'none';
           if (show) any = true;
         });
-        sec.style.display = any || !q ? '' : 'none';
-        if (q && any) { sb.classList.remove('collapsed'); ul.classList.remove('hidden'); }
+        var filtering = q || starredOnly;
+        sec.style.display = any || !filtering ? '' : 'none';
+        if (filtering && any) { sb.classList.remove('collapsed'); ul.classList.remove('hidden'); }
       });
-    });
+    }
 
     /* ── Manual calibration ── */
     function calibrate(cl, badge) {
@@ -398,9 +554,13 @@
       badge.replaceWith(inp);
       inp.focus(); inp.select();
 
+      var done = false;
+      function cancel() { if (done) return; done = true; inp.replaceWith(badge); }
       function save() {
+        if (done) return; done = true;
         var v = parseInt(inp.value, 10);
-        if (v > 0) {
+        if (v > MAX_PAGE) showToast('The document has ' + MAX_PAGE + ' pages');
+        else if (v > 0) {
           pageMap[cl] = v; exactFlags[cl] = true;
           persist();
           badge.textContent = 'p' + v;
@@ -411,7 +571,7 @@
       }
       inp.addEventListener('keydown', function (e) {
         if (e.key === 'Enter')  save();
-        if (e.key === 'Escape') inp.replaceWith(badge);
+        if (e.key === 'Escape') cancel();
       });
       inp.addEventListener('blur', function () { setTimeout(save, 80); });
     }
@@ -449,6 +609,308 @@
     });
 
     setStatus(Object.keys(EXACT_PAGES).length + ' clauses mapped from document scan', 'ok');
+
+    /* ════ State for added features ════ */
+    var activeCl = null, currentPage = null, starredOnly = false;
+    var ftResults = document.getElementById('ftResults');
+    var ALL_CL = [];
+    TOC.forEach(function (s) { s.clauses.forEach(function (c) { ALL_CL.push(c); }); });
+    function clTitle(cl) { for (var i = 0; i < ALL_CL.length; i++) if (ALL_CL[i].cl === cl) return ALL_CL[i].t; return ''; }
+    function rowFor(cl) { return tree.querySelector('.cl-row[data-cl="' + cl + '"]'); }
+    function escHtml(t) { return String(t).replace(/[&<>"']/g, function (ch) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]; }); }
+
+    /* Clause containing a physical page = last clause (document order) whose start page <= p. */
+    function clauseForPage(p) {
+      var best = null, bestPg = -1;
+      ALL_CL.forEach(function (c) {
+        var pg = pageMap[c.cl];
+        if (pg && pg <= p && pg >= bestPg) { best = c.cl; bestPg = pg; }
+      });
+      return best;
+    }
+
+    /* ── Deep links: ?cl=4.3, #cl=4.3, #cl-4.3, #page=96 ── */
+    function setUrl(kind, val) {
+      try {
+        var u = new URL(location.href);
+        u.searchParams.delete('cl'); u.searchParams.delete('page');
+        u.hash = kind === 'cl' ? 'cl=' + val : 'page=' + val;
+        history.replaceState(null, '', u.pathname + u.search + u.hash);
+      } catch (e) {}
+    }
+    function linkUrl() {
+      var u = new URL(location.href);
+      u.search = ''; u.hash = activeCl && pageMap[activeCl] === currentPage ? 'cl=' + activeCl
+                     : (currentPage ? 'page=' + currentPage : '');
+      return u.href;
+    }
+    function applyDeepLink() {
+      var qs = new URLSearchParams(location.search), h = decodeURIComponent(location.hash || '');
+      var cl = qs.get('cl'), pg = qs.get('page'), m;
+      if (!cl && (m = h.match(/^#cl[=-]([\d.]+)$/))) cl = m[1];
+      if (!pg && (m = h.match(/^#page=(\d+)$/))) pg = m[1];
+      if (cl) {
+        var row = rowFor(cl);
+        if (row) { tocNav(cl, row); return; }
+        showToast('Clause ' + cl + ' not found in the index');
+      }
+      if (pg) pageNav(pg);
+    }
+    window.addEventListener('hashchange', applyDeepLink);
+
+    function copyText(t, okMsg) {
+      function fallback() {
+        var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast(okMsg); } catch (e) { showToast(t); }
+        ta.remove();
+      }
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(function () { showToast(okMsg); }, fallback);
+      else fallback();
+    }
+    function refText() {
+      if (activeCl) {
+        return 'NSW SIR cl ' + activeCl + ' ' + clTitle(activeCl) + ' (' + EDITION + ')' +
+               (currentPage ? ', PDF p' + currentPage : '');
+      }
+      return currentPage ? 'NSW SIR (' + EDITION + '), PDF p' + currentPage : '';
+    }
+    document.getElementById('btnCopyRef').addEventListener('click', function () {
+      var t = refText();
+      if (!t) { showToast('Select a clause or page first'); return; }
+      copyText(t, 'Copied: ' + t);
+    });
+    document.getElementById('btnCopyLink').addEventListener('click', function () {
+      if (!activeCl && !currentPage) { showToast('Select a clause or page first'); return; }
+      copyText(linkUrl(), 'Link copied');
+    });
+
+    /* ── Bookmarks & notes ── */
+    var bookmarks = {};
+    try { bookmarks = JSON.parse(localStorage.getItem(LS_BM) || '{}') || {}; } catch (e) { bookmarks = {}; }
+    function saveBookmarks() { try { localStorage.setItem(LS_BM, JSON.stringify(bookmarks)); } catch (e) {} }
+    function cleanBm(cl) { var b = bookmarks[cl]; if (b && !b.star && !b.note) delete bookmarks[cl]; }
+    function refreshStars() {
+      tree.querySelectorAll('.cl-star').forEach(function (st) {
+        var on = !!(bookmarks[st.dataset.cl] && bookmarks[st.dataset.cl].star);
+        st.classList.toggle('on', on);
+        st.innerHTML = on ? '&#9733;' : '&#9734;';
+        st.title = on ? 'Unstar' : 'Star this clause';
+      });
+      tree.querySelectorAll('.cl-note').forEach(function (n) {
+        var b = bookmarks[n.dataset.cl];
+        n.textContent = b && b.note ? b.note : '';
+        n.hidden = !(b && b.note);
+      });
+      updateActiveUI();
+    }
+    function toggleStar(cl) {
+      var b = bookmarks[cl] || (bookmarks[cl] = {});
+      b.star = !b.star; cleanBm(cl); saveBookmarks(); refreshStars();
+      if (starredOnly) filterToc();
+      showToast((bookmarks[cl] && bookmarks[cl].star ? 'Starred ' : 'Unstarred ') + cl);
+    }
+    var noteBar = document.getElementById('noteBar'), noteText = document.getElementById('noteText');
+    document.getElementById('btnStar').addEventListener('click', function () {
+      if (!activeCl) { showToast('Select a clause first'); return; }
+      toggleStar(activeCl);
+    });
+    document.getElementById('btnNote').addEventListener('click', function () {
+      if (!activeCl) { showToast('Select a clause first'); return; }
+      noteBar.classList.toggle('show');
+      if (noteBar.classList.contains('show')) noteText.focus();
+    });
+    document.getElementById('btnNoteSave').addEventListener('click', function () {
+      if (!activeCl) return;
+      var b = bookmarks[activeCl] || (bookmarks[activeCl] = {});
+      b.note = noteText.value.trim().slice(0, 1000); cleanBm(activeCl);
+      saveBookmarks(); refreshStars();
+      noteBar.classList.remove('show');
+      showToast('Note saved for ' + activeCl);
+    });
+
+    function updateActiveUI() {
+      var b = activeCl && bookmarks[activeCl];
+      var starBtn = document.getElementById('btnStar');
+      var on = !!(b && b.star);
+      starBtn.innerHTML = (on ? '&#9733;' : '&#9734;') + ' Star';
+      starBtn.classList.toggle('on', on);
+      if (document.activeElement !== noteText) noteText.value = b && b.note ? b.note : '';
+      noteText.placeholder = activeCl ? 'Project note for cl ' + activeCl + ' (saved in this browser)' : 'Select a clause first';
+      renderRelated();
+    }
+
+    /* ── Cross-references (related AS/NZS clauses & toolkit calculators) ──
+       Section-level pointers only; always confirm against the current standards. */
+    var XREF = {
+      '1': [ ['maxdemand.html','Maximum demand'], ['std','2.2.2','AS/NZS 3000 cl 2.2.2 Maximum demand'], ['std','1.6','AS/NZS 3000 cl 1.6 Design'] ],
+      '2': [ ['cablesizing.html','Consumer mains sizing'], ['maxdemand.html','Maximum demand'], ['conduit.html','Conduit fill'],
+             ['std','3.4','AS/NZS 3000 cl 3.4 Current-carrying capacity'], ['std','3.6','AS/NZS 3000 cl 3.6 Voltage drop'], ['std','3.11','AS/NZS 3000 cl 3.11 Underground wiring'] ],
+      '3': [ ['cablesizing.html','Consumer mains sizing'], ['maxdemand.html','Maximum demand'],
+             ['std','3.4','AS/NZS 3000 cl 3.4 Current-carrying capacity'], ['std','3.6','AS/NZS 3000 cl 3.6 Voltage drop'], ['std','3.12','AS/NZS 3000 cl 3.12 Aerial conductors'] ],
+      '4': [ ['meterpanel.html','Meter panel'], ['ctsizing.html','CT sizing'], ['switchboard.html','Switchboard'], ['faultlevel.html','Fault level'],
+             ['std','2.3.3','AS/NZS 3000 cl 2.3.3 Main switches'], ['std','2.10','AS/NZS 3000 cl 2.10 Switchboards'] ],
+      '5': [ ['cablesizing.html','Cable sizing'], ['earthing.html','Earthing'], ['std','5.1','AS/NZS 3000 Section 5 Earthing'] ],
+      '6': [ ['pfcsizing.html','PFC sizing'], ['harmonics.html','Harmonics'] ],
+      '7': [ ['txsizing.html','Transformer sizing'], ['faultlevel.html','Fault level'], ['switchroom.html','Switchroom'] ],
+      '8': [ ['gensizing.html','Generator sizing'], ['pvsizing.html','PV sizing'], ['essentialservices.html','Essential services'],
+             ['std','7.3','AS/NZS 3000 cl 7.3 Electricity generation systems'] ]
+    };
+    var relatedBar = document.getElementById('relatedBar');
+    function renderRelated() {
+      var sec = activeCl ? activeCl.split('.')[0] : null;
+      var list = sec && XREF[sec];
+      if (!list) { relatedBar.classList.remove('show'); relatedBar.innerHTML = ''; return; }
+      relatedBar.innerHTML = '<span class="tb-label">Related (Section ' + sec + '):</span>' + list.map(function (x) {
+        if (x[0] === 'std') return '<a class="std" href="as3000viewer.html#cl-' + encodeURIComponent(x[1]) + '" title="Open in AS/NZS 3000 viewer">' + escHtml(x[2]) + '</a>';
+        return '<a href="' + x[0] + '">' + escHtml(x[1]) + '</a>';
+      }).join('');
+      relatedBar.classList.add('show');
+    }
+
+    /* ── Full-text search over the bundled HTML export ── */
+    var ftIndex = null, ftLoading = null;
+    function loadIndex() {
+      if (ftIndex) return Promise.resolve(ftIndex);
+      if (ftLoading) return ftLoading;
+      ftResults.innerHTML = '<div class="ft-info">Indexing document text (first search only)…</div>';
+      ftLoading = fetch(HTML_URL).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text();
+      }).then(function (html) {
+        var parts = html.split(/<div id="pf([0-9a-f]+)"/);
+        var pages = [];
+        for (var i = 1; i < parts.length; i += 2) {
+          var txt = parts[i + 1]
+            .replace(/<img[^>]*>/g, '')
+            .replace(/<span class="_[^"]*">[^<]*<\/span>/g, ' ')
+            .replace(/<\/div>/g, ' ')
+            .replace(/<[^>]+>/g, '')
+            .replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+            .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+            .replace(/\s+/g, ' ').trim();
+          /* compact (whitespace-free, lower-case) copy with index map — the export splits words oddly */
+          var comp = '', map = [];
+          for (var k = 0; k < txt.length; k++) {
+            var ch = txt[k];
+            if (ch !== ' ') { comp += ch.toLowerCase(); map.push(k); }
+          }
+          pages.push({ p: parseInt(parts[i], 16), txt: txt, comp: comp, map: map });
+        }
+        ftIndex = pages;
+        return pages;
+      }).catch(function (e) {
+        ftLoading = null;
+        ftResults.innerHTML = '<div class="ft-info">Could not load document text (' + escHtml(e.message) +
+          '). Full-text search needs the page served over http(s), not opened from file://.</div>';
+        throw e;
+      });
+      return ftLoading;
+    }
+    function runFullText() {
+      var q = tocSearch.value.trim();
+      var cq = q.toLowerCase().replace(/\s+/g, '');
+      if (cq.length < 3) { ftResults.innerHTML = '<div class="ft-info">Type at least 3 characters to search the full document text.</div>'; return; }
+      loadIndex().then(function (pages) {
+        if (tocSearch.value.trim() !== q) return;
+        var hits = [], total = 0;
+        pages.forEach(function (pg) {
+          var idx = pg.comp.indexOf(cq), n = 0, first = idx;
+          while (idx !== -1) { n++; idx = pg.comp.indexOf(cq, idx + cq.length); }
+          if (n) { total += n; hits.push({ pg: pg, n: n, at: first }); }
+        });
+        if (!hits.length) { ftResults.innerHTML = '<div class="ft-info">No matches for “' + escHtml(q) + '”.</div>'; return; }
+        var html = '<div class="ft-info">' + total + ' match' + (total === 1 ? '' : 'es') + ' on ' + hits.length + ' page' + (hits.length === 1 ? '' : 's') + '</div>';
+        hits.slice(0, 80).forEach(function (h) {
+          var s0 = h.pg.map[h.at], s1 = h.pg.map[h.at + cq.length - 1] + 1;
+          var a = Math.max(0, s0 - 70), b = Math.min(h.pg.txt.length, s1 + 90);
+          var snip = (a > 0 ? '…' : '') + escHtml(h.pg.txt.slice(a, s0)) + '<mark>' + escHtml(h.pg.txt.slice(s0, s1)) + '</mark>' +
+                     escHtml(h.pg.txt.slice(s1, b)) + (b < h.pg.txt.length ? '…' : '');
+          var cl = clauseForPage(h.pg.p);
+          html += '<button class="ft-hit" data-p="' + h.pg.p + '"><div class="ft-h">Page ' + h.pg.p +
+                  (cl ? ' · cl ' + cl + ' ' + escHtml(clTitle(cl)) : '') + (h.n > 1 ? ' · ' + h.n + ' hits' : '') +
+                  '</div><div class="ft-s">' + snip + '</div></button>';
+        });
+        if (hits.length > 80) html += '<div class="ft-info">Showing first 80 pages — refine the search.</div>';
+        ftResults.innerHTML = html;
+      }, function () {});
+    }
+    ftResults.addEventListener('click', function (e) {
+      var b = e.target.closest('.ft-hit');
+      if (b) pageNav(b.dataset.p);
+    });
+
+    /* ── Data menu: bookmarks + calibration export / import / reset ── */
+    var dataPop = document.getElementById('dataPop'), fileImport = document.getElementById('fileImport'), importKind = null;
+    document.getElementById('btnData').addEventListener('click', function (e) { e.stopPropagation(); dataPop.classList.toggle('open'); });
+    document.addEventListener('click', function (e) { if (!e.target.closest('.data-menu')) dataPop.classList.remove('open'); });
+    function download(name, obj) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }));
+      a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    }
+    var VALID_CL = {}; ALL_CL.forEach(function (c) { VALID_CL[c.cl] = true; });
+    dataPop.addEventListener('click', function (e) {
+      var act = e.target.dataset && e.target.dataset.act;
+      if (!act) return;
+      dataPop.classList.remove('open');
+      var today = new Date().toISOString().slice(0, 10);
+      if (act === 'bm-export') {
+        download('nswir-bookmarks-' + today + '.json', { type: 'nswir-bookmarks', edition: EDITION, exported: today, bookmarks: bookmarks });
+      } else if (act === 'cal-export') {
+        download('nswir-page-map-' + today + '.json', { type: 'nswir-page-map', edition: EDITION, exported: today, pages: pageMap, exact: exactFlags });
+      } else if (act === 'bm-import' || act === 'cal-import') {
+        importKind = act; fileImport.value = ''; fileImport.click();
+      } else if (act === 'bm-clear') {
+        if (!confirm('Remove all stars and notes?')) return;
+        bookmarks = {}; saveBookmarks(); refreshStars(); if (starredOnly) filterToc();
+        showToast('Bookmarks cleared');
+      } else if (act === 'cal-reset') {
+        if (!confirm('Discard your page calibration and restore the verified defaults?')) return;
+        pageMap = Object.assign({}, EXACT_PAGES); exactFlags = {};
+        Object.keys(EXACT_PAGES).forEach(function (cl) { exactFlags[cl] = true; });
+        try { localStorage.removeItem(LS_KEY); } catch (e2) {}
+        refreshBadges(); showToast('Page map reset to verified defaults');
+      }
+    });
+    fileImport.addEventListener('change', function () {
+      var f = fileImport.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        var d; try { d = JSON.parse(rd.result); } catch (e) { showToast('Not a valid JSON file'); return; }
+        if (importKind === 'bm-import') {
+          var src = d && (d.bookmarks || (d.type ? null : d));
+          if (!src || typeof src !== 'object') { showToast('No bookmarks found in file'); return; }
+          var n = 0;
+          Object.keys(src).forEach(function (cl) {
+            if (!VALID_CL[cl] || !src[cl] || typeof src[cl] !== 'object') return;
+            var b = bookmarks[cl] || (bookmarks[cl] = {});
+            if (src[cl].star) b.star = true;
+            if (typeof src[cl].note === 'string' && src[cl].note.trim()) b.note = src[cl].note.trim().slice(0, 1000);
+            cleanBm(cl); n++;
+          });
+          saveBookmarks(); refreshStars(); if (starredOnly) filterToc();
+          showToast('Imported ' + n + ' bookmark' + (n === 1 ? '' : 's'));
+        } else {
+          var pages = d && d.pages;
+          if (!pages || typeof pages !== 'object') { showToast('No page map found in file'); return; }
+          var m = 0;
+          Object.keys(pages).forEach(function (cl) {
+            var v = parseInt(pages[cl], 10);
+            if (!VALID_CL[cl] || !(v >= 1 && v <= MAX_PAGE)) return;
+            pageMap[cl] = v; exactFlags[cl] = !!(d.exact ? d.exact[cl] : true); m++;
+          });
+          persist(); refreshBadges();
+          showToast('Imported ' + m + ' page mapping' + (m === 1 ? '' : 's'));
+        }
+      };
+      rd.readAsText(f);
+    });
+
+    refreshStars();
+    applyDeepLink();
+
 
   })();
   </script>

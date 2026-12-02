@@ -24,7 +24,34 @@
         <div class="input-group"><label for="itQty">IT/SMPS Loads (qty)</label><input type="number" id="itQty" value="20" min="0" /></div>
         <div class="input-group"><label for="itW">Per IT Load (W)</label><input type="number" id="itW" value="300" min="1" /></div>
         <div class="input-group"><label for="linearKW">Linear Loads (kW total)</label><input type="number" id="linearKW" value="100" min="0" /></div>
-        <div class="input-group"><label for="totalSupplyA">Supply Rating (A per phase)</label><input type="number" id="totalSupplyA" value="630" min="10" /></div>
+        <div class="input-group"><label for="totalSupplyA">Supply rating / max demand I<sub>L</sub> (A)</label><input type="number" id="totalSupplyA" value="630" min="10" /></div>
+      </div>
+      <h2 style="margin-top:20px;">Supply Source &amp; PCC</h2>
+      <div class="info-box">Harmonic voltage at each order is calculated from the source reactance: <strong>V<sub>h</sub> = I<sub>h</sub> &times; h &times; X<sub>sc</sub></strong> (per phase). X<sub>sc</sub> comes from the transformer kVA and %Z (or a known fault level). Cable impedance between the transformer and MSB is ignored (THD-V at the transformer LV terminals &mdash; slightly optimistic at the MSB).</div>
+      <div class="input-row four">
+        <div class="input-group"><label for="srcMode">Source data</label><select id="srcMode" onchange="srcModeChange()"><option value="tx">Transformer kVA + %Z</option><option value="fl">Fault level (kA)</option></select></div>
+        <div class="input-group src-tx"><label for="txKVA">Transformer (kVA)</label><input type="number" id="txKVA" value="1000" min="1" /></div>
+        <div class="input-group src-tx"><label for="txZ">Impedance %Z</label><input type="number" id="txZ" value="5" min="0.5" step="0.1" /></div>
+        <div class="input-group src-fl" style="display:none;"><label for="faultKA">3-phase fault level at PCC (kA)</label><input type="number" id="faultKA" value="25" min="0.1" step="0.1" /></div>
+        <div class="input-group"><label for="txXR">Source X/R ratio</label><input type="number" id="txXR" value="6" min="0.1" step="0.1" /></div>
+      </div>
+      <div class="input-row four">
+        <div class="input-group"><label for="sumMode">Summation of sources</label><select id="sumMode"><option value="rss">RSS (diversity between load types)</option><option value="arith">Arithmetic (conservative, in-phase)</option></select></div>
+        <div class="input-group"><label for="pfcKvar">PFC capacitor bank (kvar, 0 = none)</label><input type="number" id="pfcKvar" value="300" min="0" /></div>
+        <div class="input-group"><label for="pfcDetune">Existing PFC detuning</label><select id="pfcDetune"><option value="0">None (plain capacitors)</option><option value="7">7% (fr &asymp; 189 Hz)</option><option value="14">14% (fr &asymp; 134 Hz)</option></select></div>
+        <div class="input-group"><label for="pecR">Tx eddy-loss ratio P<sub>EC-R</sub> (pu, typical)</label><input type="number" id="pecR" value="0.1" min="0" step="0.01" /></div>
+      </div>
+      <div class="input-row four">
+        <div class="input-group"><label for="targetTHDI">Active filter target THD-I (%)</label><input type="number" id="targetTHDI" value="8" min="0" step="0.5" /></div>
+              </div>
+      <h2 style="margin-top:20px;">Load Spectra (% of fundamental) &mdash; editable</h2>
+      <div class="info-box">Default values are <strong>generic typical</strong> spectra, not manufacturer data. Overwrite with datasheet or logger values. Custom load types take their own total kW. Import CSV: one line per order, <code>order,percent</code> (e.g. from a PQ logger export). Spectra are saved in this browser.</div>
+      <div id="specEditor" style="overflow-x:auto;"></div>
+      <div style="margin:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <select id="presetSel"><option value="p12">12-pulse VSD (typical)</option><option value="p18">18-pulse VSD (typical)</option><option value="afe">AFE VSD (typical)</option><option value="ledc">Class C LED driver (typical)</option><option value="blank">Blank</option></select>
+        <button class="btn-export" type="button" onclick="addCustom()">Add custom load type</button>
+        <label class="btn-export" style="cursor:pointer;">Import CSV spectrum<input type="file" accept=".csv,.txt" style="display:none;" onchange="importCSV(this)" /></label>
+        <button class="btn-export" type="button" onclick="resetSpectra()">Reset defaults</button>
       </div>
       <button class="calc-button" onclick="calculate()">Estimate Harmonics</button>
       <button class="btn-export" onclick="exportHarmonicsResult()">Export Harmonics Result as CSV</button>
@@ -34,126 +61,279 @@
         <h3>Harmonic Distortion Estimate</h3>
         <div class="result-grid">
           <div class="result-item"><div class="result-label">THD-I (Current)</div><div class="result-value" id="resTHDI">&mdash;</div></div>
-          <div class="result-item"><div class="result-label">THD-V (Voltage, est.)</div><div class="result-value" id="resTHDV">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">THD-V (from source Z)</div><div class="result-value" id="resTHDV">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">TDD (IEEE 519)</div><div class="result-value" id="resTDD">&mdash;</div></div>
           <div class="result-item"><div class="result-label">Non-linear Load %</div><div class="result-value" id="resNL">&mdash;</div></div>
           <div class="result-item"><div class="result-label">Neutral Current Multiplier</div><div class="result-value" id="resNeutral">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">K-factor (UL 1561)</div><div class="result-value" id="resK">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">PFC resonance order</div><div class="result-value" id="resHr">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Active filter (est.)</div><div class="result-value" id="resAHF">&mdash;</div></div>
         </div>
       </div>
       <div class="calc-section" style="margin-top:24px;">
         <h2>Harmonic Spectrum (Estimated)</h2>
-        <div id="barChart" class="bar-chart"></div>
-        <div id="spectrumTable"></div>
+        <div id="barChart" class="bar-chart" style="overflow-x:auto;"></div>
+        <div id="spectrumTable" style="overflow-x:auto;"></div>
       </div>
       <div id="verdict"></div>
+      <div id="extraChecks"></div>
       <div id="mitigation" class="info-box" style="margin-top:16px;display:none;"></div>
     </div>
   </div>
   <script>
-    // Typical harmonic current spectra (% of fundamental) for common load types
-    const spectra = {
-      led:  { 3: 80, 5: 55, 7: 30, 9: 15, 11: 8, 13: 5 },   // cheap LED drivers
-      vsd6: { 3: 2, 5: 25, 7: 12, 9: 1, 11: 7, 13: 4 },      // 6-pulse VSD
-      smps: { 3: 75, 5: 50, 7: 25, 9: 10, 11: 7, 13: 4 },     // IT SMPS
+    const ORDERS = [3, 5, 7, 9, 11, 13, 15, 17, 19, 23, 25];
+    // Generic typical spectra (% of fundamental). NOT manufacturer data - user editable.
+    const DEFAULT_SPECTRA = [
+      { id: 'led',  name: 'LED drivers (basic, uncorrected)', builtin: true, s: { 3: 80, 5: 55, 7: 30, 9: 15, 11: 8, 13: 5, 15: 3, 17: 2, 19: 2, 23: 1, 25: 1 } },
+      { id: 'vsd6', name: '6-pulse VSD (no DC choke)', builtin: true, s: { 3: 2, 5: 40, 7: 20, 9: 1, 11: 8, 13: 6, 15: 0, 17: 4, 19: 3, 23: 2, 25: 2 } },
+      { id: 'smps', name: 'IT / SMPS (single-phase)', builtin: true, s: { 3: 75, 5: 50, 7: 25, 9: 10, 11: 7, 13: 4, 15: 3, 17: 2, 19: 2, 23: 1, 25: 1 } },
+    ];
+    const PRESETS = {
+      p12:  { name: '12-pulse VSD', s: { 5: 3, 7: 2, 11: 8, 13: 6, 23: 2, 25: 2 } },
+      p18:  { name: '18-pulse VSD', s: { 5: 2, 7: 1.5, 11: 1, 13: 1, 17: 4, 19: 3 } },
+      afe:  { name: 'AFE VSD', s: { 5: 2, 7: 1.5, 11: 1, 13: 0.8, 17: 0.5, 19: 0.5, 23: 0.3, 25: 0.3 } },
+      ledc: { name: 'Class C LED driver', s: { 3: 8, 5: 5, 7: 3, 9: 2, 11: 2, 13: 1 } },
+      blank:{ name: 'Custom load', s: {} },
     };
+    const LS_KEY = 'omni-harmonics-spectra-v1';
+    let spectraList = [];
 
-    // AS/NZS 61000.3.12 limits (% of fundamental at PCC, for Rsce &#8805; 33)
+    // AS/NZS 61000.3.12 Table 2 (balanced 3-phase equipment, Rsce = 33) - equipment emission limits, indicative only at installation level
     const limits = { 3: 21.6, 5: 10.7, 7: 7.2, 9: 3.8, 11: 3.1, 13: 2.0, thd: 23 };
+    // IEEE 519-2014 Table 2 (120 V - 69 kV): max harmonic current % of IL by Isc/IL
+    const IEEE519 = [
+      { max: 20,       a: 4.0,  b: 2.0, c: 1.5, d: 0.6, tdd: 5 },
+      { max: 50,       a: 7.0,  b: 3.5, c: 2.5, d: 1.0, tdd: 8 },
+      { max: 100,      a: 10.0, b: 4.5, c: 4.0, d: 1.5, tdd: 12 },
+      { max: 1000,     a: 12.0, b: 5.5, c: 5.0, d: 2.0, tdd: 15 },
+      { max: Infinity, a: 15.0, b: 7.0, c: 6.0, d: 2.5, tdd: 20 },
+    ];
+    const ieeeLim = (row, h) => h < 11 ? row.a : h < 17 ? row.b : h < 23 ? row.c : row.d;
 
+    function esc(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+    function srcModeChange() {
+      const fl = document.getElementById('srcMode').value === 'fl';
+      document.querySelectorAll('.src-tx').forEach(e => e.style.display = fl ? 'none' : '');
+      document.querySelectorAll('.src-fl').forEach(e => e.style.display = fl ? '' : 'none');
+    }
+    function loadSpectra() {
+      try { const j = JSON.parse(localStorage.getItem(LS_KEY)); if (Array.isArray(j) && j.length && j.every(r => r && r.id && r.s && typeof r.s === 'object')) { spectraList = j; return; } } catch (e) {}
+      spectraList = JSON.parse(JSON.stringify(DEFAULT_SPECTRA));
+    }
+    function saveSpectra() { try { localStorage.setItem(LS_KEY, JSON.stringify(spectraList)); } catch (e) {} }
+    function renderEditor() {
+      let h = '<table class="ref-table"><thead><tr><th>Load type</th><th>Total kW</th>' + ORDERS.map(o => `<th>H${o}</th>`).join('') + '<th></th></tr></thead><tbody>';
+      spectraList.forEach((r, i) => {
+        h += `<tr><td>${r.builtin ? esc(r.name) : `<input type="text" style="min-width:120px" value="${esc(r.name)}" onchange="spectraList[${i}].name=this.value;saveSpectra()">`}</td>`;
+        h += `<td>${r.builtin ? '<em>from qty</em>' : `<input type="number" min="0" style="width:70px" value="${r.kw || 0}" onchange="spectraList[${i}].kw=parseFloat(this.value)||0;saveSpectra()">`}</td>`;
+        h += ORDERS.map(o => `<td><input type="number" min="0" step="0.1" style="width:56px" value="${r.s[o] || 0}" onchange="spectraList[${i}].s[${o}]=Math.max(0,parseFloat(this.value)||0);saveSpectra()"></td>`).join('');
+        h += `<td>${r.builtin ? '' : `<button type="button" class="btn-export" onclick="spectraList.splice(${i},1);saveSpectra();renderEditor()">&times;</button>`}</td></tr>`;
+      });
+      document.getElementById('specEditor').innerHTML = h + '</tbody></table>';
+    }
+    function addCustom(preset, name) {
+      const p = preset || PRESETS[document.getElementById('presetSel').value];
+      spectraList.push({ id: 'c' + Date.now(), name: name || p.name, builtin: false, kw: 0, s: Object.assign({}, p.s) });
+      saveSpectra(); renderEditor();
+    }
+    function importCSV(inp) {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        const s = {}; let n = 0;
+        String(rd.result).split(/\r?\n/).forEach(line => {
+          const m = line.split(/[,;\t]/).map(x => x.trim().replace(/^H/i, ''));
+          const o = parseInt(m[0], 10), v = parseFloat(m[1]);
+          if (ORDERS.includes(o) && isFinite(v) && v >= 0) { s[o] = v; n++; }
+        });
+        if (!n) { OmniToast.show('No valid "order,percent" rows found (orders ' + ORDERS.join(',') + ')', 'warn'); return; }
+        addCustom({ s }, f.name.replace(/\.[^.]+$/, ''));
+        OmniToast.show('Imported ' + n + ' harmonic orders - enter the load kW', 'success');
+      };
+      rd.readAsText(f); inp.value = '';
+    }
+    function resetSpectra() { spectraList = JSON.parse(JSON.stringify(DEFAULT_SPECTRA)); saveSpectra(); renderEditor(); }
 
+    let lastRows = null;
     function exportHarmonicsResult() {
-      var rb = document.getElementById('resTHDI');
-      if (!rb || rb.textContent === '\u2014') { OmniToast.show('Calculate first', 'warn'); return; }
-      OmniExport.toCSV(['Parameter','Value'],[
-        ['THD-I (%)', document.getElementById('resTHDI').textContent],
-        ['THD-V (%)', document.getElementById('resTHDV').textContent],
-        ['Non-linear Load (%)', document.getElementById('resNL').textContent],
-        ['Neutral Multiplier', document.getElementById('resNeutral').textContent]
-      ], 'harmonics-analysis');
+      if (!lastRows) { OmniToast.show('Calculate first', 'warn'); return; }
+      OmniExport.toCSV(['Parameter', 'Value'], lastRows, 'harmonics-analysis');
     }
     function calculate() {
-      const ledTotal = parseInt(document.getElementById('ledQty').value) * parseFloat(document.getElementById('ledW').value);
-      const vsdTotal = parseInt(document.getElementById('vsdQty').value) * parseFloat(document.getElementById('vsdKW').value) * 1000;
-      const itTotal = parseInt(document.getElementById('itQty').value) * parseFloat(document.getElementById('itW').value);
-      const linearTotal = parseFloat(document.getElementById('linearKW').value) * 1000;
-      const supplyA = parseFloat(document.getElementById('totalSupplyA').value);
+      const num = id => { const v = parseFloat(document.getElementById(id).value); return isFinite(v) ? v : NaN; };
+      const vals = ['ledQty','ledW','vsdQty','vsdKW','itQty','itW','linearKW','totalSupplyA','txKVA','txZ','faultKA','txXR','pfcKvar','pecR','targetTHDI'].map(num);
+      if (vals.some(v => isNaN(v) || v < 0)) { OmniToast.show('Enter non-negative numbers in all fields', 'warn'); return; }
+      const [ledQ, ledW, vsdQ, vsdKW, itQ, itW, linKW, IL, txKVA, txZ, faultKA, xr, kvar, pecR, tgt] = vals;
+      const srcFL = document.getElementById('srcMode').value === 'fl';
+      if (!(IL > 0) || (srcFL ? !(faultKA > 0) : !(txKVA > 0 && txZ > 0)) || !(xr > 0)) { OmniToast.show('Supply rating, source impedance data and X/R must be greater than zero', 'warn'); return; }
+      const U = 400, Uph = U / Math.sqrt(3);
+      const loads = { led: Math.floor(ledQ) * ledW, vsd6: Math.floor(vsdQ) * vsdKW * 1000, smps: Math.floor(itQ) * itW };
+      spectraList.forEach(r => { if (!r.builtin) loads[r.id] = Math.max(0, r.kw || 0) * 1000; });
+      const linearTotal = linKW * 1000;
+      const nlLoad = spectraList.reduce((a, r) => a + (loads[r.id] || 0), 0);
+      const totalLoad = nlLoad + linearTotal;
+      if (!(totalLoad > 0)) { OmniToast.show('Total load must be greater than zero', 'warn'); return; }
+      const nlPct = nlLoad / totalLoad * 100;
+      const arith = document.getElementById('sumMode').value === 'arith';
 
-      const totalLoad = ledTotal + vsdTotal + itTotal + linearTotal;
-      const nlLoad = ledTotal + vsdTotal + itTotal;
-      const nlPct = (nlLoad / totalLoad * 100);
-
-      // Weighted harmonic current for each order
-      const orders = [3, 5, 7, 9, 11, 13];
-      const harmonicI = {};
-      let sumSqI = 0;
-
-      orders.forEach(h => {
-        // RMS addition (geometric) of harmonic currents from each source
-        const ledI = (ledTotal / 230) * (spectra.led[h] || 0) / 100;
-        const vsdI = (vsdTotal / 400 / 1.732) * (spectra.vsd6[h] || 0) / 100;
-        const itI = (itTotal / 230) * (spectra.smps[h] || 0) / 100;
-        // For 3-phase cancellation: triplen harmonics from 3-phase balanced loads cancel
-        const totalHI = Math.sqrt(ledI*ledI + vsdI*vsdI + itI*itI);
-        harmonicI[h] = totalHI;
-        sumSqI += totalHI * totalHI;
+      // Per-phase currents, balanced 400 V 3-phase basis (unity displacement PF assumed)
+      const fundamentalI = totalLoad / (3 * Uph);
+      const harmonicI = {}; let sumSqI = 0;
+      ORDERS.forEach(h => {
+        const parts = spectraList.map(r => (loads[r.id] || 0) / (3 * Uph) * (r.s[h] || 0) / 100);
+        const Ih = arith ? parts.reduce((a, b) => a + b, 0) : Math.sqrt(parts.reduce((a, b) => a + b * b, 0));
+        harmonicI[h] = Ih; sumSqI += Ih * Ih;
       });
+      const Ihrms = Math.sqrt(sumSqI);
+      const thdi = Ihrms / fundamentalI * 100;
+      const pct = h => harmonicI[h] / fundamentalI * 100;
 
-      const fundamentalI = totalLoad / (230 * 1.732); // 3-phase equivalent
-      const thdi = (Math.sqrt(sumSqI) / fundamentalI * 100);
+      // Source impedance (ohm per phase at 50 Hz)
+      const Zsc = srcFL ? U / (Math.sqrt(3) * faultKA * 1000) : (txZ / 100) * U * U / (txKVA * 1000);
+      const Xsc = Zsc * xr / Math.sqrt(1 + xr * xr);
+      const Ssc = 3 * Uph * Uph / Zsc; // VA
+      const Isc = U / (Math.sqrt(3) * Zsc);
+      const vh = {}; let sumSqV = 0;
+      ORDERS.forEach(h => { vh[h] = harmonicI[h] * h * Xsc / Uph * 100; sumSqV += vh[h] ** 2; });
+      const thdv = Math.sqrt(sumSqV);
 
-      // THD-V estimate (simple): THD-V &#8776; THD-I &times; Zsc/Zload (simplified: THD-I &times; source impedance factor)
-      const thdv = thdi * 0.15; // rough: ~15% of THD-I for typical LV installations
+      // IEEE 519 TDD at PCC (IL = supply rating / max demand current)
+      const ratio = Isc / IL;
+      const ieee = IEEE519.find(r => ratio < r.max);
+      const tdd = Ihrms / IL * 100;
 
-      // Neutral current multiplier for triplen harmonics (3-phase 4-wire)
-      const tripleI = (harmonicI[3] || 0) * 3; // triplen harmonics add in neutral
-      const neutralMult = Math.max(1, tripleI / fundamentalI + 0.3);
+      // Neutral current (triplens add in neutral)
+      const triplens = ORDERS.filter(h => h % 3 === 0);
+      const neutralI = 3 * Math.sqrt(triplens.reduce((a, h) => a + harmonicI[h] ** 2, 0));
+      const phaseRms = fundamentalI * Math.sqrt(1 + (thdi / 100) ** 2);
+      const neutralMult = neutralI / phaseRms;
+      // IEC 60364-5-52 Annex E / AS/NZS 3008.1.1 practice: 3rd harmonic content of phase current
+      const h3Content = harmonicI[3] / phaseRms * 100;
+      let nBasis, nFactor;
+      if (h3Content <= 15) { nBasis = 'phase'; nFactor = 1.0; }
+      else if (h3Content <= 33) { nBasis = 'phase'; nFactor = 0.86; }
+      else if (h3Content <= 45) { nBasis = 'neutral'; nFactor = 0.86; }
+      else { nBasis = 'neutral'; nFactor = 1.0; }
+      const IN_E = 3 * h3Content / 100 * phaseRms;
+      const sizingI = (nBasis === 'phase' ? phaseRms : IN_E) / nFactor;
 
+      // K-factor (UL 1561 / IEEE C57.110 FHL) and IEC factor-K (BS 7821 / IEC 61378-1, e, q=1.7)
+      const comp = [[1, 1]].concat(ORDERS.map(h => [h, harmonicI[h] / fundamentalI]));
+      const sumI2 = comp.reduce((a, c) => a + c[1] ** 2, 0);
+      const sumI2h2 = comp.reduce((a, c) => a + c[1] ** 2 * c[0] ** 2, 0);
+      const K = sumI2h2 / sumI2; // = FHL
+      const ImaxPu = Math.sqrt((1 + pecR) / (1 + K * pecR));
+      const q = 1.7, e = pecR;
+      const factorK = Math.sqrt(1 + e / (1 + e) * (1 / sumI2) * ORDERS.reduce((a, h) => a + h ** q * (harmonicI[h] / fundamentalI) ** 2, 0));
+      const kStd = [1, 4, 9, 13, 20, 30, 40, 50].find(k => k >= K) || '>50';
+
+      // PFC parallel resonance: hr = sqrt(Ssc / Qc)
+      const detune = parseFloat(document.getElementById('pfcDetune').value);
+      let hr = null, resMsg = '';
+      if (kvar > 0) {
+        hr = Math.sqrt(Ssc / (kvar * 1000));
+        const sig = ORDERS.filter(h => pct(h) >= 1);
+        const near = sig.filter(h => Math.abs(hr - h) / h <= 0.1);
+        const tune = detune ? 1 / Math.sqrt(detune / 100) : null;
+        if (detune) {
+          const below = sig.filter(h => h <= tune * 1.05);
+          resMsg = below.length
+            ? `<div class="fail-box"><strong>&#9888; ${detune}% detuning (tuned to h = ${tune.toFixed(2)}) is above significant harmonic(s) ${below.map(h=>'H'+h).join(', ')}.</strong> Use 14% (h = 2.67) where H3 is significant.</div>`
+            : `<div class="pass-box"><strong>&#10003; ${detune}% detuned bank (tuned h = ${tune.toFixed(2)})</strong> is below all significant harmonics; it is inductive above ${(tune*50).toFixed(0)} Hz so plain parallel resonance at h &asymp; ${hr.toFixed(2)} is suppressed.</div>`;
+        } else if (near.length) {
+          resMsg = `<div class="fail-box"><strong>&#9888; PFC resonance risk:</strong> parallel resonance at h = ${hr.toFixed(2)} (${(hr*50).toFixed(0)} Hz) is within &plusmn;10% of ${near.map(h=>'H'+h).join(', ')}. Fit a detuning reactor: <strong>7%</strong> (fr &asymp; 189 Hz) for typical VSD/5th-dominant spectra, or <strong>${pct(3) >= 5 ? '14% (recommended here - H3 is ' + pct(3).toFixed(1) + '%)' : '14%'}</strong> (fr &asymp; 134 Hz) where 3rd harmonic is significant. Note capacitor voltage rise with detuning (rate caps &ge; 480&ndash;525 V).</div>`;
+        } else {
+          resMsg = `<div class="warn-box"><strong>PFC resonance at h = ${hr.toFixed(2)} (${(hr*50).toFixed(0)} Hz)</strong> &mdash; not within &plusmn;10% of a significant harmonic at full kvar, but resonance moves as stages switch (h &prop; 1/&radic;kvar). Detuned PFC is still recommended with ${nlPct.toFixed(0)}% non-linear load.</div>`;
+        }
+      }
+
+      // Active harmonic filter: compensation current to reduce THD-I to target
+      const tgtI = tgt / 100 * fundamentalI;
+      const ahf = Ihrms > tgtI ? Math.sqrt(Ihrms ** 2 - tgtI ** 2) : 0;
+      const ahfSize = ahf * 1.2;
+      const ahfFrame = ahf > 0 ? ([30, 60, 100, 150, 200, 300, 400, 500, 600].find(a => a >= ahfSize) || Math.ceil(ahfSize / 100) * 100) : 0;
+
+      // Results
       document.getElementById('resTHDI').textContent = thdi.toFixed(1) + '%';
-      document.getElementById('resTHDV').textContent = thdv.toFixed(1) + '%';
+      document.getElementById('resTHDV').textContent = thdv.toFixed(2) + '%';
+      document.getElementById('resTDD').textContent = tdd.toFixed(1) + '%';
       document.getElementById('resNL').textContent = nlPct.toFixed(0) + '%';
-      document.getElementById('resNeutral').textContent = neutralMult.toFixed(2) + '&times;';
+      document.getElementById('resNeutral').textContent = neutralMult.toFixed(2) + '×';
+      document.getElementById('resK').textContent = K.toFixed(1) + ' (K-' + kStd + ')';
+      document.getElementById('resHr').textContent = hr ? 'h = ' + hr.toFixed(2) : 'No PFC';
+      document.getElementById('resAHF').textContent = ahf > 0 ? ahf.toFixed(0) + ' A' : 'Not required';
 
-      // Bar chart
       const chart = document.getElementById('barChart');
       chart.innerHTML = '';
-      const maxVal = Math.max(...orders.map(h => (harmonicI[h]/fundamentalI*100)), 30);
-      let specHtml = '<table class="ref-table"><thead><tr><th>Harmonic</th><th>Estimated %</th><th>AS/NZS 61000.3.12 Limit %</th><th>Status</th></tr></thead><tbody>';
-
-      orders.forEach(h => {
-        const pct = harmonicI[h] / fundamentalI * 100;
-        const lim = limits[h] || 999;
-        const over = pct > lim;
-        const barH = Math.max(2, (pct / maxVal) * 180);
+      const maxVal = Math.max(...ORDERS.map(pct), 30);
+      let specHtml = '<table class="ref-table"><thead><tr><th>Harmonic</th><th>I<sub>h</sub> (A)</th><th>% of I<sub>1</sub></th><th>61000.3.12 ref. %</th><th>IEEE 519 % of I<sub>L</sub> (limit)</th><th>V<sub>h</sub> %</th><th>Status</th></tr></thead><tbody>';
+      let anyOver = false;
+      ORDERS.forEach(h => {
+        const p = pct(h), lim = limits[h], pIL = harmonicI[h] / IL * 100;
+        const lieee = ieeeLim(ieee, h) * (h % 2 === 0 ? 0.25 : 1);
+        const over = (lim !== undefined && p > lim) || pIL > lieee;
+        anyOver = anyOver || over;
         const col = document.createElement('div');
         col.className = 'bar-col';
-        col.innerHTML = `<div class="bar-value">${pct.toFixed(1)}%</div><div class="bar ${over?'over':''}" style="height:${barH}px;"></div><div class="bar-label">H${h}</div>`;
+        col.innerHTML = `<div class="bar-value">${p.toFixed(1)}%</div><div class="bar ${over?'over':''}" style="height:${Math.max(2, p / maxVal * 180)}px;"></div><div class="bar-label">H${h}</div>`;
         chart.appendChild(col);
-        specHtml += `<tr><td>H${h} (${h*50} Hz)</td><td>${pct.toFixed(1)}%</td><td>${lim}%</td><td style="color:${over?'#c62828':'#2e7d32'};font-weight:bold;">${over?'&#9888; EXCEEDS':'&#10003; OK'}</td></tr>`;
+        specHtml += `<tr><td>H${h} (${h*50} Hz)</td><td>${harmonicI[h].toFixed(1)}</td><td>${p.toFixed(1)}%</td><td>${lim !== undefined ? lim + '%' : '&mdash;'}</td><td>${pIL.toFixed(1)}% (${lieee}%)</td><td>${vh[h].toFixed(2)}%</td><td style="color:${over?'#c62828':'#2e7d32'};font-weight:bold;">${over?'&#9888; EXCEEDS':'&#10003; OK'}</td></tr>`;
       });
-      specHtml += `<tr><td><strong>THD-I</strong></td><td><strong>${thdi.toFixed(1)}%</strong></td><td><strong>${limits.thd}%</strong></td><td style="color:${thdi>limits.thd?'#c62828':'#2e7d32'};font-weight:bold;">${thdi>limits.thd?'&#9888; EXCEEDS':'&#10003; OK'}</td></tr>`;
+      const thdvOver = thdv > 8, tddOver = tdd > ieee.tdd, thdiOver = thdi > limits.thd;
+      anyOver = anyOver || thdvOver || tddOver || thdiOver;
+      specHtml += `<tr><td><strong>THD-I</strong></td><td>${Ihrms.toFixed(1)}</td><td><strong>${thdi.toFixed(1)}%</strong></td><td>${limits.thd}%</td><td>TDD ${tdd.toFixed(1)}% (${ieee.tdd}%)</td><td><strong>THD-V ${thdv.toFixed(2)}%</strong> (8%)</td><td style="color:${(thdiOver||tddOver||thdvOver)?'#c62828':'#2e7d32'};font-weight:bold;">${(thdiOver||tddOver||thdvOver)?'&#9888; EXCEEDS':'&#10003; OK'}</td></tr>`;
       specHtml += '</tbody></table>';
+      specHtml += `<p style="font-size:0.85em;">I<sub>1</sub> = ${fundamentalI.toFixed(0)} A/phase; I<sub>L</sub> = ${IL} A; X<sub>sc</sub> = ${(Xsc*1000).toFixed(2)} m&Omega;; S<sub>sc</sub> = ${(Ssc/1e6).toFixed(1)} MVA; I<sub>sc</sub>/I<sub>L</sub> = ${ratio.toFixed(0)}. AS/NZS 61000.3.12 values are <em>equipment</em> emission limits (Rsce = 33), shown for reference only; at the PCC use the distributor's limits or IEEE 519-2014 Table 2 (TDD). THD-V reference 8% per AS/NZS 61000.2.2 compatibility level / typical distributor limit.</p>`;
       document.getElementById('spectrumTable').innerHTML = specHtml;
 
-      // Verdict
-      const anyOver = orders.some(h => (harmonicI[h]/fundamentalI*100) > limits[h]) || thdi > limits.thd;
       const verd = document.getElementById('verdict');
+      verd.innerHTML = anyOver
+        ? `<div class="fail-box"><strong>&#9888; Harmonic limits exceeded.</strong> Mitigation measures are recommended. See below.</div>`
+        : `<div class="pass-box"><strong>&#10003; Estimated harmonic levels within reference limits.</strong> No active mitigation required; maintain monitoring at commissioning.</div>`;
+
+      const pfcCompHtml = kvar > 0 ? `<h3 style="margin-top:20px;">PFC Resonance Check</h3><p>h<sub>r</sub> = &radic;(S<sub>sc</sub> / Q<sub>c</sub>) = &radic;(${(Ssc/1e3).toFixed(0)} kVA / ${kvar} kvar) = <strong>${hr.toFixed(2)}</strong> (${(hr*50).toFixed(0)} Hz).</p>${resMsg}` : '';
+      document.getElementById('extraChecks').innerHTML = `<div class="calc-section" style="margin-top:24px;">
+        <h3>Neutral &amp; Phase Conductor Sizing (IEC 60364-5-52 Annex E / AS/NZS 3008.1.1)</h3>
+        <p>Phase RMS current = ${phaseRms.toFixed(0)} A; 3rd harmonic content = <strong>${h3Content.toFixed(1)}%</strong>; neutral current (3&times;I<sub>3</sub>) = ${IN_E.toFixed(0)} A (all triplens: ${neutralI.toFixed(0)} A).</p>
+        <table class="ref-table"><thead><tr><th>3rd harmonic content</th><th>Size on</th><th>Reduction factor</th></tr></thead><tbody>
+        ${[['0&ndash;15%','Phase current',1.0,h3Content<=15],['15&ndash;33%','Phase current',0.86,h3Content>15&&h3Content<=33],['33&ndash;45%','Neutral current',0.86,h3Content>33&&h3Content<=45],['&gt;45%','Neutral current',1.0,h3Content>45]].map(r=>`<tr${r[3]?' style="font-weight:bold;background:rgba(255,193,7,0.15)"':''}><td>${r[0]}</td><td>${r[1]}</td><td>${r[2].toFixed(2)}</td></tr>`).join('')}
+        </tbody></table>
+        <p><strong>Recommendation:</strong> size the 4-core cable (equal phase/neutral CSA) for a tabulated rating &ge; <strong>${sizingI.toFixed(0)} A</strong> (= ${(nBasis==='phase'?phaseRms:IN_E).toFixed(0)} A ${nBasis} current &divide; ${nFactor.toFixed(2)}), before other installation derating factors. ${nBasis==='neutral'?'The neutral is the governing conductor &mdash; do not use a reduced neutral.':''} <a href="cablesizing.html">Open Cable Sizing tool &rarr;</a></p>
+        <h3 style="margin-top:20px;">Transformer K-factor &amp; Derating</h3>
+        <p>K-factor (UL 1561, = F<sub>HL</sub> per IEEE C57.110) = &Sigma;(I<sub>h</sub>/I<sub>1</sub>)&sup2;h&sup2; / &Sigma;(I<sub>h</sub>/I<sub>1</sub>)&sup2; = <strong>${K.toFixed(2)}</strong> &rarr; specify a <strong>K-${kStd}</strong> rated transformer if a K-rated unit is used.</p>
+        <p>IEEE C57.110 derating of a standard transformer (P<sub>EC-R</sub> = ${pecR} pu): I<sub>max</sub> = &radic;[(1+P<sub>EC-R</sub>)/(1+F<sub>HL</sub>&middot;P<sub>EC-R</sub>)] = <strong>${(ImaxPu*100).toFixed(1)}%</strong> of rated current.<br>IEC 61378-1 / BS 7821 factor K (e = ${e}, q = ${q}) = <strong>${factorK.toFixed(3)}</strong> &rarr; derate to ${(100/factorK).toFixed(1)}%.</p>
+        <p style="font-size:0.85em;">P<sub>EC-R</sub> is a generic typical value &mdash; obtain the actual eddy-loss ratio from the transformer test report. Spectrum truncated at H25.</p>
+        ${pfcCompHtml}
+        <h3 style="margin-top:20px;">Active Harmonic Filter Sizing (estimate)</h3>
+        <p>Compensation current to reduce THD-I from ${thdi.toFixed(1)}% to ${tgt}%: I<sub>AHF</sub> = &radic;(I<sub>h,rms</sub>&sup2; &minus; (THD<sub>target</sub>&middot;I<sub>1</sub>)&sup2;) = <strong>${ahf.toFixed(0)} A</strong> per phase.
+        ${ahf > 0 ? `With 20% margin: ${ahfSize.toFixed(0)} A &rarr; typical frame ${ahfFrame} A (generic increments; confirm with supplier). Resulting TDD &asymp; ${(tgtI/IL*100).toFixed(1)}% of I<sub>L</sub>.` : 'Target already met &mdash; no active filter required for THD-I.'}
+        ${neutralI > 0 && ahf > 0 ? ' Select a 4-wire AHF if triplen/neutral current reduction is also required.' : ''}</p>
+      </div>`;
+
+      const mit = document.getElementById('mitigation');
       if (anyOver) {
-        verd.innerHTML = `<div class="fail-box"><strong>&#9888; Harmonic limits exceeded.</strong> Mitigation measures are recommended. See below.</div>`;
-        const mit = document.getElementById('mitigation');
         mit.style.display = 'block';
         mit.innerHTML = `<strong>Recommended Mitigation:</strong><ul>
-          <li>Install <strong>active harmonic filters</strong> at MSB (most effective for mixed harmonics)</li>
+          <li>Install <strong>active harmonic filters</strong> at MSB (~${ahfFrame || '&mdash;'} A estimated above)</li>
           <li>Use <strong>18-pulse or AFE (Active Front End) VSDs</strong> for large motors</li>
-          <li>Specify LED drivers with <strong>THD-I < 10%</strong> (Class C compliant per AS/NZS 61000.3.2)</li>
-          <li>Use <strong>detuned PFC</strong> to avoid resonance (see PFC Sizing tool)</li>
-          <li>Oversize <strong>neutral conductors</strong> &mdash; size for ${neutralMult.toFixed(2)}&times; phase current due to triplen harmonics</li>
-          <li>Consider <strong>K-rated transformers</strong> or derating standard transformers</li>
-          </ul><em>Refer to AS/NZS 61000.3.2 (&#8804;16A equipment), AS/NZS 61000.3.12 (>16A), and distributor harmonic policies.</em>`;
-      } else {
-        verd.innerHTML = `<div class="pass-box"><strong>&#10003; Estimated harmonic levels within AS/NZS 61000.3.12 limits.</strong> No active mitigation required; maintain monitoring at commissioning.</div>`;
-        document.getElementById('mitigation').style.display = 'none';
-      }
+          <li>Specify LED drivers with <strong>THD-I &lt; 10%</strong> (Class C compliant per AS/NZS 61000.3.2)</li>
+          <li>Use <strong>detuned PFC</strong> to avoid resonance (see <a href="pfcsizing.html">PFC Sizing tool</a>)</li>
+          <li>Size <strong>neutral conductors</strong> per the Annex E check above (${neutralMult.toFixed(2)}&times; phase current from triplens)</li>
+          <li>Consider a <strong>K-${kStd} transformer</strong> or derate a standard transformer to ${(ImaxPu*100).toFixed(0)}%</li>
+          </ul><em>Refer to AS/NZS 61000.3.2 (&#8804;16A equipment), AS/NZS 61000.3.12 (&gt;16A), IEEE 519 and distributor harmonic policies.</em>`;
+      } else mit.style.display = 'none';
+
+      lastRows = [
+        ['THD-I (%)', thdi.toFixed(1)], ['THD-V (%)', thdv.toFixed(2)], ['TDD (%)', tdd.toFixed(1)], ['Isc/IL', ratio.toFixed(0)],
+        ['Non-linear Load (%)', nlPct.toFixed(0)], ['Neutral Multiplier', neutralMult.toFixed(2)], ['3rd harmonic content (%)', h3Content.toFixed(1)],
+        ['Cable sizing current (A)', sizingI.toFixed(0) + ' (' + nBasis + ' basis, factor ' + nFactor + ')'], ['K-factor', K.toFixed(2)],
+        ['IEEE C57.110 Imax (%)', (ImaxPu*100).toFixed(1)], ['IEC factor K', factorK.toFixed(3)], ['PFC resonance order', hr ? hr.toFixed(2) : 'n/a'],
+        ['Active filter current (A)', ahf.toFixed(0)],
+      ].concat(ORDERS.map(h => ['H' + h + ' (% I1 / A / Vh%)', pct(h).toFixed(1) + ' / ' + harmonicI[h].toFixed(1) + ' / ' + vh[h].toFixed(2)]));
       document.getElementById('resultSection').style.display = 'block';
     }
+    loadSpectra(); renderEditor();
+    window.addEventListener('load', srcModeChange);
   </script>
   <script src="omni-utils.js"></script></body>
 </html>

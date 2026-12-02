@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PFC Sizing - OMNI</title>
   <link rel="stylesheet" href="style.css" />
+  <style>.main-content .input-group{min-width:0}.main-content .input-group input,.main-content .input-group select{max-width:100%;box-sizing:border-box}</style>
 </head>
 <body>
   <div class="top-tabs"></div>
@@ -21,21 +22,55 @@
       </div>
       <div class="input-row three">
         <div class="input-group"><label for="voltage">Supply Voltage (V L-L)</label><select id="voltage"><option value="400" selected>400 V</option><option value="415">415 V</option><option value="690">690 V</option><option value="11000">11 kV</option></select></div>
-        <div class="input-group"><label for="freq">Frequency (Hz)</label><input type="number" id="freq" value="50" readonly /></div>
+        <div class="input-group"><label for="freq">Frequency (Hz)</label><select id="freq"><option value="50" selected>50 Hz</option><option value="60">60 Hz</option></select></div>
         <div class="input-group"><label for="txKVA">Supply Transformer (kVA)</label><input type="number" id="txKVA" value="1000" min="50" /><span style="font-size:0.8em;color:var(--text-secondary);">For resonance check</span></div>
       </div>
       <div class="input-row three">
         <div class="input-group"><label for="txZ">Transformer Impedance (%)</label><input type="number" id="txZ" value="5" min="1" max="15" step="0.5" /></div>
+        <div class="input-group"><label for="netMVA">Upstream Network Fault Level (MVA)</label><input type="number" id="netMVA" value="250" min="0" step="10" /><span style="font-size:0.8em;color:var(--text-secondary);">At transformer HV terminals; 0 = infinite bus</span></div>
         <div class="input-group"><label for="harmPresent">Significant Harmonics Present?</label>
           <select id="harmPresent"><option value="no">No &mdash; mostly linear loads</option><option value="low">Low &mdash; some VFDs/LEDs (<20% non-linear)</option><option value="high" selected>High &mdash; many VFDs/LEDs (>20% non-linear)</option></select>
         </div>
+      </div>
+      <div class="input-row three">
         <div class="input-group"><label for="stepMode">Switching Type</label>
           <select id="stepMode"><option value="auto" selected>Automatic stepped</option><option value="fixed">Fixed bank</option></select>
         </div>
+        <div class="input-group"><label for="nSteps">Number of Steps (auto)</label><input type="number" id="nSteps" value="6" min="1" max="16" step="1" /></div>
+        <div class="input-group"><label for="detuneSel">Detuning Factor p</label>
+          <select id="detuneSel"><option value="auto" selected>Auto (from resonance check)</option><option value="0">None (plain capacitors)</option><option value="0.0567">5.67% (f&#8320;&times;4.2)</option><option value="0.07">7% (f&#8320;&times;3.78)</option><option value="0.14">14% (f&#8320;&times;2.67)</option></select>
+        </div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="sizeFrom">Size kVAr From</label>
+          <select id="sizeFrom"><option value="manual" selected>Load / PF inputs above</option><option value="p95">Interval data &mdash; 95th percentile</option><option value="peak">Interval data &mdash; peak</option></select>
+        </div>
+        <div class="input-group"><label for="capUrOverride">Capacitor Rated Voltage Override (V)</label><input type="number" id="capUrOverride" placeholder="auto" min="0" /><span style="font-size:0.8em;color:var(--text-secondary);">Blank = auto-select generic rating</span></div>
+        <div class="input-group"><label for="feederK">Feeder Current Factor</label><input type="number" id="feederK" value="1.43" min="1.3" max="1.6" step="0.01" /><span style="font-size:0.8em;color:var(--text-secondary);">1.3 &times; In &times; 1.1 capacitance tolerance</span></div>
       </div>
       <button class="calc-button" onclick="calculate()">Calculate PFC</button>
       <button class="btn-export" onclick="exportPFCResult()">Export PFC Result as CSV</button>
     </div>
+
+    <div class="calc-section">
+      <h2>Tariff &amp; Payback</h2>
+      <div class="info-box">Demand tariffs charge on the monthly peak kVA. Savings = kVA reduction &times; demand rate &times; 12. Check your network tariff schedule &mdash; some tariffs bill on kW (no PFC saving) or apply a minimum chargeable demand.</div>
+      <div class="input-row three">
+        <div class="input-group"><label for="tariffKVA">Demand Charge ($/kVA/month)</label><input type="number" id="tariffKVA" value="12" min="0" step="0.5" /></div>
+        <div class="input-group"><label for="bankCost">Installed Bank Cost ($)</label><input type="number" id="bankCost" placeholder="auto estimate" min="0" step="500" /><span style="font-size:0.8em;color:var(--text-secondary);">Blank = rate below &times; installed kVAr</span></div>
+        <div class="input-group"><label for="costPerKVAr">Typical Cost ($/kVAr, if no quote)</label><input type="number" id="costPerKVAr" value="60" min="0" step="5" /><span style="font-size:0.8em;color:var(--text-secondary);">Generic placeholder &mdash; use a real quote</span></div>
+      </div>
+    </div>
+
+    <div class="calc-section">
+      <h2>Interval Data Import (optional)</h2>
+      <div class="info-box">Load a meter interval CSV with a header row containing <strong>kW</strong> and <strong>kVAr</strong> columns (or kW and <strong>PF</strong>, or kW and <strong>kVA</strong>). Each row's required kVAr = Q &minus; P&middot;tan(acos(target PF)). Then set <em>Size kVAr From</em> to P95 or peak. Data stays in your browser.</div>
+      <div class="input-row">
+        <div class="input-group"><label for="csvFile">Meter CSV</label><input type="file" accept=".csv,text/csv,text/plain" onchange="importInterval(this)" /></div>
+      </div>
+      <div id="intervalSummary" class="info-box" style="display:none;margin-top:12px;"></div>
+    </div>
+
     <div id="resultSection" style="display:none;">
       <div class="result-box">
         <h3>PFC Sizing Results</h3>
@@ -44,101 +79,355 @@
           <div class="result-item"><div class="result-label">Existing kVAr (reactive)</div><div class="result-value" id="resExistKVAr">&mdash;</div></div>
           <div class="result-item"><div class="result-label">New kVA (corrected)</div><div class="result-value" id="resNewKVA">&mdash;</div></div>
           <div class="result-item"><div class="result-label">kVA Reduction</div><div class="result-value" id="resReduction">&mdash;</div></div>
-          <div class="result-item"><div class="result-label">Resonant Harmonic Order</div><div class="result-value" id="resResonant">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Resonant Harmonic Order (full bank)</div><div class="result-value" id="resResonant">&mdash;</div></div>
           <div class="result-item"><div class="result-label">Detuned Reactor Needed</div><div class="result-value" id="resDetuned">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Annual Demand Saving</div><div class="result-value" id="resSaving">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Simple Payback</div><div class="result-value" id="resPayback">&mdash;</div></div>
         </div>
       </div>
       <div id="details" class="info-box" style="margin-top:16px;"></div>
       <div id="resonanceNote" class="warn-box" style="margin-top:16px;display:none;"></div>
+      <div class="calc-section" style="margin-top:16px;">
+        <h2>Resonance vs Steps Switched In</h2>
+        <p style="font-size:0.9em;color:var(--text-secondary);">Parallel resonance order h<sub>r</sub> = &#8730;(S<sub>sc</sub> / Q<sub>c</sub>) for each number of steps in service, with S<sub>sc</sub> combining transformer and upstream network impedance (IEC 61642 / IEEE 1531 method). Red points lie within &plusmn;0.5 of a characteristic harmonic. For detuned banks the series tuning order (dashed) is shown; the bank is inductive above it so parallel resonance with characteristic harmonics is avoided.</p>
+        <div id="resChart" style="width:100%;overflow:hidden;"></div>
+        <div id="resTable" style="overflow-x:auto;margin-top:8px;"></div>
+      </div>
+      <div class="calc-section">
+        <h2>Detuned Capacitor Voltage &amp; Rating</h2>
+        <div id="detuneDetails"></div>
+      </div>
+      <div class="calc-section">
+        <h2>Bank Feeder &amp; Protection</h2>
+        <div id="feederDetails"></div>
+      </div>
     </div>
   </div>
   <script>
+    let lastResult = null;
+    let intervalData = null; // [{p,q}]
+
+    function fmt(n, d) { return isFinite(n) ? n.toFixed(d || 0) : '—'; }
+    function money(n) { return isFinite(n) ? '$' + Math.round(n).toLocaleString('en-AU') : '—'; }
 
     function exportPFCResult() {
-      var rb = document.getElementById('resKVAr');
-      if (!rb || rb.textContent === '\u2014') { OmniToast.show('Calculate first', 'warn'); return; }
-      OmniExport.toCSV(['Parameter','Value'],[
-        ['Required kVAr', document.getElementById('resKVAr').textContent],
-        ['Existing kVAr', document.getElementById('resExistKVAr').textContent],
-        ['New kVA', document.getElementById('resNewKVA').textContent],
-        ['kVA Reduction', document.getElementById('resReduction').textContent],
-        ['Resonant Harmonic', document.getElementById('resResonant').textContent],
-        ['Detuned Reactor', document.getElementById('resDetuned').textContent]
-      ], 'pfc-sizing');
+      if (!lastResult) { OmniToast.show('Calculate first', 'warn'); return; }
+      OmniExport.toCSV(['Parameter','Value'], lastResult.rows, 'pfc-sizing');
     }
+
+    function clearResult() {
+      lastResult = null;
+      document.getElementById('resultSection').style.display = 'none';
+    }
+
+    // ---------- Interval import ----------
+    function parseCSVLine(line) {
+      const out = []; let cur = '', q = false;
+      for (let i = 0; i < line.length; i++) {
+        const c = line[i];
+        if (c === '"') { q = !q; continue; }
+        if ((c === ',' || c === ';' || c === '\t') && !q) { out.push(cur.trim()); cur = ''; } else cur += c;
+      }
+      out.push(cur.trim());
+      return out;
+    }
+    function importInterval(input) {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try { loadIntervalText(String(r.result)); }
+        catch (e) { intervalData = null; OmniToast.show('CSV import failed: ' + e.message, 'warn'); }
+      };
+      r.readAsText(f);
+      input.value = ''; // keep file input empty so form save/load never tries to restore a file path
+    }
+    function loadIntervalText(text) {
+      const lines = text.split(/\r?\n/).filter(l => l.trim());
+      let hi = -1, cols = null;
+      for (let i = 0; i < Math.min(lines.length, 20); i++) {
+        const c = parseCSVLine(lines[i]).map(x => x.toLowerCase().replace(/[^a-z0-9]/g, ''));
+        if (c.some(x => x === 'kw' || x.startsWith('kw') && !x.startsWith('kwh'))) { hi = i; cols = c; break; }
+      }
+      if (hi < 0) throw new Error('no header row with a kW column');
+      const find = pred => cols.findIndex(pred);
+      const iP = find(x => /^kw(?!h)/.test(x));
+      const iQ = find(x => /^kvar(?!h)/.test(x));
+      const iS = find(x => /^kva(?!r|h)/.test(x));
+      const iPF = find(x => x === 'pf' || x.startsWith('powerfactor'));
+      if (iQ < 0 && iS < 0 && iPF < 0) throw new Error('need a kVAr, kVA or PF column');
+      const data = [];
+      for (let i = hi + 1; i < lines.length; i++) {
+        const c = parseCSVLine(lines[i]);
+        const p = parseFloat(c[iP]);
+        if (!isFinite(p)) continue;
+        let q;
+        if (iQ >= 0) q = parseFloat(c[iQ]);
+        else if (iS >= 0) { const s = parseFloat(c[iS]); q = Math.sqrt(Math.max(0, s * s - p * p)); }
+        else { const pf = Math.abs(parseFloat(c[iPF])); q = pf > 0 && pf <= 1 ? p * Math.tan(Math.acos(pf)) : NaN; }
+        if (isFinite(q)) data.push({ p, q });
+      }
+      if (data.length < 4) throw new Error('fewer than 4 valid rows');
+      intervalData = data;
+      OmniToast.show('Imported ' + data.length + ' intervals');
+      showIntervalSummary();
+    }
+    function percentile(arr, pc) {
+      const a = arr.slice().sort((x, y) => x - y);
+      const idx = (a.length - 1) * pc;
+      const lo = Math.floor(idx), hi = Math.ceil(idx);
+      return a[lo] + (a[hi] - a[lo]) * (idx - lo);
+    }
+    function intervalStats(pf2) {
+      if (!intervalData) return null;
+      const t2 = Math.tan(Math.acos(pf2));
+      const need = intervalData.map(d => d.q - d.p * t2);
+      const kvas = intervalData.map(d => Math.hypot(d.p, d.q));
+      const pos = need.filter(x => x > 0);
+      let iPk = 0; kvas.forEach((v, i) => { if (v > kvas[iPk]) iPk = i; });
+      const pk = intervalData[iPk];
+      return {
+        n: intervalData.length,
+        peak: Math.max(...need), p95: percentile(need, 0.95),
+        p10pos: pos.length ? percentile(pos, 0.10) : 0,
+        pkKVA: kvas[iPk], pkP: pk.p, pkQ: pk.q,
+        avgPF: (() => { const P = intervalData.reduce((a, d) => a + d.p, 0), Q = intervalData.reduce((a, d) => a + d.q, 0); return P / Math.hypot(P, Q); })()
+      };
+    }
+    function showIntervalSummary() {
+      const pf2 = parseFloat(document.getElementById('targetPF').value) || 0.95;
+      const st = intervalStats(pf2);
+      const el = document.getElementById('intervalSummary');
+      if (!st) { el.style.display = 'none'; return; }
+      el.style.display = 'block';
+      el.innerHTML = `<strong>Interval data:</strong> ${st.n} intervals, energy-weighted PF ${st.avgPF.toFixed(3)}<br>
+        &#8226; Peak kVA interval: ${fmt(st.pkKVA)} kVA (${fmt(st.pkP)} kW, ${fmt(st.pkQ)} kVAr)<br>
+        &#8226; Required kVAr to reach PF ${pf2}: peak <strong>${fmt(st.peak)}</strong>, 95th percentile <strong>${fmt(st.p95)}</strong><br>
+        &#8226; Low-load requirement (10th percentile of positive need): ${fmt(st.p10pos)} kVAr &mdash; smallest step should not exceed this to avoid leading PF at light load.`;
+    }
+
+    // ---------- Chart ----------
+    function drawChart(points, tuneOrder) {
+      const W = 600, H = 300, L = 44, R = 12, T = 14, B = 40;
+      const n = points.length;
+      const ymax = Math.min(30, Math.max(15, Math.ceil(Math.max(...points.map(p => p.hr)) + 1)));
+      const x = i => L + (n === 1 ? (W - L - R) / 2 : (i - 1) * (W - L - R) / (n - 1));
+      const y = v => T + (H - T - B) * (1 - Math.min(v, ymax) / ymax);
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Resonance order versus steps in service" style="max-width:${W}px;display:block;font-size:11px;">`;
+      svg += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="none" stroke="var(--border-input)"/>`;
+      for (let v = 0; v <= ymax; v += 5) svg += `<text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" fill="currentColor">${v}</text>`;
+      [3, 5, 7, 11, 13].filter(h => h <= ymax).forEach(h => {
+        svg += `<rect x="${L}" y="${y(h + 0.5)}" width="${W - L - R}" height="${y(h - 0.5) - y(h + 0.5)}" fill="rgba(239,68,68,0.10)"/>`;
+        svg += `<line x1="${L}" x2="${W - R}" y1="${y(h)}" y2="${y(h)}" stroke="#ef4444" stroke-width="1"/>`;
+        svg += `<text x="${W - R - 4}" y="${y(h) - 3}" text-anchor="end" fill="#ef4444">h${h}</text>`;
+      });
+      if (tuneOrder) svg += `<line x1="${L}" x2="${W - R}" y1="${y(tuneOrder)}" y2="${y(tuneOrder)}" stroke="var(--accent)" stroke-dasharray="6 4"/><text x="${L + 4}" y="${y(tuneOrder) - 4}" fill="var(--accent)">tuning ${tuneOrder.toFixed(2)}</text>`;
+      svg += `<polyline fill="none" stroke="currentColor" stroke-width="1.5" points="${points.map(p => x(p.k) + ',' + y(p.hr)).join(' ')}"/>`;
+      points.forEach(p => {
+        svg += `<circle cx="${x(p.k)}" cy="${y(p.hr)}" r="5" fill="${p.danger ? '#ef4444' : '#22c55e'}"><title>${p.k} step(s), ${fmt(p.q)} kVAr: h=${p.hr.toFixed(2)}</title></circle>`;
+        svg += `<text x="${x(p.k)}" y="${H - B + 16}" text-anchor="middle" fill="currentColor">${p.k}</text>`;
+      });
+      svg += `<text x="${(L + W - R) / 2}" y="${H - 6}" text-anchor="middle" fill="currentColor">Steps in service</text>`;
+      svg += `<text x="12" y="${(T + H - B) / 2}" transform="rotate(-90 12 ${(T + H - B) / 2})" text-anchor="middle" fill="currentColor">Order h</text></svg>`;
+      document.getElementById('resChart').innerHTML = svg;
+    }
+
+    // ---------- Main ----------
     function calculate() {
       const kw = parseFloat(document.getElementById('loadKW').value);
       const pf1 = parseFloat(document.getElementById('existPF').value);
       const pf2 = parseFloat(document.getElementById('targetPF').value);
       const txKVA = parseFloat(document.getElementById('txKVA').value);
       const txZ = parseFloat(document.getElementById('txZ').value);
+      const netMVA = parseFloat(document.getElementById('netMVA').value) || 0;
       const harmonic = document.getElementById('harmPresent').value;
       const stepped = document.getElementById('stepMode').value;
+      const nStepsIn = parseInt(document.getElementById('nSteps').value, 10);
+      const vLL = parseFloat(document.getElementById('voltage').value);
+      const f0 = parseFloat(document.getElementById('freq').value) || 50;
+      const sizeFrom = document.getElementById('sizeFrom').value;
+      const detSel = document.getElementById('detuneSel').value;
+      const urOverride = parseFloat(document.getElementById('capUrOverride').value);
+      const feederK = parseFloat(document.getElementById('feederK').value) || 1.43;
+      const tariff = parseFloat(document.getElementById('tariffKVA').value) || 0;
+      const bankCostIn = parseFloat(document.getElementById('bankCost').value);
+      const costPerKVAr = parseFloat(document.getElementById('costPerKVAr').value) || 0;
 
-      const phi1 = Math.acos(pf1);
-      const phi2 = Math.acos(pf2);
-      const tan1 = Math.tan(phi1);
-      const tan2 = Math.tan(phi2);
+      const fail = msg => { clearResult(); OmniToast.show(msg, 'warn'); };
+      if (!(pf2 > 0 && pf2 <= 1)) return fail('Target PF must be between 0 and 1');
+      if (!(txKVA > 0) || !(txZ > 0)) return fail('Enter a valid transformer kVA and impedance');
+      if (netMVA < 0) return fail('Upstream fault level cannot be negative');
+      if (stepped === 'auto' && !(nStepsIn >= 1 && nStepsIn <= 16)) return fail('Number of steps must be 1 to 16');
 
-      const existKVAr = kw * tan1;
-      const targetKVAr = kw * tan2;
-      const requiredKVAr = existKVAr - targetKVAr;
-
-      const existKVA = kw / pf1;
-      const newKVA = kw / pf2;
-      const reduction = existKVA - newKVA;
-
-      // Resonant harmonic check: hr = &#8730;(SscMVA / QcMVAr)
-      // Ssc = txKVA / (txZ/100), in kVA
-      const sscKVA = txKVA / (txZ / 100);
-      const hr = Math.sqrt(sscKVA / requiredKVAr);
-
-      // Identify nearest harmonic
-      const harmonicOrders = [3, 5, 7, 11, 13];
-      let nearestH = null;
-      for (const h of harmonicOrders) {
-        if (Math.abs(hr - h) < 0.8) { nearestH = h; break; }
+      const st = sizeFrom !== 'manual' ? intervalStats(pf2) : null;
+      if (sizeFrom !== 'manual' && !st) return fail('Import interval data first, or size from load / PF inputs');
+      if (sizeFrom === 'manual') {
+        if (!(kw > 0)) return fail('Enter a load greater than 0 kW');
+        if (!(pf1 > 0 && pf1 <= 1)) return fail('Power factors must be between 0 and 1');
+        if (pf2 <= pf1) return fail('Target PF must be higher than existing PF');
       }
 
-      const needDetuned = nearestH !== null || harmonic === 'high';
-      const detunePct = nearestH && nearestH <= 5 ? '7% (189 Hz)' : nearestH && nearestH <= 7 ? '5.67% (210 Hz)' : '7% (189 Hz)';
+      // Operating point: manual inputs, or the peak-kVA interval (for demand/kVA figures)
+      const P = st ? st.pkP : kw;
+      const Q1 = st ? st.pkQ : kw * Math.tan(Math.acos(pf1));
+      const pfOp = P / Math.hypot(P, Q1);
+      const targetKVAr = P * Math.tan(Math.acos(pf2));
+      const requiredKVAr = st ? (sizeFrom === 'p95' ? st.p95 : st.peak) : Q1 - targetKVAr;
+      if (!(requiredKVAr > 0)) return fail('No correction required at this target PF');
+
+      const existKVA = Math.hypot(P, Q1);
 
       // Suggested step sizes
-      const stepSize = requiredKVAr / (stepped === 'auto' ? 6 : 1);
-      const stdSteps = [5, 10, 12.5, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200];
-      let selectedStep = stepSize;
+      const nSteps = stepped === 'auto' ? nStepsIn : 1;
+      const stepSize = requiredKVAr / nSteps;
+      const stdSteps = [2.5, 5, 7.5, 10, 12.5, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500];
+      let selectedStep = Math.ceil(stepSize);
       for (const s of stdSteps) { if (s >= stepSize * 0.8) { selectedStep = s; break; } }
+      const stepsUsed = stepped === 'auto' ? Math.ceil(requiredKVAr / selectedStep) : 1;
+      const installedKVAr = stepped === 'auto' ? stepsUsed * selectedStep : requiredKVAr;
 
+      // Corrected kVA at the operating point with full bank (capped so it does not go leading beyond unity)
+      const Q2 = Math.max(Q1 - Math.min(installedKVAr, requiredKVAr), 0);
+      const newKVA = Math.hypot(P, Q2);
+      const reduction = existKVA - newKVA;
+
+      // Short-circuit power: transformer and upstream network in series (per-unit impedances add)
+      const sscTx = txKVA / (txZ / 100);
+      const sscKVA = netMVA > 0 ? 1 / (1 / sscTx + 1 / (netMVA * 1000)) : sscTx;
+      const hr = Math.sqrt(sscKVA / installedKVAr);
+
+      const harmonicOrders = [3, 5, 7, 11, 13];
+      const band = harmonic === 'no' ? 0.5 : harmonic === 'low' ? 0.8 : 1.0;
+      const stepQs = [];
+      for (let k = 1; k <= stepsUsed; k++) stepQs.push(stepped === 'auto' ? k * selectedStep : installedKVAr);
+      const stepHr = stepQs.map((q, i) => ({ k: i + 1, q, hr: Math.sqrt(sscKVA / q) }));
+      stepHr.forEach(p => { p.near = harmonicOrders.find(h => Math.abs(p.hr - h) < band) || null; p.danger = harmonicOrders.some(h => Math.abs(p.hr - h) < 0.5); });
+      const nearSteps = stepHr.filter(p => p.near);
+      const nearestH = nearSteps.length ? Math.min(...nearSteps.map(p => p.near)) : null;
+
+      // Detuning decision: high harmonics always; low harmonics when any step resonates within band of 5th-13th
+      const needDetuned = harmonic === 'high' || (harmonic === 'low' && nearestH !== null) || (harmonic === 'no' && nearestH !== null);
+      let p = 0;
+      if (detSel === 'auto') p = needDetuned ? (nearestH === 3 ? 0.14 : 0.07) : 0;
+      else p = parseFloat(detSel);
+      const tuneOrder = p > 0 ? 1 / Math.sqrt(p) : null;
+
+      // Detuned capacitor voltage (IEC 60831-1; voltage rise across series reactor)
+      const uc = vLL / (1 - p);
+      const urStd = vLL <= 1000 ? [400, 415, 440, 460, 480, 525, 550, 600, 690, 760, 800, 850] : [];
+      const urAuto = urStd.length ? (urStd.find(u => u >= uc * 1.1) || Math.ceil(uc * 1.1)) : Math.ceil(uc * 1.1);
+      const ur = urOverride > 0 ? urOverride : urAuto;
+      // Effective output of a detuned step: Qeff = Qrated * (U/Ur)^2 / (1-p)
+      const ratingFactor = Math.pow(vLL / ur, 2) / (1 - p);
+      const stepKVAr = stepped === 'auto' ? selectedStep : installedKVAr;
+      const nameplateStep = stepKVAr / ratingFactor;
+      const urLow = ur < uc;
+
+      // Feeder (bank current at rated effective kVAr; IEC 60831-1 cl. 20: 1.3 In, x1.1 capacitance tolerance)
+      const iBank = installedKVAr * 1000 / (Math.sqrt(3) * vLL);
+      const iDesign = iBank * feederK;
+      const stdCB = [16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000];
+      const cb = stdCB.find(a => a >= iDesign) || null;
+      const iStep = stepKVAr * 1000 / (Math.sqrt(3) * vLL);
+
+      // Tariff
+      const bankCost = bankCostIn > 0 ? bankCostIn : installedKVAr * costPerKVAr;
+      const saving = reduction * tariff * 12;
+      const payback = saving > 0 ? bankCost / saving : Infinity;
+
+      const hrTxt = hr.toFixed(1);
       document.getElementById('resKVAr').textContent = requiredKVAr.toFixed(0);
-      document.getElementById('resExistKVAr').textContent = existKVAr.toFixed(0);
+      document.getElementById('resExistKVAr').textContent = Q1.toFixed(0);
       document.getElementById('resNewKVA').textContent = newKVA.toFixed(0);
       document.getElementById('resReduction').textContent = reduction.toFixed(0) + ' kVA';
-      document.getElementById('resResonant').textContent = hr.toFixed(1) + 'th';
-      document.getElementById('resDetuned').textContent = needDetuned ? 'YES' : 'No';
+      document.getElementById('resResonant').textContent = hrTxt;
+      document.getElementById('resDetuned').textContent = p > 0 ? 'YES (' + (p * 100).toFixed(2).replace(/\.?0+$/, '') + '%)' : (needDetuned ? 'Recommended' : 'No');
+      document.getElementById('resSaving').textContent = money(saving);
+      document.getElementById('resPayback').textContent = isFinite(payback) ? payback.toFixed(1) + ' yr' : 'n/a';
 
       document.getElementById('details').innerHTML = `
         <strong>Sizing Summary:</strong><br>
-        &#8226; Existing: ${kw} kW at PF ${pf1} = ${existKVA.toFixed(0)} kVA / ${existKVAr.toFixed(0)} kVAr reactive<br>
-        &#8226; Target: PF ${pf2} = ${newKVA.toFixed(0)} kVA / ${targetKVAr.toFixed(0)} kVAr reactive<br>
-        &#8226; Required PFC: <strong>${requiredKVAr.toFixed(0)} kVAr</strong><br>
-        &#8226; Suggested configuration: ${stepped === 'auto' ? Math.round(requiredKVAr / selectedStep) + ' steps &times; ' + selectedStep + ' kVAr = ' + (Math.round(requiredKVAr / selectedStep) * selectedStep) + ' kVAr' : 'Fixed bank ' + requiredKVAr.toFixed(0) + ' kVAr'}<br>
-        &#8226; Current reduction: ${(existKVA * 1000 / 400 / 1.732).toFixed(0)} A &#8594; ${(newKVA * 1000 / 400 / 1.732).toFixed(0)} A (at 400V, 3-phase)<br>
-        <em>Refer to AS/NZS 61921 for capacitor specifications and PFC installation requirements.</em>
+        &#8226; ${st ? 'Peak-kVA interval' : 'Existing'}: ${fmt(P)} kW at PF ${pfOp.toFixed(3)} = ${existKVA.toFixed(0)} kVA / ${Q1.toFixed(0)} kVAr reactive<br>
+        ${st ? '&#8226; Sized from interval data ' + (sizeFrom === 'p95' ? '95th percentile' : 'peak') + ' requirement (' + st.n + ' intervals)<br>' : ''}
+        &#8226; Target: PF ${pf2} &rarr; ${newKVA.toFixed(0)} kVA / ${targetKVAr.toFixed(0)} kVAr reactive<br>
+        &#8226; Required PFC: <strong>${requiredKVAr.toFixed(0)} kVAr</strong> (effective, at ${vLL} V)<br>
+        &#8226; Suggested configuration: ${stepped === 'auto' ? stepsUsed + ' steps &times; ' + selectedStep + ' kVAr = ' + installedKVAr + ' kVAr' : 'Fixed bank ' + requiredKVAr.toFixed(0) + ' kVAr'}<br>
+        ${st && stepped === 'auto' && st.p10pos > 0 && selectedStep > st.p10pos ? '&#8226; <strong>Step resolution:</strong> step (' + selectedStep + ' kVAr) exceeds light-load need (' + fmt(st.p10pos) + ' kVAr) &mdash; consider more, smaller steps or a split first step.<br>' : ''}
+        &#8226; Current: ${(existKVA * 1000 / vLL / Math.sqrt(3)).toFixed(0)} A &#8594; ${(newKVA * 1000 / vLL / Math.sqrt(3)).toFixed(0)} A (at ${vLL} V, 3-phase)<br>
+        &#8226; Short-circuit power at bank: ${(sscKVA / 1000).toFixed(1)} MVA (transformer ${(sscTx / 1000).toFixed(1)} MVA${netMVA > 0 ? ' with ' + netMVA + ' MVA upstream' : ', infinite upstream'})<br>
+        &#8226; Demand saving: ${reduction.toFixed(0)} kVA &times; $${tariff}/kVA/month &times; 12 = <strong>${money(saving)}/yr</strong>; bank cost ${money(bankCost)}${bankCostIn > 0 ? '' : ' (estimated at $' + costPerKVAr + '/kVAr &mdash; generic, obtain a quote)'} &rarr; payback ${isFinite(payback) ? payback.toFixed(1) + ' years' : 'n/a'}<br>
+        <em>Refer to AS/NZS 61921 / IEC 60831-1 for capacitor specifications and PFC installation requirements. Resonance check is simplified: it neglects load damping and other capacitance on the network.</em>
       `;
 
       const resNote = document.getElementById('resonanceNote');
-      if (needDetuned) {
+      if (needDetuned || nearSteps.length) {
         resNote.style.display = 'block';
         resNote.innerHTML = `
-          <strong>&#9888; Harmonic Resonance Risk:</strong> Natural resonant frequency is at the <strong>${hr.toFixed(1)}th harmonic</strong>${nearestH ? ' &mdash; near the ' + nearestH + 'th harmonic!' : '.'}
-          <br>With significant non-linear loads present, <strong>detuned reactors</strong> are recommended (tuning factor: ${detunePct}) to shift resonance below the lowest significant harmonic.
-          <br>Without detuning, capacitor banks can amplify harmonics, causing overheating, nuisance tripping, and premature failure.
+          <strong>&#9888; Harmonic Resonance Risk:</strong> Full-bank resonance is at order <strong>${hrTxt}</strong>.
+          ${nearSteps.length ? 'Step combinations near a characteristic harmonic: ' + nearSteps.map(s => s.k + ' step(s) &rarr; h ' + s.hr.toFixed(2) + ' (near ' + s.near + ')').join('; ') + '.' : ''}
+          ${harmonic === 'high' ? '<br>With significant non-linear loads present, detuned reactors are recommended.' : ''}
+          ${p > 0 ? '<br>Selected tuning factor p = ' + (p * 100).toFixed(2) + '% (series tuning ' + (f0 * tuneOrder).toFixed(0) + ' Hz, order ' + tuneOrder.toFixed(2) + ') &mdash; below the lowest significant harmonic.' : '<br><strong>No detuning selected</strong> &mdash; plain capacitors may amplify harmonics, causing overheating, nuisance tripping and premature failure.'}
         `;
       } else {
         resNote.style.display = 'none';
       }
+
+      // Chart & table
+      drawChart(stepHr, tuneOrder);
+      document.getElementById('resTable').innerHTML = '<table class="ref-table"><thead><tr><th>Steps in</th><th>Q<sub>c</sub> (kVAr)</th><th>h<sub>r</sub> (plain)</th><th>f<sub>r</sub> (Hz)</th><th>Status</th></tr></thead><tbody>' +
+        stepHr.map(s => `<tr><td>${s.k}</td><td>${fmt(s.q, 1)}</td><td>${s.hr.toFixed(2)}</td><td>${(s.hr * f0).toFixed(0)}</td><td>${p > 0 ? 'Detuned &mdash; OK' : s.danger ? '<strong style="color:#ef4444">Near h' + s.near + '</strong>' : s.near ? 'Marginal (h' + s.near + ')' : 'OK'}</td></tr>`).join('') + '</tbody></table>';
+
+      // Detuning section
+      document.getElementById('detuneDetails').innerHTML = p > 0 ? `
+        <div class="info-box">
+          &#8226; Tuning factor p = X<sub>L</sub>/X<sub>C</sub> = ${(p * 100).toFixed(2)}% &rarr; f<sub>r</sub> = f<sub>0</sub>/&#8730;p = ${(f0 * tuneOrder).toFixed(0)} Hz<br>
+          &#8226; Capacitor fundamental voltage U<sub>C</sub> = U / (1 &minus; p) = ${vLL} / ${(1 - p).toFixed(4)} = <strong>${uc.toFixed(0)} V</strong><br>
+          &#8226; Capacitor rated voltage U<sub>R</sub> = <strong>${ur} V</strong> ${urOverride > 0 ? '(user override)' : '(generic standard rating &ge; 1.1 &times; U<sub>C</sub> to allow for harmonic voltage and IEC 60831-1 overvoltage limits)'}<br>
+          &#8226; Effective output per step: Q<sub>eff</sub> = Q<sub>R</sub> &times; (U/U<sub>R</sub>)&sup2; / (1 &minus; p) = Q<sub>R</sub> &times; ${ratingFactor.toFixed(3)}<br>
+          &#8226; Nameplate capacitor kVAr per step (at ${ur} V) for ${fmt(stepKVAr, 1)} kVAr effective: <strong>${nameplateStep.toFixed(1)} kVAr</strong>; bank total ${(nameplateStep * stepsUsed).toFixed(0)} kVAr nameplate<br>
+          &#8226; Reactor reactive power per step &asymp; p &times; Q<sub>eff</sub> / (1 &minus; p) = ${(p * stepKVAr / (1 - p)).toFixed(1)} kVAr (absorbed); reactor rated for &ge; ${(iStep).toFixed(1)} A fundamental plus harmonic current (linearity typically 1.6&ndash;2 &times; I<sub>1</sub> per manufacturer).
+        </div>
+        ${urLow ? '<div class="warn-box" style="margin-top:8px;">&#9888; Rated voltage ' + ur + ' V is below the capacitor operating voltage ' + uc.toFixed(0) + ' V &mdash; capacitors will be overstressed.</div>' : ''}` :
+        '<div class="info-box">No detuning reactor selected. Capacitor rated voltage should be at least the system voltage (' + vLL + ' V); a higher rating (e.g. ' + urAuto + ' V) improves life where harmonics or overvoltage are present, at the cost of output Q = Q<sub>R</sub>(U/U<sub>R</sub>)&sup2;.</div>';
+
+      // Feeder section
+      document.getElementById('feederDetails').innerHTML = `<div class="info-box">
+        &#8226; Bank rated current I<sub>n</sub> = Q / (&#8730;3 &middot; U) = ${installedKVAr.toFixed(0)} &times; 1000 / (&#8730;3 &times; ${vLL}) = <strong>${iBank.toFixed(0)} A</strong><br>
+        &#8226; Design current = ${feederK} &times; I<sub>n</sub> = <strong>${iDesign.toFixed(0)} A</strong> (IEC 60831-1 cl. 20 / AS/NZS 61921: continuous 1.3 &times; I<sub>n</sub> for harmonics and overvoltage, plus capacitance tolerance)<br>
+        &#8226; Main protection: &ge; ${cb ? cb + ' A' : iDesign.toFixed(0) + ' A'} (generic standard rating; gG fuses or CB set &ge; design current, check inrush/switching capability)<br>
+        &#8226; Per-step current ${iStep.toFixed(1)} A &rarr; step protection &ge; ${(iStep * feederK).toFixed(1)} A; use capacitor-duty (AC-6b) contactors with pre-charge resistors.<br>
+        &#8226; Size the supply cable for I<sub>B</sub> = ${iDesign.toFixed(0)} A and I<sub>Z</sub> &ge; protection rating per AS/NZS 3000 cl. 3.4 / AS/NZS 3008.1.1 &mdash; <a href="cablesizing.html">open Cable Sizing tool</a>.
+      </div>`;
+
+      lastResult = { rows: [
+        ['Sizing basis', st ? 'Interval data ' + sizeFrom : 'Load/PF inputs'],
+        ['Load kW (operating point)', P.toFixed(1)],
+        ['Existing PF', pfOp.toFixed(3)],
+        ['Target PF', pf2],
+        ['Required kVAr', requiredKVAr.toFixed(0)],
+        ['Existing kVAr', Q1.toFixed(0)],
+        ['New kVA', newKVA.toFixed(0)],
+        ['kVA Reduction', reduction.toFixed(0)],
+        ['Configuration', stepped === 'auto' ? stepsUsed + ' x ' + selectedStep + ' kVAr' : 'Fixed ' + requiredKVAr.toFixed(0) + ' kVAr'],
+        ['Ssc at bank (MVA)', (sscKVA / 1000).toFixed(2)],
+        ['Resonant order (full bank)', hrTxt],
+        ...stepHr.map(s => ['Resonant order, ' + s.k + ' step(s)', s.hr.toFixed(2)]),
+        ['Detuning factor p (%)', (p * 100).toFixed(2)],
+        ['Capacitor voltage Uc (V)', uc.toFixed(0)],
+        ['Capacitor rated voltage Ur (V)', ur],
+        ['Nameplate kVAr per step', nameplateStep.toFixed(1)],
+        ['Bank current In (A)', iBank.toFixed(0)],
+        ['Feeder design current (A)', iDesign.toFixed(0)],
+        ['Protection rating (A)', cb || ''],
+        ['Annual demand saving ($)', saving.toFixed(0)],
+        ['Bank cost ($)', bankCost.toFixed(0)],
+        ['Simple payback (yr)', isFinite(payback) ? payback.toFixed(1) : 'n/a']
+      ] };
       document.getElementById('resultSection').style.display = 'block';
     }
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('targetPF').addEventListener('change', showIntervalSummary);
+    });
   </script>
   <script src="omni-utils.js"></script></body>
 </html>

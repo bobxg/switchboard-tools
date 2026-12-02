@@ -42,6 +42,40 @@
             <option value="240">240 min (4 hr)</option>
           </select></div>
       </div>
+      <h3>Motor &amp; Supply Data</h3>
+      <div class="info-box">Defaults are generic typical values &mdash; override with nameplate data. Leave FLC blank to calculate it from kW, V, pf and efficiency; leave start values blank to use typical values for the selected starter.</div>
+      <div class="input-row three">
+        <div class="input-group"><label for="supplyV">Supply Voltage (V, 3-ph L-L)</label><input type="number" id="supplyV" value="415" step="any" /></div>
+        <div class="input-group"><label for="motorPF">Running Power Factor</label><input type="number" id="motorPF" value="0.85" step="any" /></div>
+        <div class="input-group"><label for="motorEff">Efficiency</label><input type="number" id="motorEff" value="0.9" step="any" /></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="motorFLC">Nameplate FLC (A, optional)</label><input type="number" id="motorFLC" placeholder="calculated" step="any" /></div>
+        <div class="input-group"><label for="startMult">Starting Current (&times; FLC)</label><input type="number" id="startMult" placeholder="auto by starter" step="any" /></div>
+        <div class="input-group"><label for="startPF">Starting Power Factor</label><input type="number" id="startPF" placeholder="auto by starter" step="any" /></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="damperVA">Damper Actuator Load (VA each)</label><input type="number" id="damperVA" value="50" step="any" /></div>
+        <div class="input-group"><label for="cableLen">Cable Route Length per Fan (m)</label><input type="number" id="cableLen" value="60" step="any" /></div>
+        <div class="input-group"><label for="cableMethod">Installation Method</label>
+          <select id="cableMethod"><option value="Unenclosed (air)">Unenclosed (tray/air)</option><option value="Enclosed">Enclosed (conduit/duct)</option><option value="Buried direct">Buried direct</option></select></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="derate">Derating Factor (grouping/ambient)</label><input type="number" id="derate" value="0.8" step="any" /></div>
+        <div class="input-group"><label for="vdLimit">Voltage Drop Limit (%)</label><input type="number" id="vdLimit" value="5" step="any" /></div>
+        <div class="input-group"><label for="fipZones">Fire Zones / FIP Inputs (qty)</label><input type="number" id="fipZones" value="3" step="any" /></div>
+      </div>
+      <h3>Generator Step-Load Sequencing</h3>
+      <div class="input-row three">
+        <div class="input-group"><label for="genKVA">Generator Rating (kVA)</label><input type="number" id="genKVA" value="250" step="any" /></div>
+        <div class="input-group"><label for="genXd">Subtransient Reactance X&Prime;d (pu)</label><input type="number" id="genXd" value="0.15" step="any" /></div>
+        <div class="input-group"><label for="baseKVA">Other Essential Load Already On (kVA)</label><input type="number" id="baseKVA" value="40" step="any" /></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="dipLimit">Allowable Transient Dip (%)</label><input type="number" id="dipLimit" value="15" step="any" /></div>
+        <div class="input-group"><label for="stagger">Start Stagger Interval (s)</label><input type="number" id="stagger" value="5" step="any" /></div>
+        <div class="input-group"><label for="fansPerStep">Fans Started per Step</label><input type="number" id="fansPerStep" value="1" step="any" /></div>
+      </div>
       <button class="calc-button" onclick="calculate()">Estimate Requirements</button>
       <button class="btn-export" onclick="exportSmokeResult()">Export CSV</button>
     </div>
@@ -57,6 +91,14 @@
         </div>
       </div>
       <div id="requirements"></div>
+      <div class="calc-section"><h2>Generator Step-Load Sequence</h2><div id="genSeq"></div></div>
+      <div class="calc-section"><h2>Fire-Rated Cable Sizing (per fan)</h2><div id="cableOut"></div></div>
+      <div class="calc-section"><h2>Motor Protection Guidance</h2><div id="protOut"></div></div>
+      <div class="calc-section"><h2>Fire-Mode Cause &amp; Effect Matrix</h2>
+        <div class="info-box">Generated template for commissioning per AS 1668.1 / AS 1670.1. Confirm actual zoning and fan/damper allocation with the fire engineer's report. Click a cell to cycle the action.</div>
+        <div id="ceOut" style="overflow-x:auto;"></div>
+        <button class="btn-export" onclick="exportCE()">Export C&amp;E CSV</button>
+      </div>
     </div>
 
     <div class="calc-section">
@@ -99,61 +141,195 @@
     </div>
   </div>
   <script>
+    // Generic typical Cu multicore ratings (A) at 90 degC insulation, ref. AS/NZS 3008.1.1 style tables.
+    // Indicative only - verify against AS/NZS 3008.1.1 and the fire-rated cable manufacturer's data.
+    const RATINGS = {
+      'Enclosed':         { 1.5: 24, 2.5: 32, 4: 42, 6: 54, 10: 73, 16: 98, 25: 129, 35: 158, 50: 198, 70: 245, 95: 292, 120: 334, 150: 382, 185: 435, 240: 514 },
+      'Unenclosed (air)': { 1.5: 28, 2.5: 37, 4: 49, 6: 63, 10: 86, 16: 115, 25: 151, 35: 185, 50: 232, 70: 287, 95: 341, 120: 391, 150: 447, 185: 509, 240: 601 },
+      'Buried direct':    { 1.5: 25, 2.5: 34, 4: 45, 6: 58, 10: 79, 16: 107, 25: 140, 35: 172, 50: 215, 70: 267, 95: 318, 120: 365, 150: 417, 185: 476, 240: 562 }
+    };
+    // Cu AC resistance at 75 degC (ohm/km) and typical multicore reactance (ohm/km)
+    const R75 = { 1.5: 14.6, 2.5: 8.76, 4: 5.48, 6: 3.65, 10: 2.19, 16: 1.37, 25: 0.876, 35: 0.626, 50: 0.438, 70: 0.313, 95: 0.230, 120: 0.183, 150: 0.146, 185: 0.122, 240: 0.0913 };
+    const X = { 1.5: 0.114, 2.5: 0.106, 4: 0.100, 6: 0.094, 10: 0.088, 16: 0.083, 25: 0.083, 35: 0.080, 50: 0.080, 70: 0.077, 95: 0.077, 120: 0.075, 150: 0.075, 185: 0.075, 240: 0.074 };
+    const CB = [6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630];
+    const START_DEF = { dol: { m: 6.5, pf: 0.35 }, sd: { m: 2.2, pf: 0.45 }, vsd: { m: 1.2, pf: 0.9 } };
+    const CE_ACTIONS = ['', 'RUN', 'OPEN', 'CLOSE', 'STOP', 'ALARM'];
+    let ceData = null;
+
+    const num = id => parseFloat(document.getElementById(id).value);
+    const optNum = id => { const v = document.getElementById(id).value.trim(); return v === '' ? NaN : parseFloat(v); };
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
     function calculate() {
       const numFans = parseInt(document.getElementById('numFans').value);
-      const fanKW = parseFloat(document.getElementById('fanKW').value);
+      const fanKW = num('fanKW');
       const numDampers = parseInt(document.getElementById('numDampers').value);
       const startType = document.getElementById('startType').value;
       const fireRating = parseInt(document.getElementById('fireRating').value);
       const sysType = document.getElementById('systemType').value;
+      const V = num('supplyV'), pf = num('motorPF'), eff = num('motorEff');
+      const flcIn = optNum('motorFLC');
+      const sd = START_DEF[startType];
+      const startMult = isNaN(optNum('startMult')) ? sd.m : optNum('startMult');
+      const startPF = isNaN(optNum('startPF')) ? sd.pf : optNum('startPF');
+      const damperVA = num('damperVA');
 
+      if (!(numFans >= 1) || !(fanKW > 0) || !(numDampers >= 0) || isNaN(numDampers) ||
+          !(V > 0) || !(pf > 0 && pf <= 1) || !(eff > 0 && eff <= 1) || !(startMult >= 1) ||
+          !(startPF > 0 && startPF <= 1) || !(damperVA >= 0) || (!isNaN(flcIn) && !(flcIn > 0))) {
+        if (typeof OmniToast !== 'undefined') OmniToast.show('Check inputs: fans >=1, kW >0, V >0, pf/eff in 0-1, start multiplier >=1', 'warn');
+        document.getElementById('resultSection').style.display = 'none';
+        return;
+      }
       const totalFanKW = numFans * fanKW;
-      const damperLoad = numDampers * 0.05; // ~50W per damper actuator
-
-      // Motor running current (3-phase 415V)
-      const pf = 0.85;
-      const eff = 0.9;
-      const runA_perFan = (fanKW * 1000) / (415 * Math.sqrt(3) * pf * eff);
-      const totalRunA = runA_perFan * numFans;
-
-      // Starting current multiplier
-      let startMult = 6; // DOL
-      if (startType === 'sd') startMult = 2.5;
-      if (startType === 'vsd') startMult = 1.5;
-      const startA = runA_perFan * startMult;
-
-      // Fire rating
-      const cableRating = `AS/NZS 3013\n${fireRating} min`;
+      // I = P / (sqrt3 * V * pf * eff)
+      const flcCalc = (fanKW * 1000) / (Math.sqrt(3) * V * pf * eff);
+      const flc = isNaN(flcIn) ? flcCalc : flcIn;
+      const damperW = numDampers * damperVA; // VA total
+      const damperA3 = damperW / (Math.sqrt(3) * V); // balanced 3-ph equivalent current
+      const totalRunA = flc * numFans + damperA3;
+      const startA = flc * startMult;
+      const runKVA = Math.sqrt(3) * V * flc / 1000;
+      const startKVA = Math.sqrt(3) * V * startA / 1000;
+      const startKW = startKVA * startPF;
 
       document.getElementById('resFanKW').textContent = totalFanKW.toFixed(1) + ' kW';
-      document.getElementById('resStartA').textContent = startA.toFixed(0) + ' A';
+      document.getElementById('resStartA').textContent = startA.toFixed(0) + ' A / fan';
       document.getElementById('resRunA').textContent = totalRunA.toFixed(0) + ' A';
-      document.getElementById('resFireCable').textContent = fireRating + ' min';
+      document.getElementById('resFireCable').textContent = 'WS' + ' / ' + fireRating + ' min';
 
-      let req = '';
-      // System-specific notes
+      let req = `<div class="info-box"><strong>Motor data used:</strong> ${V} V, pf ${pf}, &eta; ${eff}, FLC ${flc.toFixed(1)} A ${isNaN(flcIn) ? '(calculated: P / (&radic;3&middot;V&middot;pf&middot;&eta;))' : '(nameplate)'}; start ${startMult}&times; FLC at pf ${startPF}. Dampers: ${numDampers} &times; ${damperVA} VA = ${damperW.toFixed(0)} VA (${damperA3.toFixed(1)} A 3-ph equivalent, included in running current).</div>`;
       if (sysType === 'exhaust') {
-        req += `<div class="info-box"><strong>Smoke Exhaust System:</strong> ${numFans} &times; ${fanKW} kW fans = ${totalFanKW} kW total. Each fan on dedicated essential circuit with fire-rated cable (${fireRating} min AS/NZS 3013). ${numDampers} motorised dampers on fire-rated supply (~${(damperLoad*1000).toFixed(0)} W total).</div>`;
+        req += `<div class="info-box"><strong>Smoke Exhaust System:</strong> ${numFans} &times; ${fanKW} kW fans = ${totalFanKW.toFixed(1)} kW total. Each fan on dedicated essential circuit with fire-rated cable (${fireRating} min AS/NZS 3013). ${numDampers} motorised dampers on fire-rated supply.</div>`;
       } else if (sysType === 'pressurisation') {
-        req += `<div class="info-box"><strong>Stairwell Pressurisation:</strong> ${numFans} &times; ${fanKW} kW fans. Dedicated essential supply. Fire-rated cables. System must maintain 50 Pa differential pressure with ONE door open per AS 1668.1.</div>`;
+        req += `<div class="info-box"><strong>Stairwell Pressurisation:</strong> ${numFans} &times; ${fanKW} kW fans. Dedicated essential supply. Fire-rated cables. Pressure differential and door-open criteria per AS 1668.1 &mdash; confirm with mechanical/fire engineer.</div>`;
       } else if (sysType === 'car_park') {
         req += `<div class="info-box"><strong>Car Park Exhaust:</strong> ${numFans} &times; ${fanKW} kW fans. Normal mode: CO/NO&#8322; ventilation per AS 1668.2. Fire mode: smoke exhaust via essential supply. CO sensors on essential power.</div>`;
       } else if (sysType === 'atrium') {
         req += `<div class="info-box"><strong>Atrium Smoke Exhaust:</strong> ${numFans} &times; ${fanKW} kW fans. Typically high-level exhaust with make-up air at low level. Fire-engineered solution &mdash; confirm design with fire engineer.</div>`;
       }
-
       if (startType === 'dol') {
-        req += `<div class="warn-box"><strong>DOL Starting:</strong> Starting current ~${startA.toFixed(0)} A per fan (${startMult}&times; FLC). Verify generator can handle step-loading: include in generator sizing with ${(startA * 415 * 1.732 / 1000).toFixed(0)} kVA starting demand per fan. Sequential starting recommended for multiple fans.</div>`;
+        req += `<div class="warn-box"><strong>DOL Starting:</strong> ~${startA.toFixed(0)} A per fan (${startMult}&times; FLC) = ${startKVA.toFixed(0)} kVA / ${startKW.toFixed(0)} kW at start pf ${startPF}. See step-load sequence below.</div>`;
       }
       if (startType === 'vsd') {
-        req += `<div class="warn-box"><strong>VSD on Smoke Control:</strong> VSDs are generally NOT recommended for life-safety smoke control systems due to single point of failure concern. Confirm with fire engineer and authority. If used, must be essential supply with fire-rated cable to motor AND VSD.</div>`;
+        req += `<div class="warn-box"><strong>VSD on Smoke Control:</strong> VSDs are generally NOT recommended for life-safety smoke control systems due to single point of failure concern. Confirm with fire engineer and authority. If used, provide fire-mode override/bypass and fire-rated cable to motor AND VSD.</div>`;
       }
-
-      req += `<div class="pass-box"><strong>Generator Sizing Note:</strong> Include total smoke control load of ${totalFanKW.toFixed(1)} kW (${totalRunA.toFixed(0)} A running) in essential services generator capacity. Allow for step-loading of fans with ${startType.toUpperCase()} starting.</div>`;
-
+      req += `<div class="pass-box"><strong>Generator Sizing Note:</strong> Smoke control running load ${totalFanKW.toFixed(1)} kW shaft (${(runKVA * numFans + damperW / 1000).toFixed(0)} kVA, ${totalRunA.toFixed(0)} A) to be included in essential services generator capacity.</div>`;
       document.getElementById('requirements').innerHTML = req;
+
+      genSequence({ numFans, runKVA, startKVA, startPF, pf, damperKVA: damperW / 1000 });
+      const In = CB.find(c => c >= flc * 1.25) || CB[CB.length - 1];
+      cableSize({ flc, In, V, pf, startType, fireRating, startMult, startPF });
+      protection({ flc, startA, startType });
+      buildCE(numFans, numDampers, sysType);
       document.getElementById('resultSection').style.display = 'block';
+      window._smokeLast = { flc, startA, totalRunA, runKVA, startKVA };
     }
+
+    function genSequence(p) {
+      const G = num('genKVA'), xd = num('genXd'), base = num('baseKVA'), lim = num('dipLimit');
+      const stagger = num('stagger'); const per = Math.max(1, parseInt(document.getElementById('fansPerStep').value) || 1);
+      const out = document.getElementById('genSeq');
+      if (!(G > 0) || !(xd > 0) || !(base >= 0) || !(lim > 0) || !(stagger > 0)) { out.innerHTML = '<div class="warn-box">Enter valid generator data.</div>'; return; }
+      // Transient voltage dip (simplified, constant-impedance motor, exciter not responding):
+      // dip = S_start / (S_start + S_gen / X''d)   [IEEE 446 / BS 7698-12 style approximation]
+      let rows = '', running = base + p.damperKVA, worst = 0, fansOn = 0, step = 0, ok = true;
+      while (fansOn < p.numFans) {
+        const n = Math.min(per, p.numFans - fansOn);
+        const sStart = n * p.startKVA;
+        const dip = sStart / (sStart + G / xd) * 100;
+        const peak = running + sStart;
+        worst = Math.max(worst, dip);
+        fansOn += n; running += n * p.runKVA;
+        const pass = dip <= lim && running <= G;
+        if (!pass) ok = false;
+        rows += `<tr><td>${step + 1}</td><td>${(step * stagger).toFixed(0)}</td><td>${n} (fans ${fansOn - n + 1}&ndash;${fansOn})</td><td>${sStart.toFixed(0)}</td><td>${peak.toFixed(0)}</td><td>${dip.toFixed(1)}</td><td>${running.toFixed(0)}</td><td>${pass ? 'OK' : 'FAIL'}</td></tr>`;
+        step++;
+      }
+      const loadPct = running / G * 100;
+      out.innerHTML = `<div class="info-box">Transient dip estimated as &Delta;V &asymp; S<sub>start</sub> / (S<sub>start</sub> + S<sub>gen</sub>/X&Prime;d). This ignores AVR response and engine speed dip &mdash; confirm with the generator manufacturer's motor-starting data. Base load ${base} kVA + dampers ${p.damperKVA.toFixed(1)} kVA assumed on before fan starts.</div>
+        <div style="overflow-x:auto;"><table class="ref-table"><thead><tr><th>Step</th><th>t (s)</th><th>Fans</th><th>Start kVA</th><th>Peak kVA</th><th>Dip %</th><th>Running kVA</th><th>Check</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="${ok ? 'pass-box' : 'warn-box'}"><strong>${ok ? 'Sequence acceptable' : 'Sequence fails'}:</strong> worst dip ${worst.toFixed(1)}% (limit ${lim}%), final running load ${running.toFixed(0)} kVA = ${loadPct.toFixed(0)}% of ${G} kVA. Total sequence time ${((step - 1) * stagger).toFixed(0)} s &mdash; confirm this is within the fire engineer's time-to-full-operation requirement.${ok ? '' : ' Reduce fans per step, use reduced-voltage starting, or increase generator size.'}</div>`;
+    }
+
+    function cableSize(p) {
+      const L = num('cableLen'), method = document.getElementById('cableMethod').value, k = num('derate'), vdLim = num('vdLimit');
+      const out = document.getElementById('cableOut');
+      if (!(L > 0) || !(k > 0 && k <= 1) || !(vdLim > 0)) { out.innerHTML = '<div class="warn-box">Enter valid cable inputs.</div>'; return; }
+      const sinPhi = Math.sqrt(1 - p.pf * p.pf);
+      const tab = RATINGS[method];
+      let chosen = null, rows = '', shown = 0;
+      for (const s of Object.keys(tab).map(Number).sort((a, b) => a - b)) {
+        const Iz = tab[s] * k;
+        // 3-ph VD = sqrt3 * I * L * (R cos + X sin) ; AS/NZS 3008.1.1 cl. 4.4
+        const vd = Math.sqrt(3) * p.flc * (L / 1000) * (R75[s] * p.pf + X[s] * sinPhi);
+        const vdPct = vd / p.V * 100;
+        const okI = Iz >= p.In, okV = vdPct <= vdLim;
+        if (!chosen && okI && okV) chosen = { s, Iz, vdPct };
+        if (okI && shown < 4) { rows += `<tr><td>${s}</td><td>${Iz.toFixed(0)}</td><td>${vdPct.toFixed(2)}</td><td>${okV ? 'OK' : 'VD'}</td></tr>`; shown++; }
+        if (chosen && shown >= 4) break;
+      }
+      out.innerHTML = `<div class="info-box">Ratings are <strong>generic typical</strong> values for Cu multicore 90&deg;C insulation (${method}) &mdash; verify against AS/NZS 3008.1.1 and the WS-rated cable manufacturer's data. Design current = FLC ${p.flc.toFixed(1)} A; Iz must be &ge; suggested breaker I<sub>N</sub> ${p.In} A (cl. 2.5); derating k = ${k}. VD = &radic;3&middot;I&middot;L&middot;(R cos&phi; + X sin&phi;), R at 75&deg;C.</div>
+        <div style="overflow-x:auto;"><table class="ref-table"><thead><tr><th>Size (mm&sup2;)</th><th>Iz derated (A)</th><th>VD (%)</th><th>Check</th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${chosen ? `<div class="pass-box"><strong>Minimum size:</strong> ${chosen.s} mm&sup2; Cu, Iz ${chosen.Iz.toFixed(0)} A, VD ${chosen.vdPct.toFixed(2)}% over ${L} m. Specify AS/NZS 3013 WS classification for ${p.fireRating} min, e.g. WS52W (fire + water + mechanical) for exposed routes &mdash; classification to suit the building's fire engineering report.</div>` : `<div class="warn-box">No size up to 240 mm&sup2; satisfies both Iz and VD &mdash; use parallel cables or reduce route length.</div>`}
+        <div class="warn-box"><strong>Fire condition:</strong> AS/NZS 3013 tests circuit integrity, not current rating during fire. Conductor resistance rises steeply at fire temperatures; for long runs consider upsizing so the motor can still start and run with elevated VD, and confirm fixings/supports are rated to the same WS duration. ${p.startType === 'dol' ? 'Check starting VD (~' + (Math.sqrt(3) * p.flc * p.startMult * (L / 1000) * ((chosen ? R75[chosen.s] : 0) * p.startPF + (chosen ? X[chosen.s] : 0) * Math.sqrt(1 - p.startPF * p.startPF)) / p.V * 100).toFixed(1) + '% at DOL start) does not prevent starting.' : ''}</div>`;
+    }
+
+    function protection(p) {
+      const Ib = p.flc;
+      const In = CB.find(c => c >= Ib * 1.25) || CB[CB.length - 1];
+      document.getElementById('protOut').innerHTML = `<ul class="checklist">
+        <li><strong>Circuit breaker:</strong> Coordinate per AS/NZS 3000 <a href="as3000viewer.html#cl-2.5" class="clause" target="_blank">cl. 2.5</a> (I<sub>B</sub> &le; I<sub>N</sub> &le; I<sub>Z</sub>) with the essential safety provisions of <a href="as3000viewer.html#cl-7.2" class="clause" target="_blank">cl. 7.2</a>. Suggested starting point: ${In} A motor-rated (Type D or motor-protection) breaker for FLC ${Ib.toFixed(1)} A &mdash; must not trip on ${p.startA.toFixed(0)} A ${p.startType.toUpperCase()} start; check cable I<sub>Z</sub> &ge; I<sub>N</sub>.</li>
+        <li><strong>Overloads in fire mode:</strong> Smoke control motors must run to destruction &mdash; thermal overloads shall be bypassed or set to alarm-only in fire mode (AS 1668.1), with the overload condition monitored at the FIP/MSSB. Short-circuit protection remains in service.</li>
+        <li><strong>RCDs:</strong> Do not install RCDs on smoke control circuits unless mandated; AS/NZS 3000 cl. 7.2 requires essential safety services to remain energised under fault conditions elsewhere.</li>
+        <li><strong>Discrimination:</strong> Essential circuits must discriminate with upstream main switches so a fault elsewhere does not isolate the fan supply (AS/NZS 3000 cl. 7.2). Provide a let-through/selectivity study.</li>
+        <li><strong>Isolation:</strong> Local isolators, if fitted, must be lockable and monitored by the FIP, and labelled &quot;SMOKE CONTROL &mdash; DO NOT ISOLATE&quot;.</li>
+        <li><strong>Phase failure / thermistors:</strong> Alarm only in fire mode &mdash; do not trip.</li></ul>`;
+    }
+
+    function buildCE(numFans, numDampers, sysType) {
+      const zones = Math.max(1, parseInt(document.getElementById('fipZones').value) || 1);
+      const inputs = [];
+      for (let z = 1; z <= zones; z++) inputs.push('FIP Zone ' + z + ' alarm');
+      inputs.push('Manual override (FFCP)');
+      const outputs = [];
+      for (let f = 1; f <= numFans; f++) outputs.push((sysType === 'pressurisation' ? 'SPF-' : 'SEF-') + f);
+      for (let d = 1; d <= Math.min(numDampers, 30); d++) outputs.push('SD-' + d);
+      outputs.push('AHU shutdown');
+      const m = inputs.map((_, i) => outputs.map(o => {
+        if (i === inputs.length - 1) return '';
+        if (o === 'AHU shutdown') return 'STOP';
+        if (o.startsWith('SD-')) { const d = parseInt(o.slice(3)); return ((d - 1) % zones) === i ? 'OPEN' : 'CLOSE'; }
+        return 'RUN';
+      }));
+      ceData = { inputs, outputs, m };
+      renderCE();
+    }
+    function renderCE() {
+      if (!ceData) return;
+      let h = '<table class="ref-table"><thead><tr><th>Cause \\ Effect</th>' + ceData.outputs.map(o => `<th>${esc(o)}</th>`).join('') + '</tr></thead><tbody>';
+      ceData.inputs.forEach((inp, i) => {
+        h += `<tr><td>${esc(inp)}</td>` + ceData.m[i].map((v, j) => `<td style="cursor:pointer;text-align:center" onclick="cycleCE(${i},${j})">${v || '&ndash;'}</td>`).join('') + '</tr>';
+      });
+      document.getElementById('ceOut').innerHTML = h + '</tbody></table>';
+    }
+    function cycleCE(i, j) {
+      const v = ceData.m[i][j];
+      ceData.m[i][j] = CE_ACTIONS[(CE_ACTIONS.indexOf(v) + 1) % CE_ACTIONS.length];
+      renderCE();
+    }
+    function exportCE() {
+      if (!ceData) { OmniToast.show('Calculate first', 'warn'); return; }
+      OmniExport.toCSV(['Cause \\ Effect'].concat(ceData.outputs), ceData.inputs.map((inp, i) => [inp].concat(ceData.m[i])), 'smoke-cause-effect');
+    }
+
+    const SAVE_IDS = ['systemType','numFans','fanKW','numDampers','startType','fireRating','supplyV','motorPF','motorEff','motorFLC','startMult','startPF','damperVA','cableLen','cableMethod','derate','vdLimit','fipZones','genKVA','genXd','baseKVA','dipLimit','stagger','fansPerStep'];
+    function saveInputs() { try { const o = {}; SAVE_IDS.forEach(id => o[id] = document.getElementById(id).value); localStorage.setItem('smokecontrol_inputs', JSON.stringify(o)); } catch (e) {} }
+    (function loadInputs() {
+      try { const o = JSON.parse(localStorage.getItem('smokecontrol_inputs') || 'null'); if (o) SAVE_IDS.forEach(id => { if (o[id] !== undefined) document.getElementById(id).value = o[id]; }); } catch (e) {}
+      SAVE_IDS.forEach(id => document.getElementById(id).addEventListener('change', saveInputs));
+    })();
+
     function exportSmokeResult() {
       var rs = document.getElementById('resultSection');
       if (!rs || rs.style.display === 'none') { OmniToast.show('Calculate first', 'warn'); return; }
@@ -161,7 +337,9 @@
         ['Total Fan Load', document.getElementById('resFanKW').textContent],
         ['Starting Current', document.getElementById('resStartA').textContent],
         ['Running Current', document.getElementById('resRunA').textContent],
-        ['Cable Fire Rating', document.getElementById('resFireCable').textContent]
+        ['Cable Fire Rating', document.getElementById('resFireCable').textContent],
+        ['FLC per fan (A)', window._smokeLast.flc.toFixed(1)],
+        ['Start kVA per fan', window._smokeLast.startKVA.toFixed(0)]
       ], 'smoke-control');
     }
   </script>

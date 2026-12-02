@@ -6,7 +6,7 @@
   <title>Testing & Commissioning Checklists - OMNI</title>
   <link rel="stylesheet" href="style.css" />
   <style>
-    .tabs { display: flex; gap: 0; border-bottom: 3px solid var(--accent); margin-bottom: 0; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 3px solid var(--accent); margin-bottom: 0; }
         .tabs button { padding: 10px 20px; border: none; border-bottom: 3px solid transparent; background: var(--bg-input); cursor: pointer; font-size: 0.95em; font-weight: bold; color: var(--text-secondary); margin-bottom: -3px; }
         .tabs button.active { background: var(--bg-card); color: var(--accent); border-bottom-color: var(--accent); }
         .tab-content { display: none; padding: 24px; border: 2px solid var(--accent); border-top: none; background: var(--bg-card); }
@@ -19,7 +19,26 @@
         .progress-bar { height: 8px; background: var(--border-light); border-radius: 4px; margin: 12px 0; }
         .progress-fill { height: 100%; background: #16a34a; border-radius: 4px; transition: width 0.3s; }
         .progress-text { font-size: 0.9em; color: var(--text-secondary); margin-bottom: 8px; }
-        @media print { .top-tabs, .calc-button, .tabs { display: none !important; } .tab-content { display: block !important; border: none; page-break-before: always; } .checklist input[type="checkbox"] { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+        .project-header { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; padding: 16px; border: 2px solid var(--accent); background: var(--bg-card); }
+        .project-header label { display: flex; flex-direction: column; font-size: 0.85em; font-weight: bold; color: var(--text-secondary); gap: 4px; }
+        .project-header input { padding: 6px 8px; border: 1px solid var(--border-light); background: var(--bg-input); color: inherit; font-size: 1em; }
+        .checklist li { flex-wrap: wrap; }
+        .checklist .item-note { flex-basis: 100%; margin-left: 28px; padding: 4px 8px; border: 1px solid var(--border-light); background: var(--bg-input); color: inherit; font-size: 0.85em; }
+        @media print { .project-header { border: 1px solid #000; } .checklist .item-note { border: none; border-bottom: 1px dotted #999; } .checklist .item-note:placeholder-shown { display: none; } }
+        @media print { .top-tabs, .calc-button, .btn-export, .tabs { display: none !important; } .tab-content { display: block !important; border: none; page-break-before: always; } .checklist input[type="checkbox"] { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+        .tc-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+        .tc-hint { font-size: 0.85em; color: var(--text-secondary); }
+        .checklist .item-status { margin-left: auto; padding: 4px; font-size: 0.85em; background: var(--bg-input); color: inherit; border: 1px solid var(--border-light); }
+        .checklist li.st-na { opacity: 0.55; }
+        .checklist li.st-na label { text-decoration: line-through; }
+        .checklist li.st-defect { border-left: 4px solid #dc2626; background: rgba(220,38,38,0.06); }
+        .checklist .item-time { flex-basis: 100%; margin-left: 28px; font-size: 0.75em; color: var(--text-secondary); }
+        .tr-wrap { overflow-x: auto; max-width: 100%; margin: 12px 0; }
+        .tr-table input, .tr-table select { width: 100%; min-width: 56px; padding: 4px; box-sizing: border-box; background: var(--bg-input); color: inherit; border: 1px solid var(--border-light); }
+        .tr-table td { padding: 4px; }
+        .tr-pass { color: #16a34a; font-weight: bold; }
+        .tr-fail { color: #dc2626; font-weight: bold; }
+        @media print { .tc-toolbar, .tc-hint, .item-status, .tr-table button { display: none !important; } }
   </style>
 </head>
 <body>
@@ -28,12 +47,29 @@
     <h1>Testing & Commissioning Checklists</h1>
     <p>Pre-energisation and commissioning checklists per <strong>AS/NZS 3000:2018 <a href="as3000viewer.html#cl-8.1" target="_blank">Section 8</a></strong>, <strong>AS/NZS 3017</strong> (verification), and industry best practice.</p>
 
+    <div class="project-header" id="projectHeader">
+      <label>Project<input type="text" data-hdr="project" autocomplete="off"></label>
+      <label>Site<input type="text" data-hdr="site" autocomplete="off"></label>
+      <label>Tester<input type="text" data-hdr="tester" autocomplete="off"></label>
+      <label>Date<input type="date" data-hdr="date" autocomplete="off"></label>
+    </div>
+    <div class="tc-toolbar">
+      <button class="calc-button" id="reportBtn" onclick="generateReport()">Generate Sign-off Report</button>
+      <button class="btn-export" onclick="exportChecklist()">Export Checklist CSV</button>
+      <button class="btn-export" id="resetBtn" onclick="resetChecklist()">Reset All Progress</button>
+    </div>
+    <p class="tc-hint">Each item: tick <strong>Done</strong>, or set status to <strong>N/A</strong> (excluded from progress) or <strong>Defect</strong> (add a defect note). Progress, notes and results are saved in this browser.</p>
+
     <div class="tabs">
-      <button class="active" onclick="showTab('preEnerg')">Pre-Energisation</button>
-      <button onclick="showTab('testing')">Electrical Testing</button>
-      <button onclick="showTab('switchboard')">Switchboard T&C</button>
-      <button onclick="showTab('generator')">Generator T&C</button>
-      <button onclick="showTab('lighting')">Lighting & Emergency</button>
+      <button class="active" data-tab="preEnerg">Pre-Energisation</button>
+      <button data-tab="testing">Electrical Testing</button>
+      <button data-tab="switchboard">Switchboard T&C</button>
+      <button data-tab="generator">Generator T&C</button>
+      <button data-tab="lighting">Lighting & Emergency</button>
+      <button data-tab="solar">Solar PV / BESS</button>
+      <button data-tab="ev">EV Chargers</button>
+      <button data-tab="fire">Fire &amp; Essential Services</button>
+      <button data-tab="results">Test Results Sheet</button>
     </div>
 
     <div id="preEnerg" class="tab-content active">
@@ -42,49 +78,48 @@
       <div class="progress-text" id="prog_preEnerg">0 / 20 complete</div>
       <div class="progress-bar"><div class="progress-fill" id="bar_preEnerg" style="width:0%;"></div></div>
       <ul class="checklist" data-group="preEnerg">
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> Visual inspection of all connections &mdash; tight, correct polarity, correct phase identification</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> Cable sizes match design drawings and schedules</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> All cable terminations torqued to manufacturer specifications</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> Cable glands, saddles, and supports installed correctly</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> Earth continuity verified &mdash; MEN link, earth bar connections, electrode</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> Switchboard internal wiring complete and dressed neatly</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> All blanking plates, covers, and safety barriers in place</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> Switchboard labelling complete &mdash; circuit IDs, danger signs, nameplates</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> IP rating achieved &mdash; no unprotected openings, unused knockouts sealed</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> No foreign objects inside switchboard (swarf, cable off-cuts, tools)</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-5.3" class="clause" target="_blank">cl 5.3</a> Switchroom access clear, door signage installed, fire extinguisher present</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> Insulation resistance tests completed and recorded</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> Earth electrode resistance measured and recorded</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> Polarity test completed on all circuits</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-2.6" class="clause" target="_blank">cl 2.6</a> RCD devices installed and tested per specification</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> All circuit breaker ratings match design schedules</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-7.5" class="clause" target="_blank">cl 7.5</a> Fire-rated cables &mdash; installation and fixings verified per AS/NZS 3013</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.2" class="clause" target="_blank">cl 8.2</a> Energisation permit obtained / safe work method statement (SWMS)</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.2" class="clause" target="_blank">cl 8.2</a> Distributor supply connection confirmed / meter installed</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('preEnerg')"><a href="as3000viewer.html#cl-8.4" class="clause" target="_blank">cl 8.4</a> Certificate of Compliance (CoC) / ESM documentation prepared</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> Visual inspection of all connections &mdash; tight, correct polarity, correct phase identification</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> Cable sizes match design drawings and schedules</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> All cable terminations torqued to manufacturer specifications</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> Cable glands, saddles, and supports installed correctly</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> Earth continuity verified &mdash; MEN link, earth bar connections, electrode</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> Switchboard internal wiring complete and dressed neatly</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> All blanking plates, covers, and safety barriers in place</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> Switchboard labelling complete &mdash; circuit IDs, danger signs, nameplates</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> IP rating achieved &mdash; no unprotected openings, unused knockouts sealed</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> No foreign objects inside switchboard (swarf, cable off-cuts, tools)</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-5.3" class="clause" target="_blank">cl 5.3</a> Switchroom access clear, door signage installed, fire extinguisher present</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> Insulation resistance tests completed and recorded</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> Earth electrode resistance measured and recorded</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> Polarity test completed on all circuits</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-2.6" class="clause" target="_blank">cl 2.6</a> RCD devices installed and tested per specification</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.1" class="clause" target="_blank">cl 8.3.1</a> All circuit breaker ratings match design schedules</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-7.5" class="clause" target="_blank">cl 7.5</a> Fire-rated cables &mdash; installation and fixings verified per AS/NZS 3013</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.2" class="clause" target="_blank">cl 8.2</a> Energisation permit obtained / safe work method statement (SWMS)</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.2" class="clause" target="_blank">cl 8.2</a> Distributor supply connection confirmed / meter installed</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.4" class="clause" target="_blank">cl 8.4</a> Certificate of Compliance (CoC) / ESM documentation prepared</label></li>
       </ul>
       <button class="calc-button" onclick="window.print()">Print Checklist</button>
-      <button class="btn-export" onclick="exportChecklist()">Export Checklist CSV</button>
     </div>
 
     <div id="testing" class="tab-content">
       <h2>Electrical Testing &mdash; AS/NZS 3017</h2>
       <div class="info-box"><strong>AS/NZS 3017:2022</strong> Electrical installations &mdash; Verification and inspection guidelines. Mandatory tests before energisation.</div>
-      <div class="progress-text" id="prog_testing">0 / 12 complete</div>
+      <div class="progress-text" id="prog_testing">0 / 11 complete</div>
       <div class="progress-bar"><div class="progress-fill" id="bar_testing" style="width:0%;"></div></div>
       <ul class="checklist" data-group="testing">
-        <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2.1" class="clause" target="_blank">cl 8.3.2.1</a> <strong>Continuity of earthing:</strong> Earth continuity test on all protective conductors, main earth, equipotential bonding. &#8804; 1&#937;.</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2.2" class="clause" target="_blank">cl 8.3.2.2</a> <strong>Insulation resistance:</strong> Test L-N, L-E, N-E at 500V DC. Minimum 1 M&#937; per circuit. Record readings.</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2.3" class="clause" target="_blank">cl 8.3.2.3</a> <strong>Polarity:</strong> Verify correct polarity at all points: switchboard, socket outlets, fixed connections. Active on correct terminal.</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2.5" class="clause" target="_blank">cl 8.3.2.5</a> <strong>Earth fault loop impedance (Zs):</strong> Measure Zs at furthest point of each circuit. Verify disconnection time per <a href="as3000viewer.html#cl-2.6.2" class="clause" target="_blank">cl 2.6.2</a>.</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2.6" class="clause" target="_blank">cl 8.3.2.6</a> <strong>RCD trip test:</strong> Test each RCD at rated I&#916;n. Trip time &#8804; 300ms (30mA type) / &#8804; 40ms (10mA type). Test button operation.</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2.4" class="clause" target="_blank">cl 8.3.2.4</a> <strong>Earth electrode resistance:</strong> Test resistance of earth electrode. Typically &#8804; 10&#937; for a single installation. Fall-of-potential method.</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> <strong>Phase rotation:</strong> Verify correct phase sequence (L1-L2-L3) at MSB and all 3-phase sub-boards.</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> <strong>Voltage readings:</strong> Record L-N, L-L, and N-E voltages at MSB. Verify within &plusmn;6% of nominal.</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> <strong>Current readings:</strong> Record phase currents at MSB under load. Verify balance within 10%. Verify neutral current.</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2.7" class="clause" target="_blank">cl 8.3.2.7</a> <strong>Prospective fault current:</strong> Measure or verify Ipsc at MSB. Confirm switchgear fault rating adequate.</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> <strong>Circuit identification:</strong> Verify each circuit breaker labels match actual connected circuit. Buzzout test.</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('testing')"><a href="as3000viewer.html#cl-8.4" class="clause" target="_blank">cl 8.4</a> <strong>Test results recorded:</strong> All test results documented on AS/NZS 3017 test sheets. Retained for the life of the installation.</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.2.1" class="clause" target="_blank">cl 8.3.2.1</a> <strong>Continuity of earthing:</strong> Earth continuity test on all protective conductors, main earth, equipotential bonding. &#8804; 1&#937;.</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.2.2" class="clause" target="_blank">cl 8.3.2.2</a> <strong>Insulation resistance:</strong> Test L-N, L-E, N-E at 500V DC. Minimum 1 M&#937; per circuit. Record readings.</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.2.3" class="clause" target="_blank">cl 8.3.2.3</a> <strong>Polarity:</strong> Verify correct polarity at all points: switchboard, socket outlets, fixed connections. Active on correct terminal.</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.2.5" class="clause" target="_blank">cl 8.3.2.5</a> <strong>Earth fault loop impedance (Zs):</strong> Measure Zs at furthest point of each circuit. Verify disconnection time per <a href="as3000viewer.html#cl-2.6.2" class="clause" target="_blank">cl 2.6.2</a>.</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.2.6" class="clause" target="_blank">cl 8.3.2.6</a> <strong>RCD trip test:</strong> Test each RCD at rated I&#916;n. Trip time &#8804; 300ms (30mA type) / &#8804; 40ms (10mA type). Test button operation.</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.2.4" class="clause" target="_blank">cl 8.3.2.4</a> <strong>Earth electrode resistance:</strong> Test resistance of earth electrode. AS/NZS 3000 sets no fixed limit; &#8804; 10&#937; is a common industry/design target. Fall-of-potential method.</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> <strong>Phase rotation:</strong> Verify correct phase sequence (L1-L2-L3) at MSB and all 3-phase sub-boards.</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> <strong>Voltage readings:</strong> Record L-N, L-L, and N-E voltages at MSB. Verify 230/400V within +10% / -6% (AS 60038).</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> <strong>Current readings:</strong> Record phase currents at MSB under load. Verify balance within 10%. Verify neutral current.</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.2.7" class="clause" target="_blank">cl 8.3.2.7</a> <strong>Prospective fault current:</strong> Measure or verify Ipsc at MSB. Confirm switchgear fault rating adequate.</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.3.2" class="clause" target="_blank">cl 8.3.2</a> <strong>Circuit identification:</strong> Verify each circuit breaker labels match actual connected circuit. Buzzout test.</label></li>
+        <li><label><input type="checkbox"><a href="as3000viewer.html#cl-8.4" class="clause" target="_blank">cl 8.4</a> <strong>Test results recorded:</strong> All test results documented on AS/NZS 3017 test sheets. Retained for the life of the installation.</label></li>
       </ul>
       <button class="calc-button" onclick="window.print()">Print Checklist</button>
       <div class="calc-section" style="margin-top:24px;">
@@ -94,12 +129,12 @@
           <tbody>
             <tr><td>Insulation resistance</td><td>500V DC insulation tester</td><td>&#8805; 1 M&#937; per circuit</td><td><a href="as3000viewer.html#cl-8.3.2" target="_blank">8.3.2.2</a></td></tr>
             <tr><td>Earth continuity</td><td>Low-resistance ohmmeter</td><td>&#8804; 1 &#937; end-to-end</td><td><a href="as3000viewer.html#cl-8.3.2" target="_blank">8.3.2.1</a></td></tr>
-            <tr><td>Earth electrode</td><td>Earth resistance tester</td><td>&#8804; 10 &#937; (single installation)</td><td><a href="as3000viewer.html#cl-8.3.2" target="_blank">8.3.2.4</a></td></tr>
+            <tr><td>Earth electrode</td><td>Earth resistance tester</td><td>No fixed AS/NZS 3000 limit (&#8804; 10 &#937; typical design target)</td><td><a href="as3000viewer.html#cl-8.3.2" target="_blank">8.3.2.4</a></td></tr>
             <tr><td>RCD trip (30mA)</td><td>RCD tester</td><td>Trip &#8804; 300 ms at I&#916;n; &#8804; 40 ms at 5&times;I&#916;n</td><td><a href="as3000viewer.html#cl-8.3.2" target="_blank">8.3.2.6</a></td></tr>
             <tr><td>RCD trip (10mA)</td><td>RCD tester</td><td>Trip &#8804; 40 ms at I&#916;n</td><td><a href="as3000viewer.html#cl-8.3.2" target="_blank">8.3.2.6</a></td></tr>
             <tr><td>Loop impedance Zs</td><td>Loop impedance tester</td><td>Zs &#8804; Zs(max) per Table 8.1</td><td><a href="as3000viewer.html#cl-8.3.2" target="_blank">8.3.2.5</a></td></tr>
             <tr><td>Prospective fault</td><td>Loop tester or calculated</td><td>&#8804; switchgear fault rating</td><td><a href="as3000viewer.html#cl-8.3.2" target="_blank">8.3.2.7</a></td></tr>
-            <tr><td>Voltage</td><td>Multimeter (CAT III)</td><td>230V &plusmn;6% (216&ndash;244V) L-N</td><td>&mdash;</td></tr>
+            <tr><td>Voltage</td><td>Multimeter (CAT III)</td><td>230V +10% / -6% (216&ndash;253V) L-N (AS 60038)</td><td>&mdash;</td></tr>
           </tbody>
         </table>
       </div>
@@ -110,16 +145,16 @@
       <div class="progress-text" id="prog_switchboard">0 / 10 complete</div>
       <div class="progress-bar"><div class="progress-fill" id="bar_switchboard" style="width:0%;"></div></div>
       <ul class="checklist" data-group="switchboard">
-        <li><label><input type="checkbox" onchange="updateProgress('switchboard')"><strong>Factory test certificates</strong> received and reviewed (type-tested assembly per AS/NZS 61439)</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('switchboard')"><strong>Switchboard nameplate</strong> &mdash; rated voltage, current, fault rating, IP rating, manufacturer details</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('switchboard')"><strong>Busbar torque check</strong> &mdash; all busbar joints torqued to specification and witness marked</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('switchboard')"><strong>Thermal imaging</strong> &mdash; infrared scan after 1 hr under load. No hot spots > 10&deg;C above ambient differential</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('switchboard')"><strong>CB trip settings</strong> &mdash; all adjustable circuit breaker trip units set per coordination study</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('switchboard')"><strong>Metering verification</strong> &mdash; CT ratios correct, meter reads correctly, phase assignment verified</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('switchboard')"><strong>Interlock testing</strong> &mdash; mechanical and electrical interlocks function correctly</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('switchboard')"><strong>SPD status</strong> &mdash; SPD indicators show green/healthy. Backup fuses intact</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('switchboard')"><strong>BMS integration</strong> &mdash; all monitored points confirmed on BMS (status, alarms, metering)</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('switchboard')"><strong>As-built drawings</strong> &mdash; switchboard single-line diagram and schedule updated as-built</label></li>
+        <li><label><input type="checkbox"><strong>Factory test certificates</strong> received and reviewed (type-tested assembly per AS/NZS 61439)</label></li>
+        <li><label><input type="checkbox"><strong>Switchboard nameplate</strong> &mdash; rated voltage, current, fault rating, IP rating, manufacturer details</label></li>
+        <li><label><input type="checkbox"><strong>Busbar torque check</strong> &mdash; all busbar joints torqued to specification and witness marked</label></li>
+        <li><label><input type="checkbox"><strong>Thermal imaging</strong> &mdash; infrared scan after 1 hr under load. No hot spots > 10&deg;C above ambient differential</label></li>
+        <li><label><input type="checkbox"><strong>CB trip settings</strong> &mdash; all adjustable circuit breaker trip units set per coordination study</label></li>
+        <li><label><input type="checkbox"><strong>Metering verification</strong> &mdash; CT ratios correct, meter reads correctly, phase assignment verified</label></li>
+        <li><label><input type="checkbox"><strong>Interlock testing</strong> &mdash; mechanical and electrical interlocks function correctly</label></li>
+        <li><label><input type="checkbox"><strong>SPD status</strong> &mdash; SPD indicators show green/healthy. Backup fuses intact</label></li>
+        <li><label><input type="checkbox"><strong>BMS integration</strong> &mdash; all monitored points confirmed on BMS (status, alarms, metering)</label></li>
+        <li><label><input type="checkbox"><strong>As-built drawings</strong> &mdash; switchboard single-line diagram and schedule updated as-built</label></li>
       </ul>
       <button class="calc-button" onclick="window.print()">Print Checklist</button>
     </div>
@@ -129,18 +164,18 @@
       <div class="progress-text" id="prog_generator">0 / 12 complete</div>
       <div class="progress-bar"><div class="progress-fill" id="bar_generator" style="width:0%;"></div></div>
       <ul class="checklist" data-group="generator">
-        <li><label><input type="checkbox" onchange="updateProgress('generator')"><strong>Mechanical inspection:</strong> Fuel lines, exhaust, cooling, vibration mounts, base tank</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('generator')"><strong>Fuel system:</strong> Day tank filled, main tank level, auto transfer from bulk, fuel polishing</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('generator')"><strong>Battery check:</strong> Starter batteries charged, electrolyte level, charger operational</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('generator')"><strong>ATS operation:</strong> Simulate mains failure &mdash; ATS transfers to generator within design time</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('generator')"><strong>ATS retransfer:</strong> Restore mains &mdash; ATS retransfers after cooldown delay (typically 5 min)</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('generator')"><strong>Voltage & frequency:</strong> 415V &plusmn;2%, 50 Hz &plusmn;0.5% steady state under load</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('generator')"><strong>Step loading:</strong> Apply loads in steps per AS/NZS 3010. Verify voltage dip < 15% per step</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('generator')"><strong>Full load run:</strong> 2-hour run at full rated load. Record voltage, current, frequency, fuel consumption</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('generator')"><strong>Earth fault protection:</strong> Generator earth protection scheme verified per AS/NZS 3010</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('generator')"><strong>Remote monitoring:</strong> BMS alarms &mdash; gen running, gen fault, low fuel, ATS position</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('generator')"><strong>Exhaust emissions:</strong> Verify exhaust doesn't affect air intakes or occupied areas</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('generator')"><strong>Documentation:</strong> Operating manual, maintenance schedule, emergency procedures on site</label></li>
+        <li><label><input type="checkbox"><strong>Mechanical inspection:</strong> Fuel lines, exhaust, cooling, vibration mounts, base tank</label></li>
+        <li><label><input type="checkbox"><strong>Fuel system:</strong> Day tank filled, main tank level, auto transfer from bulk, fuel polishing</label></li>
+        <li><label><input type="checkbox"><strong>Battery check:</strong> Starter batteries charged, electrolyte level, charger operational</label></li>
+        <li><label><input type="checkbox"><strong>ATS operation:</strong> Simulate mains failure &mdash; ATS transfers to generator within design time</label></li>
+        <li><label><input type="checkbox"><strong>ATS retransfer:</strong> Restore mains &mdash; ATS retransfers after cooldown delay (typically 5 min)</label></li>
+        <li><label><input type="checkbox"><strong>Voltage & frequency:</strong> 400V (230V L-N) &plusmn;2%, 50 Hz &plusmn;0.5% steady state under load</label></li>
+        <li><label><input type="checkbox"><strong>Step loading:</strong> Apply loads in steps per AS/NZS 3010. Verify voltage dip < 15% per step</label></li>
+        <li><label><input type="checkbox"><strong>Full load run:</strong> 2-hour run at full rated load. Record voltage, current, frequency, fuel consumption</label></li>
+        <li><label><input type="checkbox"><strong>Earth fault protection:</strong> Generator earth protection scheme verified per AS/NZS 3010</label></li>
+        <li><label><input type="checkbox"><strong>Remote monitoring:</strong> BMS alarms &mdash; gen running, gen fault, low fuel, ATS position</label></li>
+        <li><label><input type="checkbox"><strong>Exhaust emissions:</strong> Verify exhaust doesn't affect air intakes or occupied areas</label></li>
+        <li><label><input type="checkbox"><strong>Documentation:</strong> Operating manual, maintenance schedule, emergency procedures on site</label></li>
       </ul>
       <button class="calc-button" onclick="window.print()">Print Checklist</button>
     </div>
@@ -150,47 +185,371 @@
       <div class="progress-text" id="prog_lighting">0 / 10 complete</div>
       <div class="progress-bar"><div class="progress-fill" id="bar_lighting" style="width:0%;"></div></div>
       <ul class="checklist" data-group="lighting">
-        <li><label><input type="checkbox" onchange="updateProgress('lighting')"><strong>Lux level survey:</strong> Measure and record lux levels in representative areas. Compare to AS/NZS 1680 requirements.</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('lighting')"><strong>Lighting control:</strong> Verify dimming, switching, occupancy sensors, daylight sensors operate correctly</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('lighting')"><strong>Emergency lighting &mdash; duration test:</strong> Full discharge test for rated duration (90 min per AS/NZS 2293.2)</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('lighting')"><strong>Emergency lighting &mdash; lux levels:</strong> Measure emergency lux levels on escape routes (&#8805; 0.5 lux per AS/NZS 2293.1)</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('lighting')"><strong>Exit signs:</strong> All exit signs illuminated, correct direction, visible from required distance</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('lighting')"><strong>Emergency lighting log:</strong> Emergency luminaire register created with location, type, battery, test date</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('lighting')"><strong>Lighting power density:</strong> Verify compliance with NCC Section J6 (max W/m&sup2;) for applicable areas</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('lighting')"><strong>External lighting:</strong> Verify no light spill to neighbouring properties per AS 4282 (control of obtrusive effects)</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('lighting')"><strong>DALI/KNX addressing:</strong> All luminaires correctly addressed and assigned to groups/scenes</label></li>
-        <li><label><input type="checkbox" onchange="updateProgress('lighting')"><strong>Central monitoring:</strong> Emergency lighting test system (if fitted) reports all luminaires healthy</label></li>
+        <li><label><input type="checkbox"><strong>Lux level survey:</strong> Measure and record lux levels in representative areas. Compare to AS/NZS 1680 requirements.</label></li>
+        <li><label><input type="checkbox"><strong>Lighting control:</strong> Verify dimming, switching, occupancy sensors, daylight sensors operate correctly</label></li>
+        <li><label><input type="checkbox"><strong>Emergency lighting &mdash; duration test:</strong> Full discharge test for rated duration (90 min per AS/NZS 2293.2)</label></li>
+        <li><label><input type="checkbox"><strong>Emergency lighting &mdash; lux levels:</strong> Measure emergency lux levels on escape routes (&#8805; 0.5 lux per AS/NZS 2293.1)</label></li>
+        <li><label><input type="checkbox"><strong>Exit signs:</strong> All exit signs illuminated, correct direction, visible from required distance</label></li>
+        <li><label><input type="checkbox"><strong>Emergency lighting log:</strong> Emergency luminaire register created with location, type, battery, test date</label></li>
+        <li><label><input type="checkbox"><strong>Lighting power density:</strong> Verify compliance with NCC Section J6 (max W/m&sup2;) for applicable areas</label></li>
+        <li><label><input type="checkbox"><strong>External lighting:</strong> Verify no light spill to neighbouring properties per AS 4282 (control of obtrusive effects)</label></li>
+        <li><label><input type="checkbox"><strong>DALI/KNX addressing:</strong> All luminaires correctly addressed and assigned to groups/scenes</label></li>
+        <li><label><input type="checkbox"><strong>Central monitoring:</strong> Emergency lighting test system (if fitted) reports all luminaires healthy</label></li>
       </ul>
       <button class="calc-button" onclick="window.print()">Print Checklist</button>
     </div>
+    <div id="solar" class="tab-content">
+      <h2>Solar PV &amp; Battery (BESS) Commissioning</h2>
+      <div class="info-box"><strong>AS/NZS 5033:2021</strong> (PV arrays), <strong>AS/NZS 4777.1:2024</strong> (inverter installation), <strong>AS/NZS 5139:2019</strong> (battery systems). Confirm the network service provider (DNSP) connection agreement settings before export.</div>
+      <div class="progress-text" id="prog_solar">0 / 12 complete</div>
+      <div class="progress-bar"><div class="progress-fill" id="bar_solar" style="width:0%;"></div></div>
+      <ul class="checklist" data-group="solar">
+        <li><label><input type="checkbox"><strong>Array inspection:</strong> Modules, mounting, roof penetrations and cable support per AS/NZS 5033; no cables on sharp edges or exposed to UV without rating</label></li>
+        <li><label><input type="checkbox"><strong>DC isolators:</strong> PV array isolator(s) and inverter DC isolator rated for DC voltage/current, correctly located and labelled (AS/NZS 5033)</label></li>
+        <li><label><input type="checkbox"><strong>String open-circuit voltage (Voc):</strong> Measured per string, compared to expected Voc at measured temperature; polarity correct before connecting to inverter</label></li>
+        <li><label><input type="checkbox"><strong>String short-circuit / operating current:</strong> Isc or Imp measured per string and consistent between like strings</label></li>
+        <li><label><input type="checkbox"><strong>PV insulation resistance:</strong> Array IR test to AS/NZS 5033 (test voltage per array Voc); record result</label></li>
+        <li><label><input type="checkbox"><strong>Earthing / equipotential bonding</strong> of array frames where required (AS/NZS 5033)</label></li>
+        <li><label><input type="checkbox"><strong>Inverter settings:</strong> Region/power quality response modes (volt-var, volt-watt), export limit and protection settings per AS/NZS 4777.2 and DNSP requirements; settings screenshot recorded</label></li>
+        <li><label><input type="checkbox"><strong>Anti-islanding / disconnection test:</strong> Open main switch (inverter supply) &mdash; inverter ceases export and reconnects only after the required delay</label></li>
+        <li><label><input type="checkbox"><strong>Main switch (inverter supply) and labelling:</strong> Dual-supply signage at main switchboard, meter box and inverter (AS/NZS 4777.1)</label></li>
+        <li><label><input type="checkbox"><strong>BESS location and enclosure:</strong> Clearances, restricted locations, ventilation and barriers per AS/NZS 5139; battery isolation devices installed</label></li>
+        <li><label><input type="checkbox"><strong>BESS commissioning:</strong> Battery management system healthy, charge/discharge verified, backup/off-grid changeover (if fitted) tested</label></li>
+        <li><label><input type="checkbox"><strong>Documentation:</strong> Shutdown procedure, system schematic, test sheets and DNSP approval left on site</label></li>
+      </ul>
+      <button class="calc-button" onclick="window.print()">Print Checklist</button>
+    </div>
+    <div id="ev" class="tab-content">
+      <h2>EV Charger Commissioning</h2>
+      <div class="info-box"><strong>AS/NZS 3000:2018</strong> (incl. Amdt 2 requirements for EV charging), <strong>IEC 61851-1</strong> (EV conductive charging). Verify the manufacturer&rsquo;s installation instructions take precedence on device-specific settings.</div>
+      <div class="progress-text" id="prog_ev">0 / 10 complete</div>
+      <div class="progress-bar"><div class="progress-fill" id="bar_ev" style="width:0%;"></div></div>
+      <ul class="checklist" data-group="ev">
+        <li><label><input type="checkbox"><strong>Dedicated final subcircuit</strong> for each charger, cable sized for continuous load (no diversity on the charger circuit) and voltage drop checked</label></li>
+        <li><label><input type="checkbox"><strong>RCD protection:</strong> Type A 30 mA RCD plus 6 mA DC fault detection (RDC-DD) in charger, or Type B RCD, per manufacturer and AS/NZS 3000</label></li>
+        <li><label><input type="checkbox"><strong>RCD trip test</strong> at rated I&#916;n recorded on the test results sheet</label></li>
+        <li><label><input type="checkbox"><strong>Earth fault loop impedance</strong> measured at charger terminals and within limit for the protective device</label></li>
+        <li><label><input type="checkbox"><strong>Load management / max demand:</strong> Dynamic load management configured; maximum demand on consumer mains and supply checked</label></li>
+        <li><label><input type="checkbox"><strong>Charger configuration:</strong> Current limit, phase configuration and network/OCPP back-end commissioning complete</label></li>
+        <li><label><input type="checkbox"><strong>Functional charge test</strong> with a vehicle or EV simulator &mdash; charge starts, stops and reports correctly</label></li>
+        <li><label><input type="checkbox"><strong>Mechanical protection:</strong> Bollards / wheel stops where exposed to vehicle impact; IP rating suitable for location</label></li>
+        <li><label><input type="checkbox"><strong>Signage and labelling:</strong> Circuit ID at switchboard and charger; emergency isolation identified</label></li>
+        <li><label><input type="checkbox"><strong>Handover:</strong> User instructions, app/RFID setup and warranty registration provided</label></li>
+      </ul>
+      <button class="calc-button" onclick="window.print()">Print Checklist</button>
+    </div>
+    <div id="fire" class="tab-content">
+      <h2>Fire &amp; Essential Services Interfaces</h2>
+      <div class="info-box"><strong>NCC Volume One</strong> Part E, <strong>AS 1670.1</strong> (fire detection), <strong>AS/NZS 3000 <a href="as3000viewer.html#cl-7.2" class="clause" target="_blank">cl 7.2</a></strong> (safety services), <strong>AS/NZS 3013</strong> (wiring system fire rating), <strong>AS 1851</strong> (routine service). Coordinate witness testing with the fire services contractor and certifier.</div>
+      <div class="progress-text" id="prog_fire">0 / 10 complete</div>
+      <div class="progress-bar"><div class="progress-fill" id="bar_fire" style="width:0%;"></div></div>
+      <ul class="checklist" data-group="fire">
+        <li><label><input type="checkbox"><strong>Safety services supplies:</strong> Fire pumps, sprinkler, smoke control and lifts supplied from the supply side of the main switch, separately controlled and labelled per AS/NZS 3000 cl 7.2</label></li>
+        <li><label><input type="checkbox"><strong>Fire-rated wiring:</strong> WS-classified cables and supports to AS/NZS 3013 for required duration</label></li>
+        <li><label><input type="checkbox"><strong>FIP interface:</strong> Fire indicator panel to MSB/MCC shutdown relays verified (mechanical plant, AHU shutdown on alarm)</label></li>
+        <li><label><input type="checkbox"><strong>Smoke control:</strong> Stair pressurisation / smoke exhaust fans start on alarm and run from correct supply</label></li>
+        <li><label><input type="checkbox"><strong>Lift homing:</strong> Lifts recall to designated floor on fire alarm signal</label></li>
+        <li><label><input type="checkbox"><strong>Door release / access control:</strong> Electromagnetic locks release on fire alarm and loss of power</label></li>
+        <li><label><input type="checkbox"><strong>Generator / UPS for essential loads:</strong> Essential services transfer to standby supply and run on loss of mains</label></li>
+        <li><label><input type="checkbox"><strong>Sound system / EWIS:</strong> Emergency warning system supply and interface tested (AS 1670.4)</label></li>
+        <li><label><input type="checkbox"><strong>Cause-and-effect matrix</strong> witnessed and signed by fire contractor, electrical contractor and certifier</label></li>
+        <li><label><input type="checkbox"><strong>Essential safety measures (ESM) records:</strong> Logbook, schedule and baseline data handed over for AS 1851 maintenance</label></li>
+      </ul>
+      <button class="calc-button" onclick="window.print()">Print Checklist</button>
+    </div>
+    <div id="results" class="tab-content">
+      <h2>Circuit Test Results Sheet</h2>
+      <div class="info-box"><strong>AS/NZS 3000:2018 Section 8 / AS/NZS 3017.</strong> Enter readings per final subcircuit. Pass/fail is evaluated automatically:
+        IR &#8805; 1 M&#937; (500 V DC); Zs &#8804; Zs(max) where Zs(max) = U<sub>0</sub> / I<sub>a</sub> with U<sub>0</sub> = 230 V and I<sub>a</sub> = MCB mean tripping current (Type B 4&times;I<sub>n</sub>, C 7.5&times;I<sub>n</sub>, D 12.5&times;I<sub>n</sub>) &mdash; the basis of AS/NZS 3000 Table 8.1 for 0.4 s disconnection;
+        RCD trip &#8804; 300 ms (30 mA) / &#8804; 40 ms (10 mA) at I&#916;n. For fuses or other devices, enter Zs(max) from the standard or manufacturer data in the override column. Continuity is recorded only (compare against the calculated R<sub>1</sub>+R<sub>2</sub> for the circuit).</div>
+      <div class="warn-box">Values are generic calculations for screening; confirm against the current edition of AS/NZS 3000 Table 8.1/8.2 and device data. Measured Zs is taken at ambient conductor temperature.</div>
+      <div class="tr-wrap">
+      <table class="ref-table tr-table" id="trTable">
+        <thead><tr><th>Circuit</th><th>Device</th><th>I<sub>n</sub> (A)</th><th>Continuity (&#937;)</th><th>IR (M&#937;)</th><th>Zs meas (&#937;)</th><th>Zs max (&#937;)</th><th>RCD I&#916;n</th><th>Trip (ms)</th><th>Result</th><th></th></tr></thead>
+        <tbody id="trBody"></tbody>
+      </table>
+      </div>
+      <button class="calc-button" onclick="addResultRow()">Add Circuit</button>
+      <button class="btn-export" onclick="exportResults()">Export Results CSV</button>
+      <div class="progress-text" id="trSummary" style="margin-top:10px;"></div>
+    </div>
   </div>
   <script>
+    var GROUP_TITLES = { preEnerg: 'Pre-Energisation', testing: 'Electrical Testing', switchboard: 'Switchboard T&C', generator: 'Generator T&C', lighting: 'Lighting & Emergency', solar: 'Solar PV / BESS', ev: 'EV Chargers', fire: 'Fire & Essential Services' };
     function showTab(tabId) {
-      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
-      document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
-      document.getElementById(tabId).classList.add('active');
-      event.target.classList.add('active');
+      document.querySelectorAll('.tab-content').forEach(function(t) { t.classList.toggle('active', t.id === tabId); });
+      document.querySelectorAll('.tabs button').forEach(function(b) { b.classList.toggle('active', b.getAttribute('data-tab') === tabId); });
+    }
+    document.querySelectorAll('.tabs button').forEach(function(b) {
+      b.addEventListener('click', function() { showTab(b.getAttribute('data-tab')); });
+    });
+
+    function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function itemText(li) { var l = li.querySelector('label'); return l ? l.textContent.replace(/\s+/g, ' ').trim() : ''; }
+    // Status: '' pending, 'done', 'na', 'defect'
+    function itemStatus(li) {
+      var sel = li.querySelector('.item-status').value;
+      if (sel === 'na' || sel === 'defect') return sel;
+      return li.querySelector('input[type="checkbox"]').checked ? 'done' : '';
+    }
+    function applyStatusClass(li) {
+      var st = itemStatus(li);
+      li.classList.toggle('st-na', st === 'na');
+      li.classList.toggle('st-defect', st === 'defect');
+      var note = li.querySelector('.item-note');
+      note.placeholder = st === 'defect' ? 'Defect description / action required' : 'Notes / readings';
+      var t = li.querySelector('.item-time');
+      t.textContent = li.dataset.ts ? (st ? 'Status set ' : 'Updated ') + new Date(li.dataset.ts).toLocaleString() : '';
     }
 
     function updateProgress(group) {
-      const checks = document.querySelectorAll(`[data-group="${group}"] input[type="checkbox"]`);
-      const total = checks.length;
-      const done = [...checks].filter(c => c.checked).length;
-      document.getElementById(`prog_${group}`).textContent = `${done} / ${total} complete`;
-      document.getElementById(`bar_${group}`).style.width = `${(done/total*100)}%`;
+      var lis = document.querySelectorAll('[data-group="' + group + '"] > li');
+      var total = 0, done = 0, na = 0, def = 0;
+      lis.forEach(function(li) {
+        var st = itemStatus(li);
+        if (st === 'na') { na++; return; }
+        total++;
+        if (st === 'done') done++;
+        if (st === 'defect') def++;
+      });
+      var txt = done + ' / ' + total + ' complete';
+      if (na) txt += ' (' + na + ' N/A)';
+      if (def) txt += ' — ' + def + ' defect' + (def > 1 ? 's' : '');
+      document.getElementById('prog_' + group).textContent = txt;
+      document.getElementById('bar_' + group).style.width = (total ? done / total * 100 : 100) + '%';
     }
-    function exportChecklist() {
-      var rows = [];
+    function allItems() {
+      var out = [];
       document.querySelectorAll('.checklist').forEach(function(ul) {
-        var group = ul.getAttribute('data-group') || 'unknown';
-        ul.querySelectorAll('li').forEach(function(li) {
-          var cb = li.querySelector('input[type="checkbox"]');
-          var text = li.textContent.trim();
-          rows.push([group, cb && cb.checked ? 'DONE' : 'PENDING', text]);
+        var group = ul.getAttribute('data-group');
+        ul.querySelectorAll(':scope > li').forEach(function(li) {
+          out.push({ group: group, status: itemStatus(li), text: itemText(li), note: li.querySelector('.item-note').value, ts: li.dataset.ts || '' });
         });
       });
-      OmniExport.toCSV(['Group','Status','Item'], rows, 'commissioning-checklist');
+      return out;
     }
+    var STATUS_LABEL = { '': 'PENDING', done: 'DONE', na: 'N/A', defect: 'DEFECT' };
+    function exportChecklist() {
+      var rows = allItems().map(function(it) { return [GROUP_TITLES[it.group] || it.group, STATUS_LABEL[it.status], it.text, it.note, it.ts ? new Date(it.ts).toLocaleString() : '']; });
+      var defects = allItems().filter(function(it) { return it.status === 'defect'; });
+      if (defects.length) {
+        rows.push(['', '', '', '', '']);
+        rows.push(['DEFECTS LIST', '', '', '', '']);
+        defects.forEach(function(it) { rows.push([GROUP_TITLES[it.group], 'DEFECT', it.text, it.note, it.ts ? new Date(it.ts).toLocaleString() : '']); });
+      }
+      OmniExport.toCSV(['Group', 'Status', 'Item', 'Notes / Defect', 'Timestamp'], rows, 'commissioning-checklist');
+    }
+
+    /* ---------- Test results sheet ---------- */
+    // Zs(max) = U0 / Ia, U0 = 230 V; Ia = mean tripping current (AS/NZS 3000 Table 8.1 basis, 0.4 s)
+    var MCB_MULT = { B: 4, C: 7.5, D: 12.5 };
+    var U0 = 230;
+    function zsMaxCalc(dev, In) {
+      if (!MCB_MULT[dev] || !(In > 0)) return null;
+      return U0 / (MCB_MULT[dev] * In);
+    }
+    function num(v) { var n = parseFloat(v); return isFinite(n) ? n : null; }
+    var TR_FIELDS = ['cct', 'dev', 'In', 'cont', 'ir', 'zs', 'zsmax', 'rcd', 'trip'];
+    function addResultRow(data) {
+      data = data || {};
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td><input data-f="cct" placeholder="e.g. L1-01"></td>' +
+        '<td><select data-f="dev"><option value="C">MCB C</option><option value="B">MCB B</option><option value="D">MCB D</option><option value="other">Fuse / other</option></select></td>' +
+        '<td><input data-f="In" type="number" min="0" step="1" placeholder="20"></td>' +
+        '<td><input data-f="cont" type="number" min="0" step="0.01"></td>' +
+        '<td><input data-f="ir" type="number" min="0" step="0.1"></td>' +
+        '<td><input data-f="zs" type="number" min="0" step="0.01"></td>' +
+        '<td><input data-f="zsmax" type="number" min="0" step="0.01" title="Leave blank to use calculated value; enter to override"></td>' +
+        '<td><select data-f="rcd"><option value="">None</option><option value="30">30 mA</option><option value="10">10 mA</option></select></td>' +
+        '<td><input data-f="trip" type="number" min="0" step="1"></td>' +
+        '<td class="tr-res"></td>' +
+        '<td><button type="button" class="btn-export" aria-label="Remove row">&times;</button></td>';
+      TR_FIELDS.forEach(function(f) { if (data[f] != null) tr.querySelector('[data-f="' + f + '"]').value = data[f]; });
+      tr.querySelector('button').addEventListener('click', function() { tr.remove(); evalResults(); saveState(); });
+      document.getElementById('trBody').appendChild(tr);
+      evalResults();
+    }
+    function rowData(tr) { var d = {}; TR_FIELDS.forEach(function(f) { d[f] = tr.querySelector('[data-f="' + f + '"]').value; }); return d; }
+    function evalRow(d) {
+      var fails = [], In = num(d.In);
+      var zmaxOverride = num(d.zsmax);
+      var zmax = zmaxOverride != null ? zmaxOverride : zsMaxCalc(d.dev, In);
+      var ir = num(d.ir), zs = num(d.zs), trip = num(d.trip);
+      var any = ir != null || zs != null || trip != null;
+      if (ir != null && ir < 1) fails.push('IR < 1 MΩ');
+      if (zs != null) {
+        if (zmax == null) fails.push('Zs max unknown');
+        else if (zs > zmax) fails.push('Zs > ' + zmax.toFixed(2) + ' Ω');
+      }
+      if (d.rcd) {
+        var lim = d.rcd === '10' ? 40 : 300;
+        if (trip == null) fails.push('RCD trip not recorded');
+        else if (trip > lim) fails.push('Trip > ' + lim + ' ms');
+      }
+      var result = !any ? '' : (fails.length ? 'FAIL' : 'PASS');
+      return { zmax: zmax, calc: zmaxOverride == null, result: result, reason: fails.join('; ') };
+    }
+    function evalResults() {
+      var pass = 0, fail = 0;
+      document.querySelectorAll('#trBody tr').forEach(function(tr) {
+        var d = rowData(tr), r = evalRow(d);
+        var zin = tr.querySelector('[data-f="zsmax"]');
+        zin.placeholder = r.calc && r.zmax != null ? r.zmax.toFixed(2) : '';
+        var cell = tr.querySelector('.tr-res');
+        cell.className = 'tr-res ' + (r.result === 'PASS' ? 'tr-pass' : r.result === 'FAIL' ? 'tr-fail' : '');
+        cell.textContent = r.result + (r.reason ? ' (' + r.reason + ')' : '');
+        if (r.result === 'PASS') pass++; else if (r.result === 'FAIL') fail++;
+      });
+      var n = document.querySelectorAll('#trBody tr').length;
+      document.getElementById('trSummary').textContent = n + ' circuit(s): ' + pass + ' pass, ' + fail + ' fail, ' + (n - pass - fail) + ' not tested';
+    }
+    function resultsData() { return [].map.call(document.querySelectorAll('#trBody tr'), rowData); }
+    function exportResults() {
+      var rows = resultsData().map(function(d) {
+        var r = evalRow(d);
+        return [d.cct, d.dev, d.In, d.cont, d.ir, d.zs, r.zmax != null ? r.zmax.toFixed(2) : '', d.rcd ? d.rcd + ' mA' : '', d.trip, r.result, r.reason];
+      });
+      OmniExport.toCSV(['Circuit', 'Device', 'In (A)', 'Continuity (ohm)', 'IR (Mohm)', 'Zs meas (ohm)', 'Zs max (ohm)', 'RCD', 'Trip (ms)', 'Result', 'Reason'], rows, 'circuit-test-results');
+    }
+    document.getElementById('trBody').addEventListener('input', evalResults);
+    document.getElementById('trBody').addEventListener('change', evalResults);
+
+    /* ---------- Report ---------- */
+    function generateReport() {
+      var hdr = {};
+      document.querySelectorAll('[data-hdr]').forEach(function(el) { hdr[el.getAttribute('data-hdr')] = el.value; });
+      var items = allItems();
+      var h = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Commissioning Report - ' + esc(hdr.project || 'Untitled') + '</title><style>' +
+        'body{font-family:Arial,sans-serif;font-size:11px;color:#000;margin:20px;}h1{font-size:18px;}h2{font-size:14px;border-bottom:2px solid #000;margin-top:18px;}' +
+        'table{border-collapse:collapse;width:100%;margin:6px 0;}th,td{border:1px solid #666;padding:3px 5px;text-align:left;vertical-align:top;}th{background:#eee;}' +
+        '.DEFECT,.FAIL{color:#b91c1c;font-weight:bold;}.DONE,.PASS{color:#15803d;}.sig td{height:40px;}.hdr td{width:25%;}@media print{button{display:none;}h2{page-break-after:avoid;}}' +
+        '</style></head><body><button onclick="window.print()">Print / Save as PDF</button>' +
+        '<h1>Testing &amp; Commissioning Sign-off Report</h1>' +
+        '<table class="hdr"><tr><th>Project</th><td>' + esc(hdr.project) + '</td><th>Site</th><td>' + esc(hdr.site) + '</td></tr>' +
+        '<tr><th>Tester</th><td>' + esc(hdr.tester) + '</td><th>Date</th><td>' + esc(hdr.date) + '</td></tr>' +
+        '<tr><th>Generated</th><td colspan="3">' + esc(new Date().toLocaleString()) + '</td></tr></table>';
+      h += '<h2>Summary</h2><table><tr><th>Checklist</th><th>Done</th><th>Applicable</th><th>N/A</th><th>Defects</th><th>Outstanding</th></tr>';
+      Object.keys(GROUP_TITLES).forEach(function(g) {
+        var gi = items.filter(function(i) { return i.group === g; });
+        var c = function(s) { return gi.filter(function(i) { return i.status === s; }).length; };
+        var na = c('na');
+        h += '<tr><td>' + esc(GROUP_TITLES[g]) + '</td><td>' + c('done') + '</td><td>' + (gi.length - na) + '</td><td>' + na + '</td><td>' + c('defect') + '</td><td>' + c('') + '</td></tr>';
+      });
+      h += '</table>';
+      var defects = items.filter(function(i) { return i.status === 'defect'; });
+      h += '<h2>Defects List (' + defects.length + ')</h2>';
+      h += defects.length ? '<table><tr><th>#</th><th>Checklist</th><th>Item</th><th>Defect / action</th><th>Recorded</th></tr>' + defects.map(function(i, n) {
+        return '<tr><td>' + (n + 1) + '</td><td>' + esc(GROUP_TITLES[i.group]) + '</td><td>' + esc(i.text) + '</td><td>' + esc(i.note) + '</td><td>' + (i.ts ? esc(new Date(i.ts).toLocaleString()) : '') + '</td></tr>';
+      }).join('') + '</table>' : '<p>No defects recorded.</p>';
+      var outstanding = items.filter(function(i) { return i.status === ''; });
+      h += '<h2>Outstanding Items (' + outstanding.length + ')</h2>';
+      h += outstanding.length ? '<table><tr><th>Checklist</th><th>Item</th><th>Notes</th></tr>' + outstanding.map(function(i) {
+        return '<tr><td>' + esc(GROUP_TITLES[i.group]) + '</td><td>' + esc(i.text) + '</td><td>' + esc(i.note) + '</td></tr>';
+      }).join('') + '</table>' : '<p>No outstanding items.</p>';
+      Object.keys(GROUP_TITLES).forEach(function(g) {
+        var gi = items.filter(function(i) { return i.group === g; });
+        h += '<h2>' + esc(GROUP_TITLES[g]) + '</h2><table><tr><th style="width:60px">Status</th><th>Item</th><th>Notes</th><th style="width:110px">Timestamp</th></tr>' + gi.map(function(i) {
+          var lab = STATUS_LABEL[i.status];
+          return '<tr><td class="' + lab.replace('/', '') + '">' + lab + '</td><td>' + esc(i.text) + '</td><td>' + esc(i.note) + '</td><td>' + (i.ts ? esc(new Date(i.ts).toLocaleString()) : '') + '</td></tr>';
+        }).join('') + '</table>';
+      });
+      var res = resultsData();
+      if (res.length) {
+        h += '<h2>Circuit Test Results</h2><table><tr><th>Circuit</th><th>Device</th><th>In (A)</th><th>Cont. (&Omega;)</th><th>IR (M&Omega;)</th><th>Zs (&Omega;)</th><th>Zs max (&Omega;)</th><th>RCD</th><th>Trip (ms)</th><th>Result</th></tr>' + res.map(function(d) {
+          var r = evalRow(d);
+          return '<tr><td>' + esc(d.cct) + '</td><td>' + esc(d.dev) + '</td><td>' + esc(d.In) + '</td><td>' + esc(d.cont) + '</td><td>' + esc(d.ir) + '</td><td>' + esc(d.zs) + '</td><td>' + (r.zmax != null ? r.zmax.toFixed(2) : '') + '</td><td>' + (d.rcd ? esc(d.rcd) + ' mA' : '') + '</td><td>' + esc(d.trip) + '</td><td class="' + r.result + '">' + r.result + (r.reason ? ' &ndash; ' + esc(r.reason) : '') + '</td></tr>';
+        }).join('') + '</table><p>Zs max = 230 V / I<sub>a</sub> (MCB B 4&times;, C 7.5&times;, D 12.5&times; I<sub>n</sub>) unless overridden. IR &ge; 1 M&Omega;. RCD &le; 300 ms (30 mA) / 40 ms (10 mA).</p>';
+      }
+      h += '<h2>Sign-off</h2><table class="sig"><tr><th style="width:22%">Role</th><th>Name</th><th>Licence / Company</th><th>Signature</th><th style="width:14%">Date</th></tr>' +
+        ['Tested by (electrical contractor)', 'Witnessed by', 'Client / Superintendent', 'Certifier / Inspector'].map(function(r) { return '<tr><td>' + r + '</td><td></td><td></td><td></td><td></td></tr>'; }).join('') + '</table>';
+      h += '<p style="margin-top:12px;font-size:10px;">Verification per AS/NZS 3000:2018 Section 8 and AS/NZS 3017. Generated by OMNI Testing &amp; Commissioning Checklists.</p></body></html>';
+      var w = window.open('', '_blank');
+      if (!w) { alert('Pop-up blocked: allow pop-ups to generate the report.'); return; }
+      w.document.open(); w.document.write(h); w.document.close();
+    }
+
+    /* ---------- Persistence ---------- */
+    var STORE_KEY = 'omni_tcommissioning_v1';
+    function saveState() {
+      var state = { header: {}, items: {}, results: resultsData() };
+      document.querySelectorAll('[data-hdr]').forEach(function(el) { state.header[el.getAttribute('data-hdr')] = el.value; });
+      document.querySelectorAll('.checklist').forEach(function(ul) {
+        state.items[ul.getAttribute('data-group')] = [].map.call(ul.querySelectorAll(':scope > li'), function(li) {
+          return { c: li.querySelector('input[type="checkbox"]').checked, n: li.querySelector('.item-note').value, s: li.querySelector('.item-status').value, t: li.dataset.ts || '' };
+        });
+      });
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+    function loadState() {
+      var state = null;
+      try { state = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) {}
+      if (!state) return false;
+      document.querySelectorAll('[data-hdr]').forEach(function(el) {
+        var v = state.header && state.header[el.getAttribute('data-hdr')];
+        if (typeof v === 'string') el.value = v;
+      });
+      document.querySelectorAll('.checklist').forEach(function(ul) {
+        var saved = state.items && state.items[ul.getAttribute('data-group')];
+        if (!Array.isArray(saved)) return;
+        ul.querySelectorAll(':scope > li').forEach(function(li, i) {
+          if (!saved[i]) return;
+          li.querySelector('input[type="checkbox"]').checked = !!saved[i].c;
+          li.querySelector('.item-note').value = saved[i].n || '';
+          li.querySelector('.item-status').value = saved[i].s === 'na' || saved[i].s === 'defect' ? saved[i].s : '';
+          if (saved[i].t) li.dataset.ts = saved[i].t;
+        });
+      });
+      if (Array.isArray(state.results)) state.results.forEach(addResultRow);
+      return true;
+    }
+    function refreshAllProgress() {
+      document.querySelectorAll('.checklist > li').forEach(applyStatusClass);
+      document.querySelectorAll('.checklist').forEach(function(ul) { updateProgress(ul.getAttribute('data-group')); });
+    }
+    function resetChecklist() {
+      if (!confirm('Reset all checklist progress, notes, test results and project details? This cannot be undone.')) return;
+      document.querySelectorAll('[data-hdr], .item-note').forEach(function(el) { el.value = ''; });
+      document.querySelectorAll('.checklist input[type="checkbox"]').forEach(function(cb) { cb.checked = false; });
+      document.querySelectorAll('.item-status').forEach(function(s) { s.value = ''; });
+      document.querySelectorAll('.checklist > li').forEach(function(li) { delete li.dataset.ts; });
+      document.getElementById('trBody').innerHTML = '';
+      try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+      addResultRow();
+      refreshAllProgress();
+    }
+    (function init() {
+      document.querySelectorAll('.checklist > li').forEach(function(li) {
+        var sel = document.createElement('select');
+        sel.className = 'item-status';
+        sel.setAttribute('aria-label', 'Item status');
+        sel.innerHTML = '<option value="">Done / pending</option><option value="na">N/A</option><option value="defect">Defect</option>';
+        li.appendChild(sel);
+        var note = document.createElement('input');
+        note.type = 'text';
+        note.autocomplete = 'off';
+        note.className = 'item-note';
+        note.placeholder = 'Notes / readings';
+        li.appendChild(note);
+        var t = document.createElement('div');
+        t.className = 'item-time';
+        li.appendChild(t);
+      });
+      if (!loadState() || !document.querySelector('#trBody tr')) addResultRow();
+      refreshAllProgress();
+      document.addEventListener('change', function(e) {
+        var li = e.target.closest('.checklist > li');
+        if (li && (e.target.type === 'checkbox' || e.target.classList.contains('item-status'))) {
+          if (e.target.classList.contains('item-status') && e.target.value) li.querySelector('input[type="checkbox"]').checked = false;
+          if (e.target.type === 'checkbox' && e.target.checked) li.querySelector('.item-status').value = '';
+          li.dataset.ts = new Date().toISOString();
+          applyStatusClass(li);
+          updateProgress(li.parentNode.getAttribute('data-group'));
+        }
+        saveState();
+      });
+      document.addEventListener('input', function(e) { if (e.target.matches('[data-hdr], .item-note, #trBody input')) saveState(); });
+    })();
   </script>
   <script src="omni-utils.js"></script>
 </body>

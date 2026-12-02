@@ -216,6 +216,30 @@
     .conduit-result .info-box {
       margin-bottom: 0;
     }
+    .conduit-subtable { max-width: 640px; }
+    .conduit-subtable input[type="text"], .conduit-subtable input[type="number"] { max-width: 140px; }
+    .conduit-table input.input-error, .conduit-subtable input.input-error { border-color: #ef4444; }
+    .conduit-row-btn {
+      background: none; border: 1px solid var(--border-input); color: inherit;
+      border-radius: 6px; padding: 4px 9px; cursor: pointer; font: inherit;
+    }
+    .conduit-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 18px; }
+    .conduit-svg-wrap { display: flex; justify-content: center; margin-bottom: 14px; }
+    .conduit-svg-wrap svg { width: 100%; max-width: 220px; height: auto; }
+    .conduit-svg-note { font-size: 0.78em; opacity: 0.7; text-align: center; margin: -8px 0 12px; }
+    details.conduit-details { margin: 0 0 18px; }
+    details.conduit-details summary { cursor: pointer; font-weight: 700; margin-bottom: 10px; }
+    .conduit-pull-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 12px;
+    }
+    .conduit-sched-table { overflow-x: auto; margin-bottom: 12px; }
+    .conduit-sched-table td, .conduit-sched-table th { font-size: 0.88em; }
+    #conduitScheduleBox h3, #conduitPullBox h3 { margin-top: 0; }
+    @media print {
+      #cableForm > *:not(#conduitResult):not(#conduitScheduleBox) { display: none !important; }
+      .conduit-actions, .conduit-row-btn { display: none !important; }
+      .conduit-card, .conduit-metric { border-color: #ccc; }
+    }
     @media (max-width: 768px) {
       .conduit-card-stats {
         grid-template-columns: 1fr;
@@ -229,13 +253,21 @@
     <h1>Conduit Sizer (AS/NZS 3000)</h1>
     <p class="conduit-intro">
       Enter cable quantities to size a conduit run, or split the set across multiple conduits when a smaller maximum size is preferred.<br>
-      <span>Fill factors per AS/NZS 3000:2018 <a href="as3000viewer.html#cl-C" target="_blank">Appendix C</a> Table C2: 1 cable = 53%, 2 cables = 31%, 3+ cables = 40%.</span>
+      <span>Fill factors used: 1 cable = 53%, 2 cables = 31%, 3+ cables = 40% of conduit internal area. These are the widely used industry limits (identical to NEC Chapter 9 Table 1). AS/NZS 3000:2018 <a href="as3000viewer.html#cl-C" target="_blank">Appendix C</a> is informative only and gives cable-count tables rather than a mandatory fill percentage &mdash; confirm against the project specification.</span>
     </p>
     <div class="info-box">
-      Layouts are packed largest-to-smallest, then each run is resized to the smallest conduit that still complies with the applicable fill factor.
+      Layouts are packed largest-to-smallest, then each run is resized to the smallest conduit that still complies with the applicable fill factor (reduced by any spare-capacity target).
     </div>
-    <form id="cableForm" autocomplete="off">
+    <form id="cableForm" autocomplete="off" onsubmit="return false;">
       <div class="conduit-toolbar">
+        <div class="input-group">
+          <label for="runNameInput">Run Name / Reference</label>
+          <input type="text" id="runNameInput" placeholder="e.g. MSB to DB-G1" />
+        </div>
+        <div class="input-group">
+          <label for="conduitClassSelect">Conduit Class / Material</label>
+          <select id="conduitClassSelect"></select>
+        </div>
         <div class="input-group">
           <label for="cableTypeSelect">Cable Type</label>
           <select id="cableTypeSelect">
@@ -247,89 +279,163 @@
           <label for="maxConduitSelect">Preferred Maximum Conduit</label>
           <select id="maxConduitSelect"></select>
         </div>
+        <div class="input-group">
+          <label for="spareInput">Spare Capacity Target (% of fill allowance)</label>
+          <input type="number" id="spareInput" min="0" max="90" step="5" value="0" inputmode="decimal" />
+        </div>
       </div>
+
+      <details class="conduit-details" id="conduitIdDetails">
+        <summary>Conduit internal diameters (typical values &mdash; override to suit manufacturer)</summary>
+        <p class="conduit-layout-note" id="conduitClassNote"></p>
+        <div class="conduit-table-wrap">
+          <table class="ref-table conduit-table">
+            <thead><tr><th>Nominal Size (mm)</th><th>Internal Dia. (mm)</th></tr></thead>
+            <tbody id="conduitIdBody"></tbody>
+          </table>
+        </div>
+        <div class="conduit-actions"><button type="button" class="conduit-row-btn" id="resetIdsBtn">Reset to typical values</button></div>
+      </details>
 
       <div class="conduit-table-wrap">
         <table class="ref-table conduit-table">
           <thead>
             <tr>
               <th>Cable Area (mm&sup2;)</th>
+              <th>Typical OD (mm)</th>
               <th>Number of Cables</th>
             </tr>
           </thead>
           <tbody id="cableTableBody"></tbody>
         </table>
+        <p class="conduit-svg-note">Cable ODs are generic typical values, not a specific manufacturer's data. Use custom rows below for exact ODs.</p>
       </div>
+
+      <h3>Custom Cables (data, fire-rated, XLPE/SWA, manufacturer-specific)</h3>
+      <div class="conduit-table-wrap">
+        <table class="ref-table conduit-table conduit-subtable">
+          <thead>
+            <tr><th>Description</th><th>OD (mm)</th><th>Mass (kg/m, optional)</th><th>Qty</th><th></th></tr>
+          </thead>
+          <tbody id="customCableBody"></tbody>
+        </table>
+        <div class="conduit-actions"><button type="button" class="conduit-row-btn" id="addCustomBtn">+ Add custom cable</button></div>
+      </div>
+
+      <div id="inputWarn"></div>
 
       <div class="result-box conduit-result" id="conduitResult">
         <div class="conduit-empty">Add at least one cable to generate conduit layouts and fill detail.</div>
       </div>
-      <button type="button" class="btn-export" onclick="exportConduitResult()">Export CSV</button>
+
+      <div class="result-box" id="conduitPullBox">
+        <h3>Bend &amp; Pull Checks (per conduit of the recommended layout)</h3>
+        <div class="conduit-pull-grid">
+          <div class="input-group"><label for="pullLength">Length between draw-in points (m)</label><input type="number" id="pullLength" min="0" step="1" value="30" /></div>
+          <div class="input-group"><label for="pullBends">Number of 90&deg; bends</label><input type="number" id="pullBends" min="0" step="1" value="2" /></div>
+          <div class="input-group"><label for="pullRadius">Bend centreline radius (mm)</label><input type="number" id="pullRadius" min="1" step="10" value="300" /></div>
+          <div class="input-group"><label for="pullMu">Friction coefficient &mu;</label><input type="number" id="pullMu" min="0.05" max="1" step="0.05" value="0.35" /></div>
+          <div class="input-group"><label for="pullStress">Max conductor stress (N/mm&sup2;)</label><input type="number" id="pullStress" min="1" step="5" value="50" /></div>
+        </div>
+        <div id="pullResult"></div>
+        <p class="conduit-svg-note" style="text-align:left;margin:8px 0 0">
+          Tension: straight section T = W&middot;g&middot;&mu;&middot;L&middot;w<sub>c</sub>, each bend T<sub>out</sub> = T<sub>in</sub>&middot;e<sup>&mu;&theta;</sup> (capstan equation), bends assumed at the far end (conservative). w<sub>c</sub> = weight-correction factor for 3 cables (triangular). Jam ratio = 1.05&middot;ID/OD; 2.8&ndash;3.2 is the jam-risk band for 3 equal cables. 50 N/mm&sup2; (Cu, pulling eye) and &mu; = 0.35 (lubricated PVC) are typical guidance values &mdash; use the cable manufacturer's limits. Mass is estimated from copper content (&times;1.3 for insulation) unless entered for custom cables. Bend guidance: &le; 180&deg; total between draw-in points is common practice (NEC 358.26 permits 360&deg;); AS/NZS 3000 cl 3.10 requires cables to be installable/withdrawable without damage.
+        </p>
+      </div>
+
+      <div class="conduit-actions">
+        <button type="button" class="btn-export" onclick="exportConduitResult()">Export CSV</button>
+        <button type="button" class="btn-export" id="saveRunBtn">Add Run to Schedule</button>
+      </div>
+
+      <div class="result-box" id="conduitScheduleBox">
+        <h3>Conduit Schedule</h3>
+        <div id="scheduleTable"><div class="conduit-empty">No runs saved yet. Name the run and press &ldquo;Add Run to Schedule&rdquo;.</div></div>
+        <div class="conduit-actions">
+          <button type="button" class="conduit-row-btn" id="schedCsvBtn">Export schedule CSV</button>
+          <button type="button" class="conduit-row-btn" id="schedJsonBtn">Save schedule JSON</button>
+          <label class="conduit-row-btn" for="schedImport">Load schedule JSON</label>
+          <input type="file" id="schedImport" accept="application/json,.json" style="display:none" />
+          <button type="button" class="conduit-row-btn" id="schedPrintBtn">Print / PDF</button>
+          <button type="button" class="conduit-row-btn" id="schedClearBtn">Clear schedule</button>
+        </div>
+      </div>
     </form>
   </div>
   <script src="omni-utils.js"></script>
   <script>
     const CABLE_DB = {
       single: [
-        { area: 1.5, diameter: 3.2 },
-        { area: 2.5, diameter: 3.7 },
-        { area: 4, diameter: 4.6 },
-        { area: 6, diameter: 5.2 },
-        { area: 10, diameter: 6.8 },
-        { area: 16, diameter: 8.5 },
-        { area: 25, diameter: 10.3 },
-        { area: 35, diameter: 11.6 },
-        { area: 50, diameter: 13.5 },
-        { area: 70, diameter: 15.5 },
-        { area: 95, diameter: 17.8 },
-        { area: 120, diameter: 19.5 },
-        { area: 150, diameter: 21.8 },
-        { area: 185, diameter: 24.5 },
-        { area: 240, diameter: 27.5 }
+        { area: 1.5, diameter: 3.2 }, { area: 2.5, diameter: 3.7 }, { area: 4, diameter: 4.6 },
+        { area: 6, diameter: 5.2 }, { area: 10, diameter: 6.8 }, { area: 16, diameter: 8.5 },
+        { area: 25, diameter: 10.3 }, { area: 35, diameter: 11.6 }, { area: 50, diameter: 13.5 },
+        { area: 70, diameter: 15.5 }, { area: 95, diameter: 17.8 }, { area: 120, diameter: 19.5 },
+        { area: 150, diameter: 21.8 }, { area: 185, diameter: 24.5 }, { area: 240, diameter: 27.5 }
       ],
       multicore: [
-        { area: 1.5, diameter: 9.6 },
-        { area: 2.5, diameter: 11.3 },
-        { area: 4, diameter: 13.2 },
-        { area: 6, diameter: 15.1 },
-        { area: 10, diameter: 18.5 },
-        { area: 16, diameter: 21.5 },
-        { area: 25, diameter: 25.5 },
-        { area: 35, diameter: 28.5 },
-        { area: 50, diameter: 33.5 },
-        { area: 70, diameter: 38.5 },
-        { area: 95, diameter: 43.5 },
-        { area: 120, diameter: 48.5 },
-        { area: 150, diameter: 54.0 },
-        { area: 185, diameter: 60.0 },
-        { area: 240, diameter: 68.0 }
+        { area: 1.5, diameter: 9.6 }, { area: 2.5, diameter: 11.3 }, { area: 4, diameter: 13.2 },
+        { area: 6, diameter: 15.1 }, { area: 10, diameter: 18.5 }, { area: 16, diameter: 21.5 },
+        { area: 25, diameter: 25.5 }, { area: 35, diameter: 28.5 }, { area: 50, diameter: 33.5 },
+        { area: 70, diameter: 38.5 }, { area: 95, diameter: 43.5 }, { area: 120, diameter: 48.5 },
+        { area: 150, diameter: 54.0 }, { area: 185, diameter: 60.0 }, { area: 240, diameter: 68.0 }
       ]
     };
+    // Assumed current-carrying cores for mass / pulling-eye estimate of standard multicore rows
+    const MULTICORE_CORES = 3;
 
-    const CONDUIT_DATA = [
-      { od: 20, id: 16.1 },
-      { od: 25, id: 21.2 },
-      { od: 32, id: 28.0 },
-      { od: 40, id: 35.4 },
-      { od: 50, id: 44.2 },
-      { od: 63, id: 56.8 },
-      { od: 80, id: 72.5 },
-      { od: 100, id: 93.0 },
-      { od: 125, id: 116.0 },
-      { od: 150, id: 140.0 }
-    ];
+    // Generic typical internal diameters. Not manufacturer data - override in the table.
+    const CONDUIT_CLASSES = {
+      hd: {
+        name: 'PVC rigid heavy duty (AS/NZS 2053.2, grey)',
+        note: 'Typical heavy-duty rigid PVC internal diameters (AS/NZS 2053.2 classification). Generic values; check manufacturer data.',
+        data: [[20, 16.1], [25, 21.2], [32, 28.0], [40, 35.4], [50, 44.2], [63, 56.8], [80, 72.5], [100, 93.0], [125, 116.0], [150, 140.0]]
+      },
+      md: {
+        name: 'PVC rigid medium duty (AS/NZS 2053.2, grey)',
+        note: 'Typical medium-duty rigid PVC internal diameters (thinner wall than HD). Generic values; check manufacturer data. Medium duty is not suitable where heavy-duty is required (e.g. underground, AS/NZS 3000 Table 3.6 / cl 3.11).',
+        data: [[20, 17.0], [25, 21.9], [32, 28.4], [40, 36.0], [50, 45.5], [63, 58.0], [80, 74.0], [100, 95.0], [125, 118.5], [150, 143.0]]
+      },
+      hdo: {
+        name: 'PVC heavy duty orange (underground / consumer mains)',
+        note: 'Orange heavy-duty PVC as used for underground wiring systems (AS/NZS 3000 cl 3.11 and AS/NZS 2053). Typical IDs assumed equal to grey HD; check manufacturer data.',
+        data: [[20, 16.1], [25, 21.2], [32, 28.0], [40, 35.4], [50, 44.2], [63, 56.8], [80, 72.5], [100, 93.0], [125, 116.0], [150, 140.0]]
+      },
+      steel: {
+        name: 'Steel heavy duty screwed (galvanised)',
+        note: 'Typical internal diameters for galvanised heavy-duty steel conduit (metallic conduits, AS/NZS 2053.7). Generic values; check manufacturer data.',
+        data: [[20, 16.5], [25, 21.2], [32, 28.4], [40, 35.6], [50, 46.0], [63, 58.6], [80, 73.0], [100, 95.0]]
+      }
+    };
 
-    const conduitAreas = CONDUIT_DATA.map(conduit => ({
-      od: conduit.od,
-      id: conduit.id,
-      area: Math.PI * Math.pow(conduit.id / 2, 2)
-    }));
+    const STATE_KEY = 'omni-conduit-state';
+    const IDS_KEY = 'omni-conduit-ids';
+    const SCHED_KEY = 'omni-conduit-schedule';
 
+    function lsGet(key) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+    function lsSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* ignore */ } }
+
+    let idOverrides = lsGet(IDS_KEY) || {};
+    let conduitAreas = [];
     let lastCalculatedLayout = null;
+    let customRows = [];
 
-    function diameterToArea(diameter) {
-      return Math.PI * Math.pow(diameter / 2, 2);
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
+
+    function currentClass() { return document.getElementById('conduitClassSelect').value || 'hd'; }
+
+    function rebuildConduitAreas() {
+      const cls = currentClass();
+      const over = idOverrides[cls] || {};
+      conduitAreas = CONDUIT_CLASSES[cls].data.map(([od, id]) => {
+        const o = parseFloat(over[od]);
+        const useId = Number.isFinite(o) && o > 0 && o < od ? o : id;
+        return { od, id: useId, area: Math.PI * Math.pow(useId / 2, 2) };
+      });
+    }
+
+    function diameterToArea(diameter) { return Math.PI * Math.pow(diameter / 2, 2); }
 
     function getFillPercentage(numCables) {
       if (numCables === 1) return 0.53;
@@ -338,37 +444,43 @@
       return 0;
     }
 
+    function getSpareFraction() {
+      const v = parseFloat(document.getElementById('spareInput').value);
+      if (!Number.isFinite(v) || v <= 0) return 0;
+      return Math.min(v, 90) / 100;
+    }
+
+    // Design fill = standard fill limit reduced so that the spare target remains free
+    function getDesignFill(numCables) {
+      return getFillPercentage(numCables) * (1 - getSpareFraction());
+    }
+
     function formatNumber(value, decimals) {
-      return Number(value).toLocaleString(undefined, {
-        minimumFractionDigits: decimals,
-        maximumFractionDigits: decimals
-      });
+      return Number(value).toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     }
-
-    function formatArea(value) {
-      return `${formatNumber(value, value >= 100 ? 0 : 1)} mm²`;
-    }
-
-    function formatPercent(value) {
-      return `${formatNumber(value, 1)}%`;
-    }
+    function formatArea(value) { return `${formatNumber(value, value >= 100 ? 0 : 1)} mm²`; }
+    function formatPercent(value) { return `${formatNumber(value, 1)}%`; }
 
     function findSmallestConduit(totalCableArea, numCables, maxConduitOd) {
-      const fill = getFillPercentage(numCables);
+      const fill = getDesignFill(numCables);
       if (!fill) return null;
       const limit = Number.isFinite(maxConduitOd) ? maxConduitOd : Infinity;
       for (let i = 0; i < conduitAreas.length; i += 1) {
         const conduit = conduitAreas[i];
         if (conduit.od > limit) continue;
-        if (totalCableArea <= (conduit.area * fill) + 0.0001) {
-          return conduit;
-        }
+        if (totalCableArea <= (conduit.area * fill) + 0.0001) return conduit;
       }
       return null;
     }
 
+    function buildClassOptions() {
+      const sel = document.getElementById('conduitClassSelect');
+      sel.innerHTML = Object.keys(CONDUIT_CLASSES).map(k => `<option value="${k}">${CONDUIT_CLASSES[k].name}</option>`).join('');
+    }
+
     function buildMaxConduitOptions() {
       const select = document.getElementById('maxConduitSelect');
+      const prev = select.value;
       select.innerHTML = '<option value="auto">Auto (smallest overall layout)</option>';
       conduitAreas.forEach(conduit => {
         const option = document.createElement('option');
@@ -376,100 +488,147 @@
         option.textContent = `${conduit.od} mm max`;
         select.appendChild(option);
       });
+      if ([...select.options].some(o => o.value === prev)) select.value = prev;
     }
 
-    function buildCableTable() {
-      const type = document.getElementById('cableTypeSelect').value;
-      const data = CABLE_DB[type];
-      const tbody = document.getElementById('cableTableBody');
-      const currentValues = {};
+    function buildConduitIdTable() {
+      const cls = currentClass();
+      document.getElementById('conduitClassNote').textContent = CONDUIT_CLASSES[cls].note;
+      const over = idOverrides[cls] || {};
+      const tbody = document.getElementById('conduitIdBody');
+      tbody.innerHTML = CONDUIT_CLASSES[cls].data.map(([od, id]) => `
+        <tr><td>${od}</td><td><input type="number" min="1" step="0.1" data-od="${od}" value="${over[od] !== undefined ? over[od] : id}" aria-label="Internal diameter ${od} mm" /></td></tr>`).join('');
+      tbody.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => {
+        const v = parseFloat(inp.value);
+        const od = parseInt(inp.dataset.od, 10);
+        const bad = !(v > 0 && v < od);
+        inp.classList.toggle('input-error', bad);
+        idOverrides[cls] = idOverrides[cls] || {};
+        if (bad) delete idOverrides[cls][od]; else idOverrides[cls][od] = v;
+        lsSet(IDS_KEY, idOverrides);
+        rebuildConduitAreas();
+        updateLayouts();
+      }));
+    }
 
-      tbody.querySelectorAll('input').forEach(input => {
-        currentValues[input.dataset.area] = input.value;
-      });
+    function buildCableTable(presetCounts) {
+      const type = document.getElementById('cableTypeSelect').value;
+      const tbody = document.getElementById('cableTableBody');
+      const currentValues = presetCounts || {};
+      if (!presetCounts) tbody.querySelectorAll('input').forEach(input => { currentValues[input.dataset.area] = input.value; });
 
       tbody.innerHTML = '';
-      data.forEach((cable, idx) => {
+      CABLE_DB[type].forEach((cable, idx) => {
         const tr = document.createElement('tr');
         const value = currentValues[cable.area] || 0;
         tr.innerHTML = `
           <td>${cable.area}</td>
-          <td>
-            <input
-              type="number"
-              min="0"
-              step="1"
-              inputmode="numeric"
-              value="${value}"
-              id="cableCount${idx}"
-              data-idx="${idx}"
-              data-area="${cable.area}"
-            />
-          </td>
-        `;
+          <td>${cable.diameter}</td>
+          <td><input type="number" min="0" step="1" inputmode="numeric" value="${escapeHtml(value)}" id="cableCount${idx}" data-idx="${idx}" data-area="${cable.area}" aria-label="Number of ${cable.area} mm² cables" /></td>`;
         tbody.appendChild(tr);
       });
+      tbody.querySelectorAll('input').forEach(input => input.addEventListener('input', updateLayouts));
+    }
 
-      setupListeners();
+    function renderCustomRows() {
+      const tbody = document.getElementById('customCableBody');
+      if (!customRows.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="opacity:0.7">None</td></tr>';
+        return;
+      }
+      tbody.innerHTML = customRows.map((row, i) => `
+        <tr>
+          <td><input type="text" data-i="${i}" data-f="label" value="${escapeHtml(row.label)}" placeholder="e.g. Cat6A" aria-label="Custom cable description" /></td>
+          <td><input type="number" data-i="${i}" data-f="od" min="0" step="0.1" value="${escapeHtml(row.od)}" aria-label="Custom cable OD" /></td>
+          <td><input type="number" data-i="${i}" data-f="mass" min="0" step="0.01" value="${escapeHtml(row.mass)}" aria-label="Custom cable mass" /></td>
+          <td><input type="number" data-i="${i}" data-f="count" min="0" step="1" value="${escapeHtml(row.count)}" aria-label="Custom cable quantity" /></td>
+          <td><button type="button" class="conduit-row-btn" data-del="${i}" aria-label="Remove row">&times;</button></td>
+        </tr>`).join('');
+      tbody.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => {
+        customRows[parseInt(inp.dataset.i, 10)][inp.dataset.f] = inp.value;
+        updateLayouts();
+      }));
+      tbody.querySelectorAll('[data-del]').forEach(btn => btn.addEventListener('click', () => {
+        customRows.splice(parseInt(btn.dataset.del, 10), 1);
+        renderCustomRows();
+        updateLayouts();
+      }));
+    }
+
+    function parseCount(input, errors, label) {
+      const raw = String(input.value).trim();
+      if (raw === '') { input.classList.remove('input-error'); return 0; }
+      const v = Number(raw);
+      const ok = Number.isInteger(v) && v >= 0;
+      input.classList.toggle('input-error', !ok);
+      if (!ok) { errors.push(`${label}: quantity must be a whole number &ge; 0 (ignored)`); return 0; }
+      return v;
     }
 
     function getCableInputs() {
       const type = document.getElementById('cableTypeSelect').value;
-      const data = CABLE_DB[type];
       const items = [];
       const schedule = [];
+      const errors = [];
       let totalArea = 0;
       let totalCables = 0;
 
-      data.forEach((cable, idx) => {
-        const input = document.getElementById(`cableCount${idx}`);
-        const count = input ? Math.max(0, parseInt(input.value, 10) || 0) : 0;
-        if (!count) return;
-
-        const cableArea = diameterToArea(cable.diameter);
-        schedule.push({
-          area: cable.area,
-          count,
-          diameter: cable.diameter,
-          cableArea
-        });
-
+      const addCable = (label, diameter, count, massPerM, conductorArea, sortKey) => {
+        const cableArea = diameterToArea(diameter);
+        schedule.push({ label, count, diameter, cableArea, sortKey });
         for (let i = 0; i < count; i += 1) {
-          items.push({
-            label: `${cable.area} mm²`,
-            area: cableArea,
-            diameter: cable.diameter
-          });
+          items.push({ label, area: cableArea, diameter, mass: massPerM, conductorArea });
         }
-
         totalArea += count * cableArea;
         totalCables += count;
+      };
+
+      CABLE_DB[type].forEach((cable, idx) => {
+        const input = document.getElementById(`cableCount${idx}`);
+        if (!input) return;
+        const count = parseCount(input, errors, `${cable.area} mm²`);
+        if (!count) return;
+        const cores = type === 'single' ? 1 : MULTICORE_CORES;
+        const cuArea = cable.area * cores;
+        // copper 8.89 g/(mm²·m), x1.3 allowance for insulation/sheath (estimate)
+        addCable(`${cable.area} mm²${type === 'multicore' ? ' MC' : ''}`, cable.diameter, count, cuArea * 0.00889 * 1.3, cuArea, cable.diameter);
       });
 
-      items.sort((a, b) => b.area - a.area || b.diameter - a.diameter);
-      schedule.sort((a, b) => b.area - a.area);
+      document.querySelectorAll('#customCableBody input[data-f="count"]').forEach(input => {
+        const i = parseInt(input.dataset.i, 10);
+        const row = customRows[i];
+        const label = (row.label || '').trim() || `Custom ${i + 1}`;
+        const count = parseCount(input, errors, label);
+        const odInput = document.querySelector(`#customCableBody input[data-i="${i}"][data-f="od"]`);
+        const od = parseFloat(row.od);
+        const odOk = Number.isFinite(od) && od > 0 && od <= 200;
+        if (odInput) odInput.classList.toggle('input-error', count > 0 && !odOk);
+        if (!count) return;
+        if (!odOk) { errors.push(`${escapeHtml(label)}: enter an OD between 0 and 200 mm`); return; }
+        const mass = parseFloat(row.mass);
+        addCable(label, od, count, Number.isFinite(mass) && mass > 0 ? mass : null, null, od);
+      });
 
-      return { items, schedule, totalArea, totalCables, type };
+      items.sort((a, b) => b.area - a.area);
+      schedule.sort((a, b) => b.sortKey - a.sortKey);
+      return { items, schedule, totalArea, totalCables, type, errors };
     }
 
     function summariseBin(binItems) {
       const counts = new Map();
       binItems.forEach(item => {
-        counts.set(item.label, (counts.get(item.label) || 0) + 1);
+        const e = counts.get(item.label) || { label: item.label, count: 0, diameter: item.diameter };
+        e.count += 1;
+        counts.set(item.label, e);
       });
-
-      return Array.from(counts.entries())
-        .map(([label, count]) => ({ label, count, areaValue: parseFloat(label) }))
-        .sort((a, b) => b.areaValue - a.areaValue);
+      return Array.from(counts.values()).sort((a, b) => b.diameter - a.diameter);
     }
 
     function finaliseBin(bin, maxConduitOd, index) {
       const smallest = findSmallestConduit(bin.totalArea, bin.items.length, maxConduitOd);
       if (!smallest) return null;
-
-      const fillAllowance = smallest.area * getFillPercentage(bin.items.length);
-      const fillRatio = bin.totalArea / fillAllowance;
-
+      const limitArea = smallest.area * getFillPercentage(bin.items.length);
+      const designArea = smallest.area * getDesignFill(bin.items.length);
       return {
         index,
         od: smallest.od,
@@ -477,48 +636,38 @@
         conduitArea: smallest.area,
         cableCount: bin.items.length,
         totalArea: bin.totalArea,
-        fillAllowance,
-        fillPercent: fillRatio * 100,
-        spareArea: fillAllowance - bin.totalArea,
+        fillAllowance: limitArea,
+        fillPercent: (bin.totalArea / smallest.area) * 100,
+        allowanceUsedPercent: (bin.totalArea / limitArea) * 100,
+        spareArea: limitArea - bin.totalArea,
+        spareOfAllowancePercent: (1 - bin.totalArea / limitArea) * 100,
+        designAllowance: designArea,
+        items: bin.items.slice(),
         breakdown: summariseBin(bin.items)
       };
     }
 
     function packIntoBaseConduit(items, baseConduit, maxConduitOd) {
       const bins = [];
-      const singleLimit = baseConduit.area * getFillPercentage(1);
+      const singleLimit = baseConduit.area * getDesignFill(1);
 
       for (let i = 0; i < items.length; i += 1) {
         const item = items[i];
-        if (item.area > singleLimit + 0.0001) {
-          return null;
-        }
+        if (item.area > singleLimit + 0.0001) return null;
 
         let bestBin = null;
         let bestRemaining = Infinity;
-
         for (let j = 0; j < bins.length; j += 1) {
           const bin = bins[j];
-          const nextCount = bin.items.length + 1;
-          const nextFill = nextCount === 1 ? 0.53 : nextCount === 2 ? 0.31 : 0.40;
-          const allowedArea = baseConduit.area * nextFill;
+          const allowedArea = baseConduit.area * getDesignFill(bin.items.length + 1);
           const nextArea = bin.totalArea + item.area;
-
           if (nextArea <= allowedArea + 0.0001) {
             const remaining = allowedArea - nextArea;
-            if (remaining < bestRemaining) {
-              bestRemaining = remaining;
-              bestBin = bin;
-            }
+            if (remaining < bestRemaining) { bestRemaining = remaining; bestBin = bin; }
           }
         }
-
-        if (!bestBin) {
-          bins.push({ items: [item], totalArea: item.area });
-        } else {
-          bestBin.items.push(item);
-          bestBin.totalArea += item.area;
-        }
+        if (!bestBin) bins.push({ items: [item], totalArea: item.area });
+        else { bestBin.items.push(item); bestBin.totalArea += item.area; }
       }
 
       const conduits = [];
@@ -528,18 +677,17 @@
         conduits.push(finalised);
       }
 
-      const conduitSizes = conduits.map(conduit => conduit.od).sort((a, b) => a - b);
+      const conduitSizes = conduits.map(c => c.od).sort((a, b) => a - b);
       const signature = conduits
-        .map(conduit => `${conduit.od}:${conduit.breakdown.map(item => `${item.label}x${item.count}`).join(',')}`)
-        .sort()
-        .join('|');
+        .map(c => `${c.od}:${c.breakdown.map(item => `${item.label}x${item.count}`).join(',')}`)
+        .sort().join('|');
 
       return {
         conduits,
         conduitCount: conduits.length,
         maxConduitOd: Math.max.apply(null, conduitSizes),
-        totalConduitArea: conduits.reduce((sum, conduit) => sum + conduit.conduitArea, 0),
-        worstFillPercent: Math.max.apply(null, conduits.map(conduit => conduit.fillPercent)),
+        totalConduitArea: conduits.reduce((sum, c) => sum + c.conduitArea, 0),
+        worstFillPercent: Math.max.apply(null, conduits.map(c => c.fillPercent)),
         conduitSizes,
         signature
       };
@@ -548,37 +696,86 @@
     function rankLayouts(a, b) {
       if (a.conduitCount !== b.conduitCount) return a.conduitCount - b.conduitCount;
       if (a.maxConduitOd !== b.maxConduitOd) return a.maxConduitOd - b.maxConduitOd;
-      if (Math.abs(a.totalConduitArea - b.totalConduitArea) > 0.0001) {
-        return a.totalConduitArea - b.totalConduitArea;
-      }
+      if (Math.abs(a.totalConduitArea - b.totalConduitArea) > 0.0001) return a.totalConduitArea - b.totalConduitArea;
       return a.worstFillPercent - b.worstFillPercent;
     }
 
     function calculateLayouts(items, maxConduitOd) {
       const layouts = [];
       const seen = new Set();
-      const candidates = conduitAreas.filter(conduit => conduit.od <= maxConduitOd);
-
-      candidates.forEach(baseConduit => {
+      conduitAreas.filter(c => c.od <= maxConduitOd).forEach(baseConduit => {
         const layout = packIntoBaseConduit(items, baseConduit, maxConduitOd);
         if (!layout || seen.has(layout.signature)) return;
         seen.add(layout.signature);
         layouts.push(layout);
       });
-
       layouts.sort(rankLayouts);
       return layouts;
     }
 
     function summariseLayout(layout) {
       const counts = {};
-      layout.conduitSizes.forEach(size => {
-        counts[size] = (counts[size] || 0) + 1;
-      });
+      layout.conduitSizes.forEach(size => { counts[size] = (counts[size] || 0) + 1; });
+      return Object.keys(counts).map(size => `${counts[size]} x ${size} mm`).join(', ');
+    }
 
-      return Object.keys(counts)
-        .map(size => `${counts[size]} x ${size} mm`)
-        .join(', ');
+    // ── Cross-section packing (gravity-greedy, indicative only) ──
+    function packCircles(R, radii) {
+      const placed = [];
+      let allPlaced = true;
+      const fits = (x, y, r) => {
+        if (Math.hypot(x, y) > R - r + 1e-6) return false;
+        for (let k = 0; k < placed.length; k += 1) {
+          const p = placed[k];
+          if (Math.hypot(x - p.x, y - p.y) < r + p.r - 1e-6) return false;
+        }
+        return true;
+      };
+      radii.forEach(r => {
+        let best = null;
+        const tryPos = (x, y) => { if ((!best || y > best.y + 1e-9) && fits(x, y, r)) best = { x, y }; };
+        const ringSteps = 180;
+        for (let a = 0; a < ringSteps; a += 1) {
+          const t = (a / ringSteps) * 2 * Math.PI;
+          tryPos((R - r) * Math.cos(t), (R - r) * Math.sin(t));
+        }
+        placed.forEach(p => {
+          for (let a = 0; a < 72; a += 1) {
+            const t = (a / 72) * 2 * Math.PI;
+            tryPos(p.x + (p.r + r) * Math.cos(t), p.y + (p.r + r) * Math.sin(t));
+          }
+        });
+        if (best) placed.push({ x: best.x, y: best.y, r });
+        else allPlaced = false;
+      });
+      return { placed, allPlaced };
+    }
+
+    const SVG_COLOURS = ['#60a5fa', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#f87171', '#22d3ee', '#facc15'];
+
+    function renderCrossSection(conduit) {
+      if (conduit.cableCount > 80) {
+        return '<p class="conduit-svg-note">Cross-section omitted for more than 80 cables.</p>';
+      }
+      const R = conduit.id / 2;
+      const radii = conduit.items.map(it => it.diameter / 2).sort((a, b) => b - a);
+      const { placed, allPlaced } = packCircles(R, radii);
+      const colourFor = {};
+      conduit.breakdown.forEach((b, i) => { colourFor[b.diameter] = SVG_COLOURS[i % SVG_COLOURS.length]; });
+      const pad = conduit.od / 2 - R + 2;
+      const half = conduit.od / 2 + 2;
+      const circles = placed.map(p =>
+        `<circle cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" r="${(p.r).toFixed(2)}" fill="${colourFor[p.r * 2] || '#93c5fd'}" fill-opacity="0.85" stroke="#0f172a" stroke-width="${(R / 90).toFixed(2)}"/>`).join('');
+      const legend = conduit.breakdown.map(b => `<span style="color:${colourFor[b.diameter]}">&#9679;</span> ${escapeHtml(b.label)} (${b.diameter} mm)`).join(' &nbsp; ');
+      return `
+        <div class="conduit-svg-wrap">
+          <svg viewBox="${-half} ${-half} ${half * 2} ${half * 2}" role="img" aria-label="Cross-section of conduit ${conduit.index}">
+            <circle cx="0" cy="0" r="${conduit.od / 2}" fill="#94a3b8" fill-opacity="0.35" stroke="#94a3b8" stroke-width="${(R / 60).toFixed(2)}"/>
+            <circle cx="0" cy="0" r="${R}" fill="#0f172a" fill-opacity="0.55"/>
+            ${circles}
+          </svg>
+        </div>
+        <p class="conduit-svg-note">${legend}<br>${conduit.od} mm conduit, ID ${conduit.id} mm (wall ${formatNumber(pad - 2, 1)} mm). ${allPlaced ? 'Indicative packing, to scale.' : 'Indicative only &mdash; not every cable could be drawn by the simple packer.'}</p>`;
     }
 
     function renderMetric(icon, label, value) {
@@ -589,8 +786,7 @@
             <div class="conduit-metric-label">${label}</div>
             <div class="conduit-metric-value">${value}</div>
           </div>
-        </div>
-      `;
+        </div>`;
     }
 
     function renderConduitCard(conduit) {
@@ -598,90 +794,125 @@
         <article class="conduit-card">
           <div class="conduit-card-header">
             <div>
-              <div class="conduit-card-title">
-                ${OmniIcons.get('conduit', 18)}
-                <span>Conduit ${conduit.index}</span>
-              </div>
+              <div class="conduit-card-title">${OmniIcons.get('conduit', 18)}<span>Conduit ${conduit.index}</span></div>
               <div class="conduit-card-subtitle">${conduit.cableCount} cable${conduit.cableCount === 1 ? '' : 's'} in this run</div>
             </div>
-            <span class="conduit-pill">${conduit.od} mm OD</span>
+            <span class="conduit-pill">${conduit.od} mm</span>
           </div>
+          ${renderCrossSection(conduit)}
           <div class="conduit-card-stats">
-            <div class="conduit-card-stat">
-              <div class="conduit-card-stat-label">Fill Used</div>
-              <div class="conduit-card-stat-value">${formatPercent(conduit.fillPercent)}</div>
-            </div>
-            <div class="conduit-card-stat">
-              <div class="conduit-card-stat-label">Fill Limit</div>
-              <div class="conduit-card-stat-value">${formatPercent(getFillPercentage(conduit.cableCount) * 100)}</div>
-            </div>
-            <div class="conduit-card-stat">
-              <div class="conduit-card-stat-label">Cable Area</div>
-              <div class="conduit-card-stat-value">${formatArea(conduit.totalArea)}</div>
-            </div>
-            <div class="conduit-card-stat">
-              <div class="conduit-card-stat-label">Spare Fill Area</div>
-              <div class="conduit-card-stat-value">${formatArea(Math.max(conduit.spareArea, 0))}</div>
-            </div>
+            <div class="conduit-card-stat"><div class="conduit-card-stat-label">Fill Used</div><div class="conduit-card-stat-value">${formatPercent(conduit.fillPercent)}</div></div>
+            <div class="conduit-card-stat"><div class="conduit-card-stat-label">Fill Limit</div><div class="conduit-card-stat-value">${formatPercent(getFillPercentage(conduit.cableCount) * 100)}</div></div>
+            <div class="conduit-card-stat"><div class="conduit-card-stat-label">Cable Area</div><div class="conduit-card-stat-value">${formatArea(conduit.totalArea)}</div></div>
+            <div class="conduit-card-stat"><div class="conduit-card-stat-label">Spare (of allowance)</div><div class="conduit-card-stat-value">${formatArea(Math.max(conduit.spareArea, 0))} / ${formatPercent(Math.max(conduit.spareOfAllowancePercent, 0))}</div></div>
           </div>
           <ul class="conduit-cable-list">
             ${conduit.breakdown.map(item => `
-              <li>
-                <span class="conduit-cable-size">${OmniIcons.get('cable', 14)} ${item.label}</span>
-                <strong>${item.count}</strong>
-              </li>
-            `).join('')}
+              <li><span class="conduit-cable-size">${OmniIcons.get('cable', 14)} ${escapeHtml(item.label)}</span><strong>${item.count}</strong></li>`).join('')}
           </ul>
-        </article>
-      `;
+        </article>`;
     }
 
     function renderAltLayoutRow(layout, index) {
-      return `
-        <tr>
-          <td>Option ${index + 1}</td>
-          <td>${layout.conduitCount}</td>
-          <td>${summariseLayout(layout)}</td>
-          <td>${formatPercent(layout.worstFillPercent)}</td>
-        </tr>
-      `;
+      return `<tr><td>Option ${index + 1}</td><td>${layout.conduitCount}</td><td>${summariseLayout(layout)}</td><td>${formatPercent(layout.worstFillPercent)}</td></tr>`;
     }
 
     function renderEmptyResult(message, type) {
-      const result = document.getElementById('conduitResult');
       const className = type === 'warn' ? 'warn-box' : 'info-box';
-      result.innerHTML = `<div class="${className}">${message}</div>`;
+      document.getElementById('conduitResult').innerHTML = `<div class="${className}">${message}</div>`;
+    }
+
+    // ── Pull / bend checks ──
+    function numVal(id, def) { const v = parseFloat(document.getElementById(id).value); return Number.isFinite(v) ? v : def; }
+
+    function pullCheckFor(conduit, p) {
+      const g = 9.81;
+      const items = conduit.items;
+      const massKnown = items.every(it => it.mass);
+      const W = items.reduce((s, it) => s + (it.mass || 0), 0); // kg/m
+      const diameters = items.map(it => it.diameter);
+      const allEqual = diameters.every(d => Math.abs(d - diameters[0]) < 0.01);
+      let wc = 1;
+      let jam = null;
+      if (items.length === 3 && allEqual) {
+        const d = diameters[0];
+        const D = conduit.id;
+        if (D > d) wc = 1 + (4 / 3) * Math.pow(d / (D - d), 2);
+        jam = 1.05 * D / d;
+      } else if (items.length >= 3) {
+        wc = 1.4; // conservative typical correction for more than 3 cables
+      }
+      const theta = p.bends * Math.PI / 2;
+      const Tstraight = W * g * p.mu * p.length * wc;
+      const Tend = Tstraight * Math.exp(p.mu * theta);
+      const swbp = p.bends > 0 ? Tend / (p.radius / 1000) : 0; // N/m, total group
+      const condArea = items.every(it => it.conductorArea) ? items.reduce((s, it) => s + it.conductorArea, 0) : null;
+      const Tmax = condArea ? condArea * p.stress : null;
+      return { W, wc, jam, Tend, swbp, Tmax, massKnown };
+    }
+
+    function updatePullChecks() {
+      const out = document.getElementById('pullResult');
+      if (!lastCalculatedLayout) { out.innerHTML = '<div class="conduit-empty">Size a run first.</div>'; return; }
+      const p = {
+        length: Math.max(0, numVal('pullLength', 0)),
+        bends: Math.max(0, Math.floor(numVal('pullBends', 0))),
+        radius: Math.max(1, numVal('pullRadius', 300)),
+        mu: Math.max(0, numVal('pullMu', 0.35)),
+        stress: Math.max(0, numVal('pullStress', 50))
+      };
+      const totalDeg = p.bends * 90;
+      const msgs = [];
+      if (totalDeg > 360) msgs.push(`<div class="warn-box">${totalDeg}&deg; of bends between draw-in points exceeds 360&deg; (NEC 358.26 limit) &mdash; add a draw-in box.</div>`);
+      else if (totalDeg > 180) msgs.push(`<div class="warn-box">${totalDeg}&deg; of bends between draw-in points exceeds the common 180&deg; practice limit &mdash; consider an additional draw-in point.</div>`);
+      else msgs.push(`<div class="pass-box">${totalDeg}&deg; of bends between draw-in points (&le; 180&deg;).</div>`);
+
+      const rows = lastCalculatedLayout.recommended.conduits.map(c => {
+        const r = pullCheckFor(c, p);
+        let jamTxt = 'n/a';
+        if (r.jam !== null) {
+          const risk = r.jam >= 2.8 && r.jam <= 3.2;
+          jamTxt = `${formatNumber(r.jam, 2)} ${risk ? '<strong style="color:#f59e0b">JAM RISK</strong>' : 'OK'}`;
+        }
+        const tTxt = r.massKnown ? `${formatNumber(r.Tend, 0)} N` : 'enter mass';
+        const tMax = r.Tmax ? `${formatNumber(r.Tmax, 0)} N` : 'per mfr';
+        const over = r.massKnown && r.Tmax && r.Tend > r.Tmax;
+        return `<tr><td>Conduit ${c.index} (${c.od} mm)</td><td>${r.massKnown ? formatNumber(r.W, 2) : '?'}</td><td>${formatNumber(r.wc, 2)}</td><td>${jamTxt}</td><td>${tTxt}${over ? ' <strong style="color:#f59e0b">&gt; limit</strong>' : ''}</td><td>${tMax}</td><td>${r.massKnown && p.bends ? formatNumber(r.swbp, 0) : '-'}</td></tr>`;
+      }).join('');
+      out.innerHTML = msgs.join('') + `
+        <div class="conduit-sched-table"><table class="ref-table">
+          <thead><tr><th>Conduit</th><th>Mass (kg/m)</th><th>w<sub>c</sub></th><th>Jam ratio</th><th>Est. tension</th><th>Max (conductor)</th><th>Sidewall T/R (N/m)</th></tr></thead>
+          <tbody>${rows}</tbody></table></div>`;
     }
 
     function updateLayouts() {
       const inputData = getCableInputs();
       const result = document.getElementById('conduitResult');
       lastCalculatedLayout = null;
+      document.getElementById('inputWarn').innerHTML = inputData.errors.length
+        ? `<div class="warn-box">${inputData.errors.join('<br>')}</div>` : '';
+      saveState();
 
       if (!inputData.totalCables) {
         result.innerHTML = '<div class="conduit-empty">Add at least one cable to generate conduit layouts and fill detail.</div>';
+        updatePullChecks();
         return;
       }
 
       const selectedMax = document.getElementById('maxConduitSelect').value;
-      const maxConduitOd = selectedMax === 'auto'
-        ? conduitAreas[conduitAreas.length - 1].od
-        : parseInt(selectedMax, 10);
+      const maxConduitOd = selectedMax === 'auto' ? conduitAreas[conduitAreas.length - 1].od : parseInt(selectedMax, 10);
       const layouts = calculateLayouts(inputData.items, maxConduitOd);
+      const spare = getSpareFraction();
 
       if (!layouts.length) {
-        renderEmptyResult(`No compliant layout was found with a maximum conduit size of ${maxConduitOd} mm. Increase the maximum conduit size or reduce the cable set.`, 'warn');
+        renderEmptyResult(`No compliant layout was found with a maximum conduit size of ${maxConduitOd} mm${spare ? ` and ${formatPercent(spare * 100)} spare capacity` : ''}. Increase the maximum conduit size, reduce the spare target, or reduce the cable set.`, 'warn');
+        updatePullChecks();
         return;
       }
 
       const recommended = layouts[0];
-      lastCalculatedLayout = {
-        input: inputData,
-        maxConduitOd,
-        selectedMax,
-        recommended,
-        layouts
-      };
+      const cls = currentClass();
+      lastCalculatedLayout = { input: inputData, maxConduitOd, selectedMax, recommended, layouts, conduitClass: cls, spare };
 
       result.innerHTML = `
         <h3>Recommended Layout</h3>
@@ -694,86 +925,209 @@
           ${renderMetric('box', 'Largest Conduit', `${recommended.maxConduitOd} mm`)}
         </div>
         <p class="conduit-layout-note">
-          Preferred maximum conduit: <strong>${selectedMax === 'auto' ? 'Auto' : `${maxConduitOd} mm`}</strong>. Each conduit below is resized individually after packing.
+          Conduit class: <strong>${CONDUIT_CLASSES[cls].name}</strong>. Preferred maximum conduit: <strong>${selectedMax === 'auto' ? 'Auto' : `${maxConduitOd} mm`}</strong>.
+          ${spare ? `Spare capacity target: <strong>${formatPercent(spare * 100)}</strong> of each fill allowance kept free (design fill 3+ cables = ${formatPercent(getDesignFill(3) * 100)}).` : ''}
+          Each conduit below is resized individually after packing.
         </p>
-        <div class="conduit-detail-grid">
-          ${recommended.conduits.map(renderConduitCard).join('')}
-        </div>
+        <div class="conduit-detail-grid">${recommended.conduits.map(renderConduitCard).join('')}</div>
         <h3>Alternative Compliant Layouts</h3>
         <div class="conduit-alt-table">
           <table class="ref-table">
-            <thead>
-              <tr>
-                <th>Option</th>
-                <th>Conduits</th>
-                <th>Arrangement</th>
-                <th>Worst Fill</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${layouts.slice(0, 5).map(renderAltLayoutRow).join('')}
-            </tbody>
+            <thead><tr><th>Option</th><th>Conduits</th><th>Arrangement</th><th>Worst Fill</th></tr></thead>
+            <tbody>${layouts.slice(0, 5).map(renderAltLayoutRow).join('')}</tbody>
           </table>
-        </div>
-      `;
+        </div>`;
+      updatePullChecks();
     }
 
-    function setupListeners() {
-      const type = document.getElementById('cableTypeSelect').value;
-      CABLE_DB[type].forEach((cable, idx) => {
-        const input = document.getElementById(`cableCount${idx}`);
-        if (!input) return;
-        input.addEventListener('input', updateLayouts);
-      });
+    // ── State & schedule ──
+    function collectState() {
+      const counts = {};
+      document.querySelectorAll('#cableTableBody input').forEach(inp => { if (inp.value && inp.value !== '0') counts[inp.dataset.area] = inp.value; });
+      const pull = {};
+      ['pullLength', 'pullBends', 'pullRadius', 'pullMu', 'pullStress'].forEach(id => { pull[id] = document.getElementById(id).value; });
+      return {
+        name: document.getElementById('runNameInput').value,
+        conduitClass: currentClass(),
+        cableType: document.getElementById('cableTypeSelect').value,
+        maxSel: document.getElementById('maxConduitSelect').value,
+        spare: document.getElementById('spareInput').value,
+        counts,
+        custom: customRows.map(r => ({ ...r })),
+        pull
+      };
     }
 
-    document.getElementById('cableTypeSelect').addEventListener('change', () => {
-      buildCableTable();
-      updateLayouts();
-    });
+    function saveState() { lsSet(STATE_KEY, collectState()); }
 
-    document.getElementById('maxConduitSelect').addEventListener('change', updateLayouts);
+    function applyState(st) {
+      if (!st) return;
+      document.getElementById('runNameInput').value = st.name || '';
+      if (CONDUIT_CLASSES[st.conduitClass]) document.getElementById('conduitClassSelect').value = st.conduitClass;
+      if (CABLE_DB[st.cableType]) document.getElementById('cableTypeSelect').value = st.cableType;
+      document.getElementById('spareInput').value = st.spare || 0;
+      Object.entries(st.pull || {}).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
+      customRows = Array.isArray(st.custom) ? st.custom.map(r => ({ label: r.label || '', od: r.od || '', mass: r.mass || '', count: r.count || 0 })) : [];
+      rebuildConduitAreas();
+      buildMaxConduitOptions();
+      buildConduitIdTable();
+      const maxSel = document.getElementById('maxConduitSelect');
+      if ([...maxSel.options].some(o => o.value === String(st.maxSel))) maxSel.value = String(st.maxSel);
+      buildCableTable(Object.assign({}, st.counts || {}));
+      renderCustomRows();
+    }
 
-    function exportConduitResult() {
-      if (!lastCalculatedLayout) {
-        OmniToast.show('Add cables first', 'warn');
+    function getSchedule() { const s = lsGet(SCHED_KEY); return Array.isArray(s) ? s : []; }
+    function setSchedule(s) { lsSet(SCHED_KEY, s); renderSchedule(); }
+
+    function scheduleCableText(run) {
+      return run.cables.map(c => `${c.count} x ${c.label}`).join('; ');
+    }
+
+    function renderSchedule() {
+      const sched = getSchedule();
+      const box = document.getElementById('scheduleTable');
+      if (!sched.length) {
+        box.innerHTML = '<div class="conduit-empty">No runs saved yet. Name the run and press &ldquo;Add Run to Schedule&rdquo;.</div>';
         return;
       }
+      box.innerHTML = `<div class="conduit-sched-table"><table class="ref-table">
+        <thead><tr><th>Run</th><th>Class</th><th>Cables</th><th>Conduits</th><th>Worst Fill</th><th>Spare</th><th></th></tr></thead>
+        <tbody>${sched.map((r, i) => `<tr>
+          <td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.className)}</td><td>${escapeHtml(scheduleCableText(r))}</td>
+          <td>${escapeHtml(r.arrangement)}</td><td>${escapeHtml(r.worstFill)}</td><td>${escapeHtml(r.spare)}</td>
+          <td style="white-space:nowrap"><button type="button" class="conduit-row-btn" data-load="${i}">Load</button> <button type="button" class="conduit-row-btn" data-rm="${i}" aria-label="Remove run">&times;</button></td>
+        </tr>`).join('')}</tbody></table></div>`;
+      box.querySelectorAll('[data-load]').forEach(b => b.addEventListener('click', () => {
+        applyState(getSchedule()[parseInt(b.dataset.load, 10)].state);
+        updateLayouts();
+        OmniToast.show('Run loaded');
+      }));
+      box.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => {
+        const s = getSchedule(); s.splice(parseInt(b.dataset.rm, 10), 1); setSchedule(s);
+      }));
+    }
 
+    function addRunToSchedule() {
+      if (!lastCalculatedLayout) { OmniToast.show('Add cables first', 'warn'); return; }
+      const st = collectState();
+      const sched = getSchedule();
+      const name = (st.name || '').trim() || `Run ${sched.length + 1}`;
+      st.name = name;
+      const L = lastCalculatedLayout;
+      const run = {
+        name,
+        className: CONDUIT_CLASSES[L.conduitClass].name,
+        cables: L.input.schedule.map(c => ({ label: c.label, count: c.count, od: c.diameter })),
+        arrangement: summariseLayout(L.recommended),
+        worstFill: formatPercent(L.recommended.worstFillPercent),
+        spare: formatPercent(L.spare * 100),
+        conduits: L.recommended.conduits.map(c => ({ index: c.index, od: c.od, id: c.id, cables: c.breakdown.map(b => `${b.count} x ${b.label}`).join('; '), fill: formatPercent(c.fillPercent), limit: formatPercent(getFillPercentage(c.cableCount) * 100) })),
+        state: st
+      };
+      const existing = sched.findIndex(r => r.name === name);
+      if (existing >= 0) sched[existing] = run; else sched.push(run);
+      setSchedule(sched);
+      OmniToast.show(existing >= 0 ? `Updated "${name}"` : `Added "${name}" to schedule`);
+    }
+
+    function exportScheduleCSV() {
+      const sched = getSchedule();
+      if (!sched.length) { OmniToast.show('Schedule is empty', 'warn'); return; }
       const rows = [];
+      sched.forEach(r => r.conduits.forEach(c => {
+        rows.push([r.name, r.className, `Conduit ${c.index}`, `${c.od} mm`, `${c.id} mm`, c.cables, c.fill, c.limit, r.spare]);
+      }));
+      OmniExport.toCSV(['Run', 'Conduit Class', 'Conduit', 'Size', 'Internal Dia.', 'Cables', 'Fill Used', 'Fill Limit', 'Spare Target'], rows, 'conduit-schedule');
+    }
+
+    function exportScheduleJSON() {
+      const sched = getSchedule();
+      if (!sched.length) { OmniToast.show('Schedule is empty', 'warn'); return; }
+      const blob = new Blob([JSON.stringify({ type: 'omni-conduit-schedule', version: 1, runs: sched }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'conduit-schedule.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    function importScheduleJSON(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          const runs = Array.isArray(data) ? data : data.runs;
+          if (!Array.isArray(runs) || !runs.every(r => r && typeof r.name === 'string' && Array.isArray(r.conduits) && Array.isArray(r.cables))) throw new Error('bad');
+          setSchedule(runs);
+          OmniToast.show(`Loaded ${runs.length} run(s)`);
+        } catch (e) { OmniToast.show('Not a valid conduit schedule file', 'warn'); }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportConduitResult() {
+      if (!lastCalculatedLayout) { OmniToast.show('Add cables first', 'warn'); return; }
+      const L = lastCalculatedLayout;
+      const rows = [];
+      rows.push(['Inputs', 'Run', document.getElementById('runNameInput').value || '-']);
+      rows.push(['Inputs', 'Conduit Class', CONDUIT_CLASSES[L.conduitClass].name]);
       rows.push(['Inputs', 'Cable Type', document.getElementById('cableTypeSelect').selectedOptions[0].text]);
-      rows.push(['Inputs', 'Preferred Maximum Conduit', lastCalculatedLayout.selectedMax === 'auto' ? 'Auto' : `${lastCalculatedLayout.maxConduitOd} mm`]);
-      rows.push(['Inputs', 'Total Cables', `${lastCalculatedLayout.input.totalCables}`]);
-      rows.push(['Inputs', 'Total Cable Area', formatArea(lastCalculatedLayout.input.totalArea)]);
-
-      lastCalculatedLayout.input.schedule.forEach(item => {
-        rows.push(['Cable Schedule', `${item.area} mm²`, `${item.count}`]);
+      rows.push(['Inputs', 'Preferred Maximum Conduit', L.selectedMax === 'auto' ? 'Auto' : `${L.maxConduitOd} mm`]);
+      rows.push(['Inputs', 'Spare Capacity Target', formatPercent(L.spare * 100)]);
+      rows.push(['Inputs', 'Total Cables', `${L.input.totalCables}`]);
+      rows.push(['Inputs', 'Total Cable Area', formatArea(L.input.totalArea)]);
+      L.input.schedule.forEach(item => rows.push(['Cable Schedule', `${item.label} (OD ${item.diameter} mm)`, `${item.count}`]));
+      rows.push(['Recommended Layout', 'Arrangement', summariseLayout(L.recommended)]);
+      rows.push(['Recommended Layout', 'Worst Fill', formatPercent(L.recommended.worstFillPercent)]);
+      L.recommended.conduits.forEach(c => {
+        rows.push([`Conduit ${c.index}`, 'Conduit Size', `${c.od} mm (ID ${c.id} mm)`]);
+        rows.push([`Conduit ${c.index}`, 'Cable Count', `${c.cableCount}`]);
+        rows.push([`Conduit ${c.index}`, 'Fill Used', formatPercent(c.fillPercent)]);
+        rows.push([`Conduit ${c.index}`, 'Fill Limit', formatPercent(getFillPercentage(c.cableCount) * 100)]);
+        rows.push([`Conduit ${c.index}`, 'Cable Area', formatArea(c.totalArea)]);
+        rows.push([`Conduit ${c.index}`, 'Spare Fill Area', formatArea(Math.max(c.spareArea, 0))]);
+        c.breakdown.forEach(item => rows.push([`Conduit ${c.index}`, item.label, `${item.count}`]));
       });
-
-      rows.push(['Recommended Layout', 'Arrangement', summariseLayout(lastCalculatedLayout.recommended)]);
-      rows.push(['Recommended Layout', 'Worst Fill', formatPercent(lastCalculatedLayout.recommended.worstFillPercent)]);
-
-      lastCalculatedLayout.recommended.conduits.forEach(conduit => {
-        rows.push([`Conduit ${conduit.index}`, 'Conduit Size', `${conduit.od} mm`]);
-        rows.push([`Conduit ${conduit.index}`, 'Cable Count', `${conduit.cableCount}`]);
-        rows.push([`Conduit ${conduit.index}`, 'Fill Used', formatPercent(conduit.fillPercent)]);
-        rows.push([`Conduit ${conduit.index}`, 'Fill Limit', formatPercent(getFillPercentage(conduit.cableCount) * 100)]);
-        rows.push([`Conduit ${conduit.index}`, 'Cable Area', formatArea(conduit.totalArea)]);
-        rows.push([`Conduit ${conduit.index}`, 'Spare Fill Area', formatArea(Math.max(conduit.spareArea, 0))]);
-        conduit.breakdown.forEach(item => {
-          rows.push([`Conduit ${conduit.index}`, item.label, `${item.count}`]);
-        });
-      });
-
-      lastCalculatedLayout.layouts.slice(0, 5).forEach((layout, index) => {
+      L.layouts.slice(0, 5).forEach((layout, index) => {
         rows.push(['Options', `Option ${index + 1}`, `${summariseLayout(layout)} | ${formatPercent(layout.worstFillPercent)} worst fill`]);
       });
-
       OmniExport.toCSV(['Section', 'Item', 'Value'], rows, 'conduit-sizing');
     }
 
+    // ── Wiring ──
+    document.getElementById('conduitClassSelect').addEventListener('change', () => {
+      rebuildConduitAreas(); buildMaxConduitOptions(); buildConduitIdTable(); updateLayouts();
+    });
+    document.getElementById('cableTypeSelect').addEventListener('change', () => { buildCableTable(); updateLayouts(); });
+    document.getElementById('maxConduitSelect').addEventListener('change', updateLayouts);
+    document.getElementById('spareInput').addEventListener('input', updateLayouts);
+    document.getElementById('runNameInput').addEventListener('input', saveState);
+    ['pullLength', 'pullBends', 'pullRadius', 'pullMu', 'pullStress'].forEach(id => document.getElementById(id).addEventListener('input', () => { updatePullChecks(); saveState(); }));
+    document.getElementById('addCustomBtn').addEventListener('click', () => {
+      customRows.push({ label: '', od: '', mass: '', count: 1 });
+      renderCustomRows(); updateLayouts();
+    });
+    document.getElementById('resetIdsBtn').addEventListener('click', () => {
+      delete idOverrides[currentClass()]; lsSet(IDS_KEY, idOverrides);
+      rebuildConduitAreas(); buildConduitIdTable(); updateLayouts();
+    });
+    document.getElementById('saveRunBtn').addEventListener('click', addRunToSchedule);
+    document.getElementById('schedCsvBtn').addEventListener('click', exportScheduleCSV);
+    document.getElementById('schedJsonBtn').addEventListener('click', exportScheduleJSON);
+    document.getElementById('schedImport').addEventListener('change', e => { if (e.target.files[0]) importScheduleJSON(e.target.files[0]); e.target.value = ''; });
+    document.getElementById('schedPrintBtn').addEventListener('click', () => window.print());
+    document.getElementById('schedClearBtn').addEventListener('click', () => { if (confirm('Clear all saved runs?')) setSchedule([]); });
+
+    buildClassOptions();
+    rebuildConduitAreas();
     buildMaxConduitOptions();
+    buildConduitIdTable();
     buildCableTable();
+    renderCustomRows();
+    const savedState = lsGet(STATE_KEY);
+    if (savedState) applyState(savedState);
+    renderSchedule();
     updateLayouts();
   </script>
 </body>

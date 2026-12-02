@@ -408,6 +408,22 @@
       .ct-arrangement-wrap { gap: 12px; }
       .ct-arr-option { min-width: 110px; padding: 12px 14px; }
     }
+    /* ─── Added: tiers, load, segregation, drawing, projects ─── */
+    .ct-svg-wrap { width: 100%; overflow: hidden; }
+    .ct-svg-wrap svg { width: 100%; height: auto; display: block; max-height: 360px; }
+    .ct-check { margin: 4px 0; font-size: 0.9em; line-height: 1.5; }
+    .ct-check.ok::before { content: '\2714  '; color: #16a34a; }
+    .ct-check.fail::before { content: '\2716  '; color: #dc2626; }
+    .ct-check.warn::before { content: '\26A0  '; color: #d97706; }
+    .ct-small { font-size: 0.8em; opacity: 0.75; }
+    .ct-inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    .ct-inline input[type=text] { min-width: 0; flex: 1 1 140px; }
+    .ct-lib-table input { width: 70px; }
+    .ct-lib-table input.ct-wide { width: 130px; }
+    #ctSegResult table, #ctLoadResult table { width: 100%; }
+    .ct-params > .ct-field { min-width: 0; }
+    .ct-field select, .ct-field input { max-width: 100%; }
+    .ct-inline input[type=file] { max-width: 100%; }
   </style>
 </head>
 <body>
@@ -460,6 +476,21 @@
             <label for="reserveCapacity">Spare Capacity (%)</label>
             <input type="number" id="reserveCapacity" value="20" min="0" max="80" step="5" />
             <span class="ct-hint">Recommended 20% minimum for future cables</span>
+          </div>
+          <div class="ct-field">
+            <label for="trayTiers">Number of Tiers (trays stacked vertically)</label>
+            <select id="trayTiers">
+              <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="6">6 or more</option>
+            </select>
+            <span class="ct-hint">Used for AS/NZS 3008.1.1 grouping derating (min. 300 mm between tiers assumed)</span>
+          </div>
+          <div class="ct-field">
+            <label for="cableSpacing">Cable Spacing</label>
+            <select id="cableSpacing">
+              <option value="touching">Touching</option>
+              <option value="spaced">Spaced (clearance &ge; 1 &times; cable OD)</option>
+            </select>
+            <span class="ct-hint">Spaced cables need ~2 &times; OD of width each but derate less</span>
           </div>
         </div>
       </div>
@@ -541,6 +572,7 @@
                 <th>OD (mm)</th>
                 <th>Qty</th>
                 <th>kg/m</th>
+                <th title="Service category">Svc</th>
                 <th></th>
               </tr>
             </thead>
@@ -552,7 +584,65 @@
         </div>
       </div>
 
-      <!-- Section 4: Calculate -->
+      <!-- Section 4: Supports & Load -->
+      <div class="ct-card">
+        <h2><span class="ct-icon">4</span> Supports &amp; Load Class</h2>
+        <div class="ct-params">
+          <div class="ct-field">
+            <label for="supportSpan">Support Span (m)</label>
+            <select id="supportSpan">
+              <option value="1.5">1.5 m</option><option value="2" selected>2.0 m</option><option value="2.5">2.5 m</option><option value="3">3.0 m</option>
+            </select>
+          </div>
+          <div class="ct-field">
+            <label for="loadClass">Tray Load Class</label>
+            <select id="loadClass">
+              <option value="nema8A">NEMA VE 1 8A (50 lb/ft @ 8 ft)</option>
+              <option value="nema8B">NEMA VE 1 8B (75 lb/ft @ 8 ft)</option>
+              <option value="nema8C">NEMA VE 1 8C (100 lb/ft @ 8 ft)</option>
+              <option value="nema12A" selected>NEMA VE 1 12A (50 lb/ft @ 12 ft)</option>
+              <option value="nema12B">NEMA VE 1 12B (75 lb/ft @ 12 ft)</option>
+              <option value="nema12C">NEMA VE 1 12C (100 lb/ft @ 12 ft)</option>
+              <option value="nema20C">NEMA VE 1 20C (100 lb/ft @ 20 ft)</option>
+              <option value="custom">Manufacturer SWL (enter below)</option>
+            </select>
+            <span class="ct-hint">NEMA class = rated UDL at rated span; scaled to your span by (L<sub>rated</sub>/L)&sup2;</span>
+          </div>
+          <div class="ct-field">
+            <label for="customSWL">Manufacturer SWL at your span (kg/m)</label>
+            <input type="number" id="customSWL" min="0" step="1" placeholder="from datasheet (IEC 61537)" />
+            <span class="ct-hint">Overrides the load class when entered</span>
+          </div>
+          <div class="ct-field">
+            <label for="pointLoad">Point Load Allowance at Mid-span (kg)</label>
+            <input type="number" id="pointLoad" min="0" step="10" value="0" />
+            <span class="ct-hint">e.g. 90 kg if the tray may be stood on / used for access during pulling (converted to equivalent UDL = 2P/L)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 5: Segregation -->
+      <div class="ct-card">
+        <h2><span class="ct-icon">5</span> Segregation</h2>
+        <div class="ct-params">
+          <div class="ct-field">
+            <label for="segMethod">Where services are mixed</label>
+            <select id="segMethod">
+              <option value="divider">Divide one tray into compartments (barrier)</option>
+              <option value="separate">Use separate trays per service</option>
+              <option value="none">No segregation (all cables rated for highest voltage)</option>
+            </select>
+            <span class="ct-hint">Set each cable's service category in the schedule (Svc column). AS/NZS 3000 cl. 3.9.8.3</span>
+          </div>
+          <div class="ct-field">
+            <label for="dividerThk">Divider Thickness (mm)</label>
+            <input type="number" id="dividerThk" min="0" step="0.5" value="2" />
+            <span class="ct-hint">Generic steel barrier strip; check manufacturer</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 6: Calculate -->
       <div class="ct-calc-strip">
         <p>Add all cables above, then calculate against AS 3013 standard tray widths.</p>
         <button class="ct-btn ct-btn-primary ct-btn-lg" onclick="calculateTray()">&#9654;&nbsp; Calculate Tray Size</button>
@@ -564,6 +654,7 @@
       <!-- Tray Comparison -->
       <div class="ct-card" id="traySummary" style="display:none;">
         <h2>Tray Size Comparison</h2>
+        <div class="ct-table-wrap">
         <table class="ct-summary-table" id="traySummaryTable">
           <thead>
             <tr>
@@ -578,12 +669,80 @@
           </thead>
           <tbody id="traySummaryBody"></tbody>
         </table>
+        </div>
       </div>
 
       <!-- Derating -->
       <div class="ct-derating" id="deratingInfo" style="display:none;">
         <strong>Current Derating (AS/NZS 3008.1.1):</strong>
         <div id="deratingText"></div>
+      </div>
+
+      <!-- Cross-section drawing -->
+      <div class="ct-card" id="ctDrawCard" style="display:none;">
+        <h2>Cross-Section Sketch</h2>
+        <div class="ct-svg-wrap" id="ctSvgWrap"></div>
+        <div class="ct-inline"><button class="ct-btn" onclick="downloadSVG()">Download SVG</button>
+        <span class="ct-small">Indicative layout only, not to manufacturer detail. Cables drawn at their entered OD.</span></div>
+      </div>
+
+      <!-- Load check -->
+      <div class="ct-card" id="ctLoadCard" style="display:none;">
+        <h2>Span / Load Check</h2>
+        <div id="ctLoadResult"></div>
+      </div>
+
+      <!-- Segregation result -->
+      <div class="ct-card" id="ctSegCard" style="display:none;">
+        <h2>Segregation Check</h2>
+        <div id="ctSegResult"></div>
+      </div>
+
+      <!-- Projects, import, library -->
+      <div class="ct-card">
+        <h2><span class="ct-icon">&#8645;</span> Import, Projects &amp; Cable Library</h2>
+        <details class="ct-notes" open>
+          <summary>Import cable schedule (CSV)</summary>
+          <p class="ct-small">Columns (header row required, order free): <b>tag, type, size, cores, qty</b>, optional <b>od, kgm, svc</b>.
+            <i>type</i> = xlpe_single, xlpe_multi, pvc_multi, control, data, mims, fire, user or custom (or part of the label, e.g. "single", "TPS").
+            <i>svc</i> = LV, ELV, FIRE or HV. Missing OD/kg/m are taken from the library.</p>
+          <div class="ct-inline">
+            <input type="file" id="csvImport" accept=".csv,text/csv" onchange="importCSV(this.files[0])" />
+            <label class="ct-small"><input type="checkbox" id="csvReplace" checked /> replace current rows</label>
+            <button class="ct-btn" onclick="downloadCSVTemplate()">CSV template</button>
+          </div>
+        </details>
+        <details class="ct-notes">
+          <summary>Saved tray sections (this browser)</summary>
+          <div class="ct-inline">
+            <input type="text" id="sectionName" placeholder="Section name, e.g. TR-01 Level 2 east" />
+            <button class="ct-btn ct-btn-add" onclick="saveSection()">Save current</button>
+          </div>
+          <div class="ct-table-wrap"><table class="ct-summary-table" id="sectionTable">
+            <thead><tr><th>Section</th><th>Cables</th><th>Result</th><th>Saved</th><th></th></tr></thead>
+            <tbody id="sectionBody"></tbody></table></div>
+          <div class="ct-inline">
+            <button class="ct-btn" onclick="exportAllSections()">Export all sections CSV</button>
+            <button class="ct-btn" onclick="exportProjectJSON()">Export project JSON</button>
+            <label class="ct-btn" style="cursor:pointer;">Import project JSON<input type="file" accept=".json,application/json" style="display:none" onchange="importProjectJSON(this.files[0])" /></label>
+          </div>
+        </details>
+        <details class="ct-notes">
+          <summary>Cable OD / weight library (editable)</summary>
+          <p class="ct-small">Built-in values are <b>generic typical</b> figures, not manufacturer data. Add your own entries (e.g. from an Olex or Prysmian datasheet) with the source noted; they appear under cable type "User library". Entries are stored in this browser.</p>
+          <div class="ct-table-wrap"><table class="ct-table ct-lib-table">
+            <thead><tr><th>Name</th><th>Size (mm²)</th><th>Cores</th><th>OD (mm)</th><th>kg/m</th><th>Source</th><th></th></tr></thead>
+            <tbody id="libBody"></tbody></table></div>
+          <div class="ct-inline">
+            <input type="text" id="libName" placeholder="Name e.g. Olex 4C+E XLPE" class="ct-wide" />
+            <input type="number" id="libSize" placeholder="mm²" step="any" style="width:70px" />
+            <input type="number" id="libCores" placeholder="cores" min="1" style="width:70px" />
+            <input type="number" id="libOD" placeholder="OD mm" step="0.1" style="width:80px" />
+            <input type="number" id="libWt" placeholder="kg/m" step="0.01" style="width:80px" />
+            <input type="text" id="libSrc" placeholder="Source / datasheet ref" />
+            <button class="ct-btn ct-btn-add" onclick="addLibEntry()">Add</button>
+          </div>
+        </details>
       </div>
 
       <!-- Standards Notes -->
@@ -593,9 +752,10 @@
           <ul>
             <li><b>AS/NZS 3000:2018 <a href="as3000viewer.html#cl-3.9.4" target="_blank">cl. 3.9.4</a></b> — Cable trays shall be sized so that cables can be installed and removed without damage. Cables shall be laid in a single layer where practicable.</li>
             <li><b>AS/NZS 3000:2018 <a href="as3000viewer.html#cl-3.9.5" target="_blank">cl. 3.9.5</a></b> — Cable trays shall have adequate strength to support the weight of cables plus a minimum working load of 1 kN at mid-span.</li>
-            <li><b>AS/NZS 3000:2018 <a href="as3000viewer.html#cl-3.9.7" target="_blank">cl. 3.9.7</a></b> — Segregation: ELV cables must be physically separated from LV cables or have an insulating barrier.</li>
+            <li><b>AS/NZS 3000:2018 <a href="as3000viewer.html#cl-3.9.8" target="_blank">cl. 3.9.8.3</a></b> — Segregation: ELV cables must be physically separated from LV cables or have an insulating barrier.</li>
             <li><b>AS 3013:2005 cl. 2.3</b> — Standard tray widths: 75, 100, 150, 225, 300, 450, 600, 750, 900 mm. Standard depths: 25, 50, 75, 100 mm.</li>
-            <li><b>AS/NZS 3008.1.1 Tables 22–23</b> — Derating factors for grouped cables on cable trays.</li>
+            <li><b>AS/NZS 3008.1.1 Tables 22–25</b> — Derating factors for grouped cables on trays and ladders, by tray type, tiers, spacing and single-/multi-core. This page uses typical values following IEC 60364-5-52 Tables B.52.17/B.52.20/B.52.21; confirm against the published table.</li>
+            <li><b>Load classes</b> — NEMA VE 1 classes (e.g. 12B = 75 lb/ft = 112 kg/m at 3.66 m) and IEC 61537 SWL (deflection limited to L/100). Use the manufacturer SWL table for final design.</li>
             <li><b>AS/NZS 3000:2018 <a href="as3000viewer.html#cl-3.9.3" target="_blank">cl. 3.9.3</a></b> — Minimum bend radius must be maintained at tray fittings.</li>
             <li><b>Vertical risers</b> — Cables must be secured by cleats at max 300 mm centres. Keep riser loading conservative and verify the final usable tray fill against project standards, tray manufacturer data, cable support requirements and heat dissipation.</li>
             <li><b>Fire rating</b> — Where cable trays pass through fire-rated barriers, fire stopping per AS 1530.4 / AS 4072 is required.</li>
@@ -730,10 +890,266 @@
       });
     }
 
+
+    /* ─── Additional generic cable families (typical values, NOT manufacturer data) ─── */
+    CABLE_PRESETS.mims = {
+      label: 'MIMS (mineral insulated, typical)',
+      generic: true,
+      data: [
+        { size: 1.5, cores: 2, dia: 7.6, wt: 0.17 },
+        { size: 2.5, cores: 2, dia: 8.6, wt: 0.22 },
+        { size: 4, cores: 2, dia: 10.0, wt: 0.30 },
+        { size: 1.5, cores: 4, dia: 9.0, wt: 0.24 },
+        { size: 2.5, cores: 4, dia: 10.4, wt: 0.32 },
+        { size: 16, cores: 1, dia: 9.8, wt: 0.33 },
+        { size: 50, cores: 1, dia: 14.8, wt: 0.80 },
+        { size: 150, cores: 1, dia: 23.4, wt: 2.05 }
+      ]
+    };
+    CABLE_PRESETS.fire = {
+      label: 'Fire-rated multicore (WS52W type, typical)',
+      generic: true,
+      data: [
+        { size: 1.5, cores: 3, dia: 11.5, wt: 0.20 },
+        { size: 2.5, cores: 3, dia: 12.5, wt: 0.26 },
+        { size: 4, cores: 4, dia: 16.0, wt: 0.42 },
+        { size: 6, cores: 4, dia: 17.5, wt: 0.56 },
+        { size: 10, cores: 4, dia: 21.0, wt: 0.85 },
+        { size: 16, cores: 4, dia: 24.5, wt: 1.25 },
+        { size: 25, cores: 4, dia: 29.0, wt: 1.85 },
+        { size: 35, cores: 4, dia: 32.5, wt: 2.45 }
+      ]
+    };
+    CABLE_PRESETS.user = { label: 'User library', data: [] };
+    // keep custom last
+    (function() { var c = CABLE_PRESETS.custom; delete CABLE_PRESETS.custom; CABLE_PRESETS.custom = c; })();
+
+    var LIB_KEY = 'ct_cable_library_v1';
+    var SECT_KEY = 'ct_tray_sections_v1';
+    function lsGet(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { OmniToast.show('Could not save to browser storage', 'warn'); } }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+    function loadUserLibrary() {
+      var lib = lsGet(LIB_KEY, []);
+      CABLE_PRESETS.user.data = lib.map(function(e) { return { size: +e.size || 0, cores: +e.cores || 1, dia: +e.dia, wt: +e.wt || 0, name: e.name, src: e.src }; });
+      renderLibrary();
+    }
+    function renderLibrary() {
+      var body = document.getElementById('libBody');
+      if (!body) return;
+      var lib = lsGet(LIB_KEY, []);
+      body.innerHTML = lib.length ? lib.map(function(e, i) {
+        return '<tr><td>' + esc(e.name) + '</td><td>' + esc(e.size) + '</td><td>' + esc(e.cores) + '</td><td>' + esc(e.dia) + '</td><td>' + esc(e.wt) + '</td><td>' + esc(e.src || '-') + '</td>' +
+          '<td><button class="ct-btn ct-btn-remove" onclick="removeLibEntry(' + i + ')">&times;</button></td></tr>';
+      }).join('') : '<tr><td colspan="7" class="ct-small">No user entries yet.</td></tr>';
+    }
+    function addLibEntry() {
+      var g = function(id) { return document.getElementById(id).value.trim(); };
+      var e = { name: g('libName'), size: parseFloat(g('libSize')) || 0, cores: parseInt(g('libCores')) || 1, dia: parseFloat(g('libOD')), wt: Math.max(parseFloat(g('libWt')) || 0, 0), src: g('libSrc') };
+      if (!e.name || !(e.dia > 0)) { OmniToast.show('Enter at least a name and OD', 'warn'); return; }
+      var lib = lsGet(LIB_KEY, []); lib.push(e); lsSet(LIB_KEY, lib);
+      ['libName','libSize','libCores','libOD','libWt','libSrc'].forEach(function(id) { document.getElementById(id).value = ''; });
+      loadUserLibrary(); refreshUserTypeRows();
+      OmniToast.show('Added to library');
+    }
+    function removeLibEntry(i) {
+      var lib = lsGet(LIB_KEY, []); lib.splice(i, 1); lsSet(LIB_KEY, lib); loadUserLibrary(); refreshUserTypeRows();
+    }
+    function refreshUserTypeRows() {
+      document.querySelectorAll('#cableEntryBody tr').forEach(function(tr) {
+        var id = tr.id.replace('cableRow_', '');
+        var t = document.getElementById('type_' + id);
+        if (t && t.value === 'user') onTypeChange(id);
+      });
+    }
+
+    /* ─── Grouping derating (tray-type and tier aware) ───
+       Values follow the IEC 60364-5-52 Tables B.52.20 / B.52.21 structure on which
+       AS/NZS 3008.1.1:2017 Tables 22–25 are based (reference installation: trays
+       spaced ≥300 mm vertically, ≥20 mm from wall). Typical values — verify against the
+       published AS/NZS 3008.1.1 table before final design. */
+    var DR_MULTI_N = [1, 2, 3, 4, 6, 9];
+    var DR_MULTI = {
+      perforated: { touching: { 1: [1.00,0.88,0.82,0.79,0.76,0.73], 2: [1.00,0.87,0.80,0.77,0.73,0.68], 3: [1.00,0.86,0.79,0.76,0.71,0.66], 6: [1.00,0.84,0.77,0.73,0.68,0.64] },
+                    spaced:   { 1: [1.00,1.00,0.98,0.95,0.91,0.91], 2: [1.00,0.99,0.96,0.92,0.87,0.87], 3: [1.00,0.98,0.95,0.91,0.85,0.85], 6: [1.00,0.97,0.94,0.90,0.83,0.83] } },
+      ladder:     { touching: { 1: [1.00,0.87,0.82,0.80,0.79,0.78], 2: [1.00,0.86,0.80,0.78,0.76,0.73], 3: [1.00,0.85,0.79,0.76,0.73,0.70], 6: [1.00,0.84,0.77,0.73,0.68,0.64] },
+                    spaced:   { 1: [1.00,1.00,1.00,1.00,1.00,1.00], 2: [1.00,0.99,0.98,0.97,0.96,0.96], 3: [1.00,0.98,0.97,0.96,0.93,0.93], 6: [1.00,0.97,0.96,0.95,0.91,0.91] } },
+      solid:      { touching: { 1: [0.97,0.85,0.78,0.75,0.71,0.68], 2: [0.97,0.84,0.76,0.72,0.68,0.63], 3: [0.97,0.83,0.75,0.71,0.66,0.61], 6: [0.97,0.81,0.73,0.69,0.63,0.58] },
+                    spaced:   { 1: [1.00,0.98,0.96,0.93,0.89,0.89], 2: [1.00,0.97,0.94,0.90,0.85,0.85], 3: [1.00,0.96,0.93,0.89,0.83,0.83], 6: [1.00,0.95,0.92,0.88,0.81,0.81] } }
+    };
+    // Single-core cables: factor per number of three-phase circuits (1, 2, 3)
+    var DR_SINGLE = {
+      perforated: { flat: { 1: [0.98,0.91,0.87], 2: [0.96,0.87,0.81], 3: [0.95,0.85,0.78], 6: [0.93,0.83,0.76] },
+                    trefoil: { 1: [1.00,0.98,0.96], 2: [0.97,0.93,0.89], 3: [0.96,0.92,0.86], 6: [0.95,0.90,0.84] } },
+      ladder:     { flat: { 1: [1.00,0.97,0.96], 2: [0.98,0.93,0.89], 3: [0.97,0.90,0.86], 6: [0.96,0.88,0.83] },
+                    trefoil: { 1: [1.00,1.00,1.00], 2: [0.97,0.95,0.93], 3: [0.96,0.94,0.90], 6: [0.95,0.92,0.88] } },
+      solid:      { flat: { 1: [0.95,0.88,0.84], 2: [0.93,0.84,0.78], 3: [0.92,0.82,0.75], 6: [0.90,0.80,0.73] },
+                    trefoil: { 1: [0.97,0.95,0.93], 2: [0.94,0.90,0.86], 3: [0.93,0.89,0.83], 6: [0.92,0.87,0.81] } }
+    };
+    // Bunched / stacked in more than one layer (IEC 60364-5-52 Table B.52.17 item 1)
+    var DR_BUNCHED_N = [1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 16, 20];
+    var DR_BUNCHED = [1.00, 0.80, 0.70, 0.65, 0.60, 0.57, 0.54, 0.52, 0.50, 0.45, 0.41, 0.38];
+
+    function lookupIdx(list, n) {
+      for (var i = 0; i < list.length; i++) if (list[i] >= n) return { i: i, over: false };
+      return { i: list.length - 1, over: true };
+    }
+
+    function computeDerating(entries, arrangement, trayType, tiers, spacing) {
+      var tt = (trayType === 'mesh') ? 'perforated' : trayType;
+      var singles = 0, multis = 0;
+      entries.forEach(function(e) { if (e.cores === 1) singles += e.qty; else multis += e.qty; });
+      var circuits = multis + Math.ceil(singles / 3);
+      var res = { circuits: circuits, notes: [] };
+      if (arrangement === 'stacked') {
+        var L = lookupIdx(DR_BUNCHED_N, circuits);
+        res.factor = DR_BUNCHED[L.i];
+        res.table = 'Bunched / more than one layer — IEC 60364-5-52 Table B.52.17 item 1 (AS/NZS 3008.1.1 Table 22 bunched row)';
+        res.row = DR_BUNCHED_N[L.i] + ' circuits';
+        if (L.over) res.notes.push('More than 20 circuits — factor shown is for 20; actual is lower.');
+        res.notes.push('No further reduction for tray tiers is given for bunched cables; use a single layer where practicable (AS/NZS 3000 cl. 3.9.4).');
+        return res;
+      }
+      var tierKey = String(tiers);
+      if (singles > 0 && multis === 0) {
+        var form = (arrangement === 'trefoil') ? 'trefoil' : 'flat';
+        var n = Math.ceil(singles / 3);
+        var L2 = lookupIdx([1, 2, 3], n);
+        res.factor = DR_SINGLE[tt][form][tierKey][L2.i];
+        res.table = 'Single-core circuits on ' + (tt === 'ladder' ? 'ladder' : tt === 'solid' ? 'unperforated tray' : 'perforated tray') + ', ' + (form === 'trefoil' ? 'trefoil groups spaced' : 'flat touching') +
+          ' — AS/NZS 3008.1.1 Table 25 type (IEC B.52.21)';
+        res.row = tiers + (tiers === 6 ? '+' : '') + ' tier(s), ' + [1,2,3][L2.i] + ' circuit(s)';
+        if (L2.over) res.notes.push('More than 3 single-core circuits per tray is outside the table; factor for 3 shown — consider extra spacing or tiers.');
+        if (spacing === 'spaced' && form === 'flat') res.notes.push('Single-core flat spaced is not tabulated here; touching values used (conservative).');
+      } else {
+        var L3 = lookupIdx(DR_MULTI_N, circuits);
+        res.factor = DR_MULTI[tt][spacing][tierKey][L3.i];
+        res.table = 'Multicore cables on ' + (tt === 'ladder' ? 'ladder' : tt === 'solid' ? 'unperforated tray' : 'perforated tray') + ', ' + spacing +
+          ' — AS/NZS 3008.1.1 Table 23/24 type (IEC B.52.20)';
+        res.row = tiers + (tiers === 6 ? '+' : '') + ' tier(s), ' + DR_MULTI_N[L3.i] + ' cable(s)';
+        if (L3.over) res.notes.push('More than 9 cables per tray — factor for 9 shown; actual is lower.');
+        if (singles > 0) res.notes.push('Mixed single-core and multicore: each 3 single-cores counted as one circuit on the multicore table.');
+      }
+      if (trayType === 'mesh') res.notes.push('Wire mesh tray treated as perforated tray.');
+      return res;
+    }
+
+    /* ─── Load class data ─── */
+    var LB_FT_TO_KG_M = 1.48816;
+    var LOAD_CLASSES = {
+      nema8A: { w: 50, span: 2.438 }, nema8B: { w: 75, span: 2.438 }, nema8C: { w: 100, span: 2.438 },
+      nema12A: { w: 50, span: 3.658 }, nema12B: { w: 75, span: 3.658 }, nema12C: { w: 100, span: 3.658 },
+      nema20C: { w: 100, span: 6.096 }
+    };
+
+    function computeLoadCheck(cableKgM, trayKgM, tiers) {
+      var span = parseFloat(document.getElementById('supportSpan').value) || 2;
+      var cls = document.getElementById('loadClass').value;
+      var custom = parseFloat(document.getElementById('customSWL').value);
+      var P = Math.max(parseFloat(document.getElementById('pointLoad').value) || 0, 0);
+      var swl, basis;
+      if (custom > 0) { swl = custom; basis = 'Manufacturer SWL entered (' + custom + ' kg/m at ' + span + ' m)'; }
+      else if (LOAD_CLASSES[cls]) {
+        var c = LOAD_CLASSES[cls];
+        var rated = c.w * LB_FT_TO_KG_M;
+        swl = rated * Math.pow(c.span / span, 2);
+        basis = 'NEMA VE 1 class ' + cls.replace('nema', '') + ': ' + rated.toFixed(0) + ' kg/m at ' + c.span.toFixed(2) + ' m, scaled by (' + c.span.toFixed(2) + '/' + span + ')² for bending';
+        if (span < c.span) basis += ' — scaled-up value is indicative; confirm with manufacturer, shear/side-rail buckling may govern';
+      } else { swl = 0; basis = 'No SWL entered'; }
+      var pointEq = P > 0 ? 2 * P / span : 0; // equal mid-span moment: PL/4 = wL²/8
+      var demand = cableKgM + trayKgM + pointEq;
+      return { span: span, swl: swl, basis: basis, P: P, pointEq: pointEq, demand: demand, cable: cableKgM, tray: trayKgM,
+        util: swl > 0 ? demand / swl * 100 : null, ok: swl > 0 && demand <= swl, deflLimit: span * 1000 / 100 };
+    }
+
+    /* ─── Segregation ─── */
+    var SVC_LABEL = { LV: 'LV power', ELV: 'ELV / comms / data', FIRE: 'Fire / life-safety (WS rated)', HV: 'HV (> 1 kV)' };
+    function entryWidth(e, arrangement, spacing) {
+      var f = spacing === 'spaced' ? 2 : 1;
+      if (arrangement === 'single') return e.dia * e.qty * f;
+      if (arrangement === 'trefoil') {
+        var g = Math.floor(e.qty / 3), r = e.qty % 3;
+        return (g * 2 * e.dia + r * e.dia) * f;
+      }
+      return e.dia * Math.ceil(e.qty / 2);
+    }
+
+    /* ─── Cross-section SVG ─── */
+    function buildSVG(o) {
+      // o: { width, depth, entries, arrangement, spacing, compartments:[{svc,width}], dividerThk, label }
+      var W = o.width, D = o.depth, pad = 30, scale = Math.min(600 / W, 3);
+      var sw = W * scale, sh = Math.max(D, o.bundle || 0) * scale;
+      var vbW = sw + pad * 2, vbH = sh + pad * 2 + 30;
+      var css = 'font-family:sans-serif;font-size:11px;fill:currentColor';
+      var colors = { LV: '#2563eb', ELV: '#16a34a', FIRE: '#dc2626', HV: '#7c3aed' };
+      var x0 = pad, yBase = pad + sh;
+      var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + vbW.toFixed(0) + ' ' + vbH.toFixed(0) + '" role="img" aria-label="Tray cross-section" style="color:var(--text-primary,#1e293b)">';
+      // tray
+      s += '<rect x="' + x0 + '" y="' + (yBase - D * scale) + '" width="' + sw + '" height="' + (D * scale) + '" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="' + (o.trayType === 'ladder' ? '0' : '0') + '"/>';
+      s += '<rect x="' + x0 + '" y="' + (yBase - D * scale) + '" width="' + sw + '" height="2" fill="var(--bg-card,#fff)"/>';
+      s += '<line x1="' + x0 + '" y1="' + yBase + '" x2="' + (x0 + sw) + '" y2="' + yBase + '" stroke="#64748b" stroke-width="3" ' + (o.trayType === 'perforated' || o.trayType === 'mesh' ? 'stroke-dasharray="6 3"' : '') + '/>';
+      var cx = x0 + EDGE_CLEARANCE * scale;
+      var comps = o.compartments && o.compartments.length ? o.compartments : [{ svc: null, width: null }];
+      comps.forEach(function(cp, ci) {
+        var start = cx;
+        var list = o.entries.filter(function(e) { return !cp.svc || e.svc === cp.svc; });
+        list.forEach(function(e) {
+          var r = e.dia / 2 * scale, col = colors[e.svc] || '#2563eb', gap = o.spacing === 'spaced' ? e.dia * scale : 0;
+          var n = e.qty, i;
+          if (o.arrangement === 'trefoil') {
+            var g = Math.floor(n / 3), rem = n % 3;
+            for (i = 0; i < g; i++) {
+              s += circ(cx + r, yBase - r, r, col) + circ(cx + 3 * r, yBase - r, r, col) + circ(cx + 2 * r, yBase - r - 1.732 * r, r, col);
+              cx += 4 * r + gap;
+            }
+            for (i = 0; i < rem; i++) { s += circ(cx + r, yBase - r, r, col); cx += 2 * r + gap; }
+          } else if (o.arrangement === 'stacked') {
+            var cols = Math.ceil(n / 2);
+            for (i = 0; i < cols; i++) {
+              s += circ(cx + r, yBase - r, r, col);
+              if (i + cols < n) s += circ(cx + r, yBase - 3 * r, r, col);
+              cx += 2 * r;
+            }
+          } else {
+            for (i = 0; i < n; i++) { s += circ(cx + r, yBase - r, r, col); cx += 2 * r + gap; }
+          }
+        });
+        if (cp.width) {
+          var end = start + cp.width * scale;
+          if (cx < end) s += '<rect x="' + cx + '" y="' + (yBase - D * scale) + '" width="' + (end - cx) + '" height="' + (D * scale - 2) + '" fill="#94a3b8" opacity="0.15"/>';
+          s += '<text x="' + ((start + end) / 2) + '" y="' + (yBase + 14) + '" text-anchor="middle" style="' + css + '">' + esc(cp.svc || '') + ' ' + cp.width.toFixed(0) + ' mm</text>';
+          cx = end;
+          if (ci < comps.length - 1) {
+            s += '<rect x="' + cx + '" y="' + (yBase - D * scale) + '" width="' + Math.max(o.dividerThk * scale, 1.5) + '" height="' + (D * scale) + '" fill="#475569"/>';
+            cx += o.dividerThk * scale;
+          }
+        }
+      });
+      if (!comps[0].width) {
+        var endU = x0 + sw - EDGE_CLEARANCE * scale;
+        if (cx < endU) {
+          s += '<rect x="' + cx + '" y="' + (yBase - D * scale + 2) + '" width="' + (endU - cx) + '" height="' + (D * scale - 2) + '" fill="#94a3b8" opacity="0.18"/>';
+          s += '<text x="' + ((cx + endU) / 2) + '" y="' + (yBase - D * scale / 2) + '" text-anchor="middle" style="' + css + '">spare ' + ((endU - cx) / scale).toFixed(0) + ' mm</text>';
+        }
+      }
+      s += '<text x="' + (x0 + sw / 2) + '" y="' + (vbH - 8) + '" text-anchor="middle" style="' + css + ';font-weight:bold">' + esc(o.label) + '</text>';
+      s += '<text x="' + (x0 - 6) + '" y="' + (yBase - D * scale / 2) + '" text-anchor="end" style="' + css + '">' + D + '</text>';
+      s += '</svg>';
+      return s;
+      function circ(x, y, r, c) { return '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + Math.max(r - 0.3, 0.5).toFixed(1) + '" fill="' + c + '" fill-opacity="0.75" stroke="' + c + '"/>'; }
+    }
+    function downloadSVG() {
+      var svg = document.querySelector('#ctSvgWrap svg');
+      if (!svg) return;
+      var blob = new Blob([svg.outerHTML.replace('var(--text-primary,#1e293b)', '#1e293b').replace(/var\(--bg-card,#fff\)/g, '#fff')], { type: 'image/svg+xml' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cable-tray-section.svg'; a.click(); URL.revokeObjectURL(a.href);
+    }
+
     /* ─── Cable Rows ─── */
     let cableRowId = 0;
 
-    function addCableRow() {
+    function addCableRow(init) {
       var tbody = document.getElementById('cableEntryBody');
       var id = cableRowId++;
       var tr = document.createElement('tr');
@@ -743,6 +1159,7 @@
       for (var key in CABLE_PRESETS) {
         typeOpts += '<option value="' + key + '">' + CABLE_PRESETS[key].label + '</option>';
       }
+      var svcOpts = Object.keys(SVC_LABEL).map(function(k) { return '<option value="' + k + '">' + k + '</option>'; }).join('');
 
       tr.innerHTML =
         '<td><input type="text" id="desc_' + id + '" placeholder="e.g. DB-L1" style="width:110px;" /></td>' +
@@ -752,10 +1169,34 @@
         '<td><input type="number" id="dia_' + id + '" min="1" step="0.1" value="" style="width:65px;" /></td>' +
         '<td><input type="number" id="qty_' + id + '" min="1" value="1" style="width:50px;" /></td>' +
         '<td><input type="number" id="wt_' + id + '" min="0" step="0.01" value="" style="width:60px;" /></td>' +
+        '<td><select id="svc_' + id + '" title="Service category for segregation">' + svcOpts + '</select></td>' +
         '<td><button class="ct-btn ct-btn-remove" onclick="removeCableRow(' + id + ')">&times;</button></td>';
 
       tbody.appendChild(tr);
+      if (init && init.type && CABLE_PRESETS[init.type]) document.getElementById('type_' + id).value = init.type;
       onTypeChange(id);
+      if (init) applyRowInit(id, init);
+      return id;
+    }
+
+    function applyRowInit(id, init) {
+      var g = function(p) { return document.getElementById(p + id); };
+      if (init.desc != null) g('desc_').value = init.desc;
+      if (init.sizeKey != null) {
+        var opt = Array.prototype.find.call(g('size_').options, function(o) { return o.value === init.sizeKey; });
+        if (opt) { g('size_').value = init.sizeKey; onSizeChange(id); }
+      } else if (init.size != null && g('type_').value !== 'custom') {
+        var cores = init.cores;
+        var opt2 = Array.prototype.find.call(g('size_').options, function(o) {
+          var p = o.value.split('_'); return o.value && parseFloat(p[0]) === +init.size && (!cores || parseInt(p[1]) === +cores);
+        });
+        if (opt2) { g('size_').value = opt2.value; onSizeChange(id); }
+      }
+      if (init.cores) g('cores_').value = init.cores;
+      if (init.dia > 0) g('dia_').value = init.dia;
+      if (init.qty > 0) g('qty_').value = init.qty;
+      if (init.wt != null && init.wt !== '' && !isNaN(init.wt)) g('wt_').value = init.wt;
+      if (init.svc && SVC_LABEL[init.svc]) g('svc_').value = init.svc;
     }
 
     function removeCableRow(id) {
@@ -769,9 +1210,11 @@
       var coresEl = document.getElementById('cores_' + id);
       var diaEl = document.getElementById('dia_' + id);
       var wtEl = document.getElementById('wt_' + id);
+      var svcEl = document.getElementById('svc_' + id);
       var type = typeEl.value;
       var presets = CABLE_PRESETS[type];
 
+      if (svcEl) svcEl.value = (type === 'data' || type === 'control') ? 'ELV' : (type === 'fire' || type === 'mims') ? 'FIRE' : 'LV';
       sizeEl.innerHTML = '<option value="">--</option>';
       if (type === 'custom') { coresEl.readOnly = false; diaEl.value = ''; wtEl.value = ''; return; }
       if (type === 'data') {
@@ -781,14 +1224,18 @@
         return;
       }
       coresEl.readOnly = true;
-      var seen = {};
-      presets.data.forEach(function(c) {
-        var key = c.size + '_' + c.cores + '_' + c.dia;
+      var seen = {}, html = '<option value="">--</option>';
+      presets.data.forEach(function(c, i) {
+        var key = c.size + '_' + c.cores + '_' + c.dia + (type === 'user' ? '_' + i : '');
         if (!seen[key]) {
           seen[key] = true;
-          sizeEl.innerHTML += '<option value="' + key + '">' + c.size + ' mm\u00B2 \u00D7 ' + c.cores + 'C</option>';
+          var lbl = (type === 'user' ? esc(c.name) + ' — ' : '') + c.size + ' mm² × ' + c.cores + 'C' + (type === 'user' && c.src ? ' [' + esc(c.src) + ']' : '');
+          html += '<option value="' + key + '">' + lbl + '</option>';
         }
       });
+      sizeEl.innerHTML = html;
+      if (sizeEl.options.length > 1) sizeEl.selectedIndex = 1;
+      else { diaEl.value = ''; wtEl.value = ''; }
       onSizeChange(id);
     }
 
@@ -805,7 +1252,8 @@
       diaEl.value = parseFloat(parts[2]);
       var presets = CABLE_PRESETS[type];
       if (presets) {
-        var match = presets.data.find(function(c) { return c.size === parseFloat(parts[0]) && c.cores === parseInt(parts[1]); });
+        var match = type === 'user' ? presets.data[parseInt(parts[3])] :
+          presets.data.find(function(c) { return c.size === parseFloat(parts[0]) && c.cores === parseInt(parts[1]) && c.dia === parseFloat(parts[2]); });
         if (match) wtEl.value = match.wt;
       }
     }
@@ -821,183 +1269,429 @@
         if (!desc || !dia || !qty) return;
         var d = parseFloat(dia.value) || 0;
         var q = parseInt(qty.value) || 0;
-        var w = parseFloat(wt.value) || 0;
-        if (d > 0 && q > 0) entries.push({ desc: desc.value || '(unnamed)', dia: d, qty: q, wt: w });
+        var w = Math.max(parseFloat(wt.value) || 0, 0);
+        var typeEl = document.getElementById('type_' + id), sizeEl = document.getElementById('size_' + id);
+        if (d > 0 && q > 0) entries.push({
+          desc: desc.value || '(unnamed)', dia: d, qty: q, wt: w,
+          cores: parseInt(document.getElementById('cores_' + id).value) || 1,
+          svc: document.getElementById('svc_' + id).value,
+          type: typeEl.value, sizeKey: sizeEl.value,
+          sizeLabel: sizeEl.value ? sizeEl.selectedOptions[0].text : ''
+        });
       });
       return entries;
     }
 
+    function getParams() {
+      return {
+        trayType: document.getElementById('trayType').value,
+        material: document.getElementById('trayMaterial').value,
+        installMethod: document.getElementById('installMethod').value,
+        reserve: document.getElementById('reserveCapacity').value,
+        tiers: document.getElementById('trayTiers').value,
+        spacing: document.getElementById('cableSpacing').value,
+        arrangement: document.getElementById('layerArrangement').value,
+        span: document.getElementById('supportSpan').value,
+        loadClass: document.getElementById('loadClass').value,
+        customSWL: document.getElementById('customSWL').value,
+        pointLoad: document.getElementById('pointLoad').value,
+        segMethod: document.getElementById('segMethod').value,
+        dividerThk: document.getElementById('dividerThk').value
+      };
+    }
+    function setParams(p) {
+      var map = { trayType: 'trayType', material: 'trayMaterial', installMethod: 'installMethod', reserve: 'reserveCapacity', tiers: 'trayTiers',
+        spacing: 'cableSpacing', span: 'supportSpan', loadClass: 'loadClass', customSWL: 'customSWL', pointLoad: 'pointLoad', segMethod: 'segMethod', dividerThk: 'dividerThk' };
+      Object.keys(map).forEach(function(k) { if (p[k] != null) document.getElementById(map[k]).value = p[k]; });
+      if (p.arrangement) selectArrangement(p.arrangement);
+    }
+
+    /* ─── Sizing core: choose a standard width for a set of cables ─── */
+    function sizeTray(entries, o, requiredOverride) {
+      var cableWidth = 0;
+      entries.forEach(function(e) { cableWidth += entryWidth(e, o.arrangement, o.spacing); });
+      var requiredTrayWidth = requiredOverride != null ? requiredOverride : cableWidth * (1 + o.reservePct / 100) + 2 * EDGE_CLEARANCE;
+      var maxDia = 0; entries.forEach(function(e) { if (e.dia > maxDia) maxDia = e.dia; });
+      var requiredDepth = maxDia;
+      if (o.arrangement === 'trefoil') requiredDepth = maxDia * 1.866;
+      else if (o.arrangement === 'stacked') requiredDepth = maxDia * 2.1;
+      var depth = TRAY_DEPTHS.find(function(d) { return d >= requiredDepth; }) || TRAY_DEPTHS[TRAY_DEPTHS.length - 1];
+      var cableArea = 0; entries.forEach(function(e) { cableArea += Math.PI * Math.pow(e.dia / 2, 2) * e.qty; });
+      var rows = [], sel = null;
+      TRAY_WIDTHS.forEach(function(tw) {
+        var usable = tw - 2 * EDGE_CLEARANCE;
+        var fillPct, ok;
+        if (o.installMethod === 'vertical') {
+          fillPct = cableArea / (usable * depth) * 100 * (1 + o.reservePct / 100);
+          ok = fillPct <= 40 && requiredTrayWidth - cableWidth * (o.reservePct / 100) <= tw; // cables must physically fit too
+        } else {
+          fillPct = (requiredTrayWidth - 2 * EDGE_CLEARANCE) / usable * 100; // includes reserve (+ dividers) – same basis as headline
+          ok = requiredTrayWidth <= tw;
+        }
+        var r = { tw: tw, usable: usable, depth: depth, cableWidth: cableWidth, fillPct: fillPct, ok: ok, selected: false };
+        if (ok && !sel) { r.selected = true; sel = r; }
+        rows.push(r);
+      });
+      return { rows: rows, sel: sel, cableWidth: cableWidth, requiredTrayWidth: requiredTrayWidth, requiredDepth: requiredDepth, depth: depth };
+    }
+
     /* ─── Calculate ─── */
-    function calculateTray() {
+    var lastResult = null;
+    function calculateTray(silent) {
       var entries = getCableEntries();
-      if (entries.length === 0) { OmniToast.show('Add at least one cable entry.', 'warn'); return; }
+      if (entries.length === 0) { if (!silent) OmniToast.show('Add at least one cable entry.', 'warn'); return null; }
 
       var arrangement = document.getElementById('layerArrangement').value;
       var installMethod = document.getElementById('installMethod').value;
-      var reservePct = parseFloat(document.getElementById('reserveCapacity').value) || 0;
+      var reservePct = Math.min(Math.max(parseFloat(document.getElementById('reserveCapacity').value) || 0, 0), 80);
       var material = document.getElementById('trayMaterial').value;
+      var trayType = document.getElementById('trayType').value;
+      var tiers = parseInt(document.getElementById('trayTiers').value) || 1;
+      var spacing = document.getElementById('cableSpacing').value;
+      var segMethod = document.getElementById('segMethod').value;
+      var dividerThk = Math.max(parseFloat(document.getElementById('dividerThk').value) || 0, 0);
+      var o = { arrangement: arrangement, installMethod: installMethod, reservePct: reservePct, spacing: arrangement === 'stacked' ? 'touching' : spacing };
 
-      var totalWidth = 0, totalCables = 0, totalWeight = 0, maxDia = 0;
+      var totalCables = 0, totalWeight = 0;
+      entries.forEach(function(e) { totalCables += e.qty; totalWeight += e.wt * e.qty; });
 
-      entries.forEach(function(e) {
-        totalCables += e.qty;
-        totalWeight += e.wt * e.qty;
-        if (e.dia > maxDia) maxDia = e.dia;
-        if (arrangement === 'single') {
-          totalWidth += e.dia * e.qty;
-        } else if (arrangement === 'trefoil') {
-          var groups = Math.floor(e.qty / 3);
-          var remainder = e.qty % 3;
-          totalWidth += groups * (2 * e.dia) + remainder * e.dia;
-        } else {
-          totalWidth += e.dia * Math.ceil(e.qty / 2);
-        }
+      // Segregation grouping
+      var svcs = [];
+      entries.forEach(function(e) { if (svcs.indexOf(e.svc) < 0) svcs.push(e.svc); });
+      var mixed = svcs.length > 1;
+      var groups = svcs.map(function(s) {
+        var es = entries.filter(function(e) { return e.svc === s; });
+        var w = 0, wt = 0; es.forEach(function(e) { w += entryWidth(e, o.arrangement, o.spacing); wt += e.wt * e.qty; });
+        return { svc: s, entries: es, cableWidth: w, width: w * (1 + reservePct / 100), wt: wt };
       });
 
-      var requiredWidth = totalWidth * (1 + reservePct / 100);
-      var requiredTrayWidth = requiredWidth + 2 * EDGE_CLEARANCE;
-
-      var requiredDepth = maxDia;
-      if (arrangement === 'trefoil') requiredDepth = maxDia * 1.866;
-      else if (arrangement === 'stacked') requiredDepth = maxDia * 2.1;
+      var sized, compartments = null, separate = null;
+      if (mixed && segMethod === 'divider') {
+        var sumW = 0; groups.forEach(function(g) { sumW += g.width; });
+        var req = sumW + (groups.length - 1) * dividerThk + 2 * EDGE_CLEARANCE;
+        sized = sizeTray(entries, o, req);
+        compartments = groups.map(function(g) { return { svc: g.svc, width: g.width }; });
+        if (sized.sel) { // share the spare width out proportionally for the sketch
+          var spare = sized.sel.usable - sumW - (groups.length - 1) * dividerThk;
+          compartments.forEach(function(c) { c.width += spare * (sumW > 0 ? c.width / sumW : 1 / groups.length); });
+        }
+      } else if (mixed && segMethod === 'separate') {
+        separate = groups.map(function(g) { var s = sizeTray(g.entries, o); return { svc: g.svc, sized: s, wt: g.wt, entries: g.entries }; });
+        sized = separate.slice().sort(function(a, b) { return b.sized.requiredTrayWidth - a.sized.requiredTrayWidth; })[0].sized;
+      } else {
+        sized = sizeTray(entries, o);
+      }
 
       var resultDiv = document.getElementById('trayResult');
       var summaryDiv = document.getElementById('traySummary');
       var summaryBody = document.getElementById('traySummaryBody');
-      var deratingDiv = document.getElementById('deratingInfo');
-      var deratingText = document.getElementById('deratingText');
+      var cableLoadForTable = separate ? separate.find(function(s) { return s.sized === sized; }).wt : totalWeight;
 
-      summaryBody.innerHTML = '';
-      var foundTray = null, selectedDepth = null, selectedFillPct = null;
+      summaryBody.innerHTML = sized.rows.map(function(r) {
+        var trayWt = TRAY_WEIGHT[material] ? (TRAY_WEIGHT[material][r.tw] || 0) : 0;
+        return '<tr' + (r.selected ? ' class="ct-selected"' : '') + '><td>' + r.tw + '</td><td>' + r.usable + '</td><td>' + r.depth + '</td>' +
+          '<td>' + r.cableWidth.toFixed(1) + '</td><td>' + r.fillPct.toFixed(1) + '%</td><td>' + (cableLoadForTable + trayWt).toFixed(1) + '</td>' +
+          '<td>' + (r.selected ? 'SELECTED' : r.ok ? 'Suitable' : 'Too small') + '</td></tr>';
+      }).join('');
+      document.querySelector('#traySummary h2').textContent = 'Tray Size Comparison' + (separate ? ' (' + (SVC_LABEL[separate.find(function(s){return s.sized===sized;}).svc]) + ' tray)' : '');
 
-      TRAY_WIDTHS.forEach(function(tw) {
-        var usable = tw - 2 * EDGE_CLEARANCE;
-        var cableFillWidth = totalWidth;
-        var fillPct = (cableFillWidth / usable) * 100;
+      var foundTray = sized.sel ? sized.sel.tw : null;
+      var selectedDepth = sized.depth, selectedFillPct = sized.sel ? sized.sel.fillPct : null;
+      var headline;
+      if (separate) {
+        var allOk = separate.every(function(s) { return s.sized.sel; });
+        headline = allOk ? separate.map(function(s) { return s.svc + ' ' + s.sized.sel.tw + '×' + s.sized.depth; }).join(' + ') + ' mm (separate trays)' : null;
+        if (!allOk) foundTray = null;
+      } else if (foundTray) headline = foundTray + ' mm × ' + selectedDepth + ' mm ' + (trayType === 'ladder' ? 'Cable Ladder' : 'Cable Tray') + (compartments ? ' (' + compartments.length + ' compartments)' : '');
 
-        if (installMethod === 'vertical') {
-          var depth = TRAY_DEPTHS.find(function(d) { return d >= requiredDepth; }) || TRAY_DEPTHS[TRAY_DEPTHS.length - 1];
-          var trayArea = usable * depth;
-          var cableArea = 0;
-          entries.forEach(function(e) { cableArea += Math.PI * Math.pow(e.dia / 2, 2) * e.qty; });
-          fillPct = (cableArea / trayArea) * 100;
-        }
-
-        var fillWithReserve = fillPct * (1 + reservePct / 100);
-        var ok = installMethod === 'vertical' ? fillWithReserve <= 40 : requiredTrayWidth <= tw;
-
-        var depth = TRAY_DEPTHS.find(function(d) { return d >= requiredDepth; });
-        if (!depth) depth = TRAY_DEPTHS[TRAY_DEPTHS.length - 1];
-
-        var trayWt = TRAY_WEIGHT[material] ? (TRAY_WEIGHT[material][tw] || 0) : 0;
-        var totalLoadWt = totalWeight + trayWt;
-
-        var status = ok ? 'Suitable' : 'Too small';
-        var rowClass = '';
-        if (ok && !foundTray) {
-          foundTray = tw;
-          selectedDepth = depth;
-          selectedFillPct = fillWithReserve;
-          status = 'SELECTED';
-          rowClass = ' class="ct-selected"';
-        }
-
-        summaryBody.innerHTML +=
-          '<tr' + rowClass + '>' +
-          '<td>' + tw + '</td><td>' + usable + '</td><td>' + depth + '</td>' +
-          '<td>' + cableFillWidth.toFixed(1) + '</td><td>' + fillPct.toFixed(1) + '%</td>' +
-          '<td>' + totalLoadWt.toFixed(1) + '</td><td>' + status + '</td></tr>';
-      });
-
-      if (foundTray) {
-        var trayWt = TRAY_WEIGHT[material] ? (TRAY_WEIGHT[material][foundTray] || 0) : 0;
+      var trayWtSel = foundTray && TRAY_WEIGHT[material] ? (TRAY_WEIGHT[material][foundTray] || 0) : 0;
+      if (headline) {
         resultDiv.className = 'ct-result ct-result-ok';
         resultDiv.innerHTML =
-          '<h3>' + foundTray + ' mm × ' + selectedDepth + ' mm Cable Tray</h3>' +
+          '<h3>' + headline + '</h3>' +
           '<div class="ct-result-stats">' +
           '<div class="ct-result-stat"><div class="ct-stat-val">' + totalCables + '</div><div class="ct-stat-lbl">Total Cables</div></div>' +
           '<div class="ct-result-stat"><div class="ct-stat-val">' + totalWeight.toFixed(1) + '</div><div class="ct-stat-lbl">Cable kg/m</div></div>' +
-          '<div class="ct-result-stat"><div class="ct-stat-val">' + trayWt.toFixed(1) + '</div><div class="ct-stat-lbl">Tray kg/m</div></div>' +
-          '<div class="ct-result-stat"><div class="ct-stat-val">' + (totalWeight + trayWt).toFixed(1) + '</div><div class="ct-stat-lbl">Total kg/m</div></div>' +
+          (separate ? '' :
+          '<div class="ct-result-stat"><div class="ct-stat-val">' + trayWtSel.toFixed(1) + '</div><div class="ct-stat-lbl">Tray kg/m</div></div>' +
+          '<div class="ct-result-stat"><div class="ct-stat-val">' + (totalWeight + trayWtSel).toFixed(1) + '</div><div class="ct-stat-lbl">Total kg/m</div></div>') +
           '<div class="ct-result-stat"><div class="ct-stat-val">' + reservePct + '%</div><div class="ct-stat-lbl">Reserve</div></div>' +
           '</div>' +
           '<div class="ct-fill-bar-wrap"><div class="ct-fill-bar" id="ctFillBar"></div></div>' +
-          '<div class="ct-fill-bar-label">Tray fill: ' + (selectedFillPct || 0).toFixed(1) + '% of usable width (inc. reserve)</div>';
+          (sized.requiredDepth > TRAY_DEPTHS[TRAY_DEPTHS.length - 1] ? '<p><b>Warning:</b> cable bundle height ' + sized.requiredDepth.toFixed(0) + ' mm exceeds deepest standard tray (' + TRAY_DEPTHS[TRAY_DEPTHS.length - 1] + ' mm) - use ladder with taller side rails.</p>' : '') +
+          '<div class="ct-fill-bar-label">Tray fill: ' + (selectedFillPct || 0).toFixed(1) + '% of usable ' + (installMethod === 'vertical' ? 'area' : 'width') + ' (inc. reserve' + (compartments ? ' and dividers' : '') + ')' + (separate ? ' — largest tray' : '') + '</div>';
       } else {
         resultDiv.className = 'ct-result ct-result-warn';
         resultDiv.innerHTML =
           '<h3>No Standard Tray Width Sufficient</h3>' +
-          '<p>Required: ' + totalWidth.toFixed(1) + ' mm (+ ' + reservePct + '% = ' + requiredTrayWidth.toFixed(1) + ' mm).<br>Consider multiple parallel trays or a custom width.</p>';
+          '<p>Cable width: ' + sized.cableWidth.toFixed(1) + ' mm; required tray width inc. ' + reservePct + '% reserve and edge clearance: ' + sized.requiredTrayWidth.toFixed(1) + ' mm.<br>Consider multiple parallel trays, more tiers or a custom width.</p>';
       }
       resultDiv.style.display = 'block';
       summaryDiv.style.display = 'block';
 
       // Derating
-      var derateTable, derateLabel;
-      if (arrangement === 'single') { derateTable = DERATE_SINGLE_LAYER; derateLabel = 'Single layer touching (Table 22)'; }
-      else if (arrangement === 'trefoil') { derateTable = DERATE_TREFOIL; derateLabel = 'Trefoil formation (Table 22 Note)'; }
-      else { derateTable = DERATE_MULTI_LAYER; derateLabel = 'Multi-layer / stacked (Table 23)'; }
+      var dr = computeDerating(entries, arrangement, trayType, tiers, o.spacing);
+      document.getElementById('deratingText').innerHTML =
+        'Table used: <b>' + dr.table + '</b><br>' +
+        'Row: <b>' + dr.row + '</b> · Circuits counted: <b>' + dr.circuits + '</b> · Derating factor: <b>' + dr.factor.toFixed(2) + '</b><br>' +
+        (dr.notes.length ? '<span class="ct-small">' + dr.notes.map(esc).join('<br>') + '</span><br>' : '') +
+        '<em>Apply this factor to the current-carrying capacity from AS/NZS 3008.1.1 (Tables 4–21) in the <a href="cablesizing.html">Cable Sizing</a> tool. ' +
+        'Factors are typical values per the IEC 60364-5-52 B.52.17/B.52.20/B.52.21 structure that AS/NZS 3008.1.1 Tables 22–25 follow; confirm against the published table.</em>';
+      document.getElementById('deratingInfo').style.display = 'block';
 
-      var keys = Object.keys(derateTable).map(Number).sort(function(a, b) { return a - b; });
-      var closestKey = keys[keys.length - 1];
-      for (var i = 0; i < keys.length; i++) { if (keys[i] >= totalCables) { closestKey = keys[i]; break; } }
-      var derateFactor = derateTable[closestKey];
+      // Load check
+      var loadHtml = '', load = null;
+      var loadSets = separate ? separate.filter(function(s) { return s.sized.sel; }).map(function(s) { return { name: SVC_LABEL[s.svc] + ' tray ' + s.sized.sel.tw + ' mm', cable: s.wt, tw: s.sized.sel.tw }; })
+        : foundTray ? [{ name: foundTray + ' mm tray', cable: totalWeight, tw: foundTray }] : [];
+      loadSets.forEach(function(ls) {
+        var tw = TRAY_WEIGHT[material] ? (TRAY_WEIGHT[material][ls.tw] || 0) : 0;
+        var L = computeLoadCheck(ls.cable, tw, tiers);
+        if (!load) load = L;
+        loadHtml += '<h3 style="margin:8px 0 4px;font-size:1em;">' + esc(ls.name) + '</h3>' +
+          '<div class="ct-table-wrap"><table class="ct-summary-table"><tbody>' +
+          '<tr><td>Cables</td><td>' + L.cable.toFixed(1) + ' kg/m</td></tr>' +
+          '<tr><td>Tray self-weight (generic)</td><td>' + L.tray.toFixed(1) + ' kg/m</td></tr>' +
+          '<tr><td>Point load ' + L.P + ' kg at mid-span → equiv. UDL 2P/L</td><td>' + L.pointEq.toFixed(1) + ' kg/m</td></tr>' +
+          '<tr><td><b>Design load per tier</b></td><td><b>' + L.demand.toFixed(1) + ' kg/m</b> (' + (L.demand * 9.81 / 1000).toFixed(2) + ' kN/m)</td></tr>' +
+          '<tr><td>Safe working load at ' + L.span + ' m span</td><td>' + (L.swl > 0 ? L.swl.toFixed(0) + ' kg/m' : '—') + '</td></tr>' +
+          '</tbody></table></div>' +
+          '<div class="ct-check ' + (L.swl > 0 ? (L.ok ? (L.util > 85 ? 'warn' : 'ok') : 'fail') : 'warn') + '">' +
+          (L.swl > 0 ? 'Utilisation ' + L.util.toFixed(0) + '% — ' + (L.ok ? 'within SWL' : 'EXCEEDS SWL: shorten span or choose a heavier class') : 'Enter a manufacturer SWL or choose a load class') + '</div>' +
+          '<p class="ct-small">Basis: ' + esc(L.basis) + '.<br>Deflection: IEC 61537 / manufacturer SWL is normally limited to mid-span deflection of L/100 (= ' + L.deflLimit.toFixed(0) + ' mm at ' + L.span + ' m) — confirm the SWL you use is quoted on that basis and check appearance limits (often L/200) for exposed runs. ' +
+          'Supports/brackets carry ' + (L.demand * L.span).toFixed(0) + ' kg per tier per support' + (tiers > 1 ? ' (× ' + tiers + ' tiers = ' + (L.demand * L.span * tiers).toFixed(0) + ' kg on a shared trapeze/hanger, assuming similar loading)' : '') + '.</p>';
+      });
+      document.getElementById('ctLoadResult').innerHTML = loadHtml || '<p>No tray selected — load check skipped.</p>';
+      document.getElementById('ctLoadCard').style.display = 'block';
 
-      deratingText.innerHTML =
-        'Arrangement: <b>' + derateLabel + '</b> · ' +
-        'Circuits: <b>' + totalCables + '</b> · ' +
-        'Derating factor: <b>' + derateFactor.toFixed(2) + '</b><br>' +
-        '<em>Apply this factor to cable current capacity from AS/NZS 3008.1.1 tables.</em>';
-      deratingDiv.style.display = 'block';
+      // Segregation check
+      var segHtml = '';
+      if (!mixed) {
+        segHtml = '<div class="ct-check ok">Single service category (' + esc(SVC_LABEL[svcs[0]]) + ') — no segregation required on this tray.</div>';
+      } else {
+        segHtml += '<div class="ct-table-wrap"><table class="ct-summary-table"><thead><tr><th>Service</th><th>Cables</th><th>Cable width (mm)</th><th>Inc. reserve (mm)</th><th>kg/m</th>' + (separate ? '<th>Tray</th>' : '') + '</tr></thead><tbody>' +
+          groups.map(function(g) {
+            var sp = separate ? separate.find(function(s) { return s.svc === g.svc; }) : null;
+            return '<tr><td>' + esc(SVC_LABEL[g.svc]) + '</td><td>' + g.entries.reduce(function(a, e) { return a + e.qty; }, 0) + '</td><td>' + g.cableWidth.toFixed(0) + '</td><td>' + g.width.toFixed(0) + '</td><td>' + g.wt.toFixed(1) + '</td>' +
+              (sp ? '<td>' + (sp.sized.sel ? sp.sized.sel.tw + ' × ' + sp.sized.depth : 'none fits') + '</td>' : '') + '</tr>';
+          }).join('') + '</tbody></table></div>';
+        var has = function(s) { return svcs.indexOf(s) >= 0; };
+        if (segMethod === 'none') {
+          segHtml += '<div class="ct-check fail">Mixed services on one tray without a barrier. AS/NZS 3000 cl. 3.9.8.3 requires ELV and LV wiring to be segregated (barrier, separate enclosure/tray, or spacing) unless every cable is insulated for the highest voltage present.</div>';
+        } else if (segMethod === 'divider') {
+          segHtml += '<div class="ct-check ok">' + groups.length + ' compartments separated by ' + (groups.length - 1) + ' continuous barrier(s) of ' + dividerThk + ' mm (AS/NZS 3000 cl. 3.9.8.3). Barriers must run continuously, including through bends and tees.</div>';
+        } else {
+          segHtml += '<div class="ct-check ok">Each service on its own tray (AS/NZS 3000 cl. 3.9.8.3).</div>';
+        }
+        if (has('FIRE') && segMethod !== 'separate') segHtml += '<div class="ct-check warn">Fire / life-safety circuits share a tray: confirm the wiring system (cable <b>and</b> tray/supports) holds its WS classification per AS/NZS 3013, and that failure of other cables cannot damage them (AS/NZS 3000 cl. 3.10.2 / 7.2). A separate fire-rated support system is common practice.</div>';
+        if (has('HV') && (has('LV') || has('ELV') || has('FIRE'))) segHtml += '<div class="ct-check ' + (segMethod === 'separate' ? 'ok' : 'fail') + '">HV cables with lower-voltage circuits: separate trays/routes are normally required (AS/NZS 3000 cl. 3.9.8.2 / AS 2067). Divider in a shared tray is not generally accepted.</div>';
+        if (has('ELV')) segHtml += '<p class="ct-small">Telecommunications cabling must also meet AS/CA S009 separation from power (typically 50 mm unless a barrier is used, 150 mm for some unshielded cases) — check the current edition.</p>';
+      }
+      document.getElementById('ctSegResult').innerHTML = segHtml;
+      document.getElementById('ctSegCard').style.display = 'block';
 
-      resultDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // Drawing
+      var drawEntries = entries.slice().sort(function(a, b) { return svcs.indexOf(a.svc) - svcs.indexOf(b.svc); });
+      var svgHtml = '';
+      if (separate) {
+        separate.forEach(function(s) { if (s.sized.sel) svgHtml += buildSVG({ width: s.sized.sel.tw, depth: s.sized.depth, bundle: s.sized.requiredDepth, entries: s.entries, arrangement: arrangement, spacing: o.spacing, trayType: trayType, dividerThk: dividerThk, label: SVC_LABEL[s.svc] + ' — ' + s.sized.sel.tw + ' × ' + s.sized.depth + ' mm' }); });
+      } else if (foundTray) {
+        svgHtml = buildSVG({ width: foundTray, depth: selectedDepth, bundle: sized.requiredDepth, entries: drawEntries, arrangement: arrangement, spacing: o.spacing, trayType: trayType,
+          compartments: compartments, dividerThk: dividerThk, label: foundTray + ' × ' + selectedDepth + ' mm ' + trayType + ' tray — ' + totalCables + ' cables, ' + arrangement });
+      }
+      document.getElementById('ctSvgWrap').innerHTML = svgHtml;
+      document.getElementById('ctDrawCard').style.display = svgHtml ? 'block' : 'none';
 
-      // Animate fill bar
-      if (foundTray && selectedFillPct !== null) {
+      if (!silent) resultDiv.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+      if (headline && selectedFillPct !== null) {
         setTimeout(function() {
           var bar = document.getElementById('ctFillBar');
           if (bar) bar.style.width = Math.min(selectedFillPct, 100) + '%';
         }, 60);
       }
+
+      lastResult = {
+        headline: headline || 'No standard width sufficient', fillPct: selectedFillPct, cables: totalCables, cableKgM: totalWeight,
+        derate: dr.factor, derateTable: dr.table, derateRow: dr.row, load: load, requiredWidth: sized.requiredTrayWidth
+      };
+      return lastResult;
     }
 
     /* ─── Export ─── */
     function exportTrayResult() {
       var entries = getCableEntries();
       if (entries.length === 0) { OmniToast.show('Add cables first', 'warn'); return; }
-
+      var r = calculateTray(true);
       var rows = [];
-      rows.push(['--- Cable Schedule ---','','','','']);
-      rows.push(['Description','Diameter (mm)','Quantity','Weight (kg/m)','Total Weight (kg/m)']);
+      rows.push(['--- Cable Schedule ---']);
+      rows.push(['Description','Type / Size','Cores','Diameter (mm)','Quantity','Weight (kg/m)','Total Weight (kg/m)','Service']);
       var totalWt = 0;
       entries.forEach(function(e) {
-        rows.push([e.desc, e.dia, e.qty, e.wt, (e.wt * e.qty).toFixed(2)]);
+        rows.push([e.desc, CABLE_PRESETS[e.type].label + (e.sizeLabel ? ' ' + e.sizeLabel : ''), e.cores, e.dia, e.qty, e.wt, (e.wt * e.qty).toFixed(2), e.svc]);
         totalWt += e.wt * e.qty;
       });
-      rows.push(['','','','Total Cable Weight:', totalWt.toFixed(2)]);
+      rows.push(['','','','','','Total Cable Weight:', totalWt.toFixed(2)]);
       rows.push([]);
-      rows.push(['--- Tray Options ---','','','','','','']);
-      rows.push(['Tray Width','Usable Width','Depth','Cable Fill','Fill %','Total Load','Status']);
+      rows.push(['--- Tray Options ---']);
+      rows.push(['Tray Width (mm)','Usable Width (mm)','Depth (mm)','Cable Fill (mm)','Fill % (inc. reserve)','Total Load (kg/m)','Status']);
       document.querySelectorAll('#traySummaryBody tr').forEach(function(tr) {
         var cells = [];
         tr.querySelectorAll('td').forEach(function(td) { cells.push(td.textContent.trim()); });
         rows.push(cells);
       });
       rows.push([]);
-      var res = document.getElementById('trayResult').textContent.trim();
-      rows.push(['Result', res]);
+      rows.push(['--- Result ---']);
+      rows.push(['Selected', r.headline]);
+      rows.push(['Fill % (inc. reserve)', r.fillPct != null ? r.fillPct.toFixed(1) : '']);
+      rows.push(['Derating factor', r.derate.toFixed(2), r.derateTable, r.derateRow]);
+      if (r.load) rows.push(['Load per tier (kg/m)', r.load.demand.toFixed(1), 'SWL (kg/m)', r.load.swl ? r.load.swl.toFixed(0) : '', 'Utilisation %', r.load.util != null ? r.load.util.toFixed(0) : '']);
       rows.push([]);
       rows.push(['--- Parameters ---']);
       rows.push(['Tray Type', document.getElementById('trayType').selectedOptions[0].text]);
       rows.push(['Material', document.getElementById('trayMaterial').selectedOptions[0].text]);
       rows.push(['Installation', document.getElementById('installMethod').selectedOptions[0].text]);
+      rows.push(['Tiers', document.getElementById('trayTiers').value]);
+      rows.push(['Spacing', document.getElementById('cableSpacing').value]);
       rows.push(['Arrangement', document.getElementById('layerArrangement').value]);
       rows.push(['Reserve Capacity', document.getElementById('reserveCapacity').value + '%']);
+      rows.push(['Support span (m)', document.getElementById('supportSpan').value]);
+      rows.push(['Load class', document.getElementById('loadClass').selectedOptions[0].text]);
+      rows.push(['Segregation', document.getElementById('segMethod').selectedOptions[0].text]);
 
-      OmniExport.toCSV(['Col1','Col2','Col3','Col4','Col5','Col6','Col7'], rows, 'cable-tray-sizing');
+      OmniExport.toCSV(['Cable Tray Sizing','','','','','','',''], rows, 'cable-tray-sizing');
     }
 
-    // Start with one cable row
+    /* ─── CSV import ─── */
+    function parseCSV(text) {
+      var rows = [], row = [], cur = '', q = false;
+      text = text.replace(/^﻿/, '');
+      for (var i = 0; i < text.length; i++) {
+        var c = text[i];
+        if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+        else if (c === '"') q = true;
+        else if (c === ',') { row.push(cur); cur = ''; }
+        else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+        else cur += c;
+      }
+      if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+      return rows.filter(function(r) { return r.some(function(c) { return c.trim() !== ''; }); });
+    }
+    function matchType(t) {
+      t = String(t || '').trim().toLowerCase();
+      if (!t) return 'xlpe_multi';
+      if (CABLE_PRESETS[t]) return t;
+      var alias = [['mims','mims'],['mineral','mims'],['fire','fire'],['ws5','fire'],['tps','pvc_multi'],['pvc','pvc_multi'],['single','xlpe_single'],['1c','xlpe_single'],
+        ['multi','xlpe_multi'],['control','control'],['instrument','control'],['cat6','data'],['data','data'],['user','user'],['custom','custom']];
+      for (var i = 0; i < alias.length; i++) if (t.indexOf(alias[i][0]) >= 0) return alias[i][1];
+      return 'custom';
+    }
+    function importCSVText(text, replace) {
+      var rows = parseCSV(text);
+      if (rows.length < 2) { OmniToast.show('CSV has no data rows', 'warn'); return 0; }
+      var hdr = rows[0].map(function(h) { return h.trim().toLowerCase().replace(/[^a-z]/g, ''); });
+      var col = function() { for (var i = 0; i < arguments.length; i++) { var k = hdr.indexOf(arguments[i]); if (k >= 0) return k; } return -1; };
+      var c = { tag: col('tag','description','desc','cable','id'), type: col('type','cabletype'), size: col('size','sizemm','csa'), cores: col('cores','core','c'),
+        qty: col('qty','quantity','no'), od: col('od','odmm','diameter','dia'), wt: col('kgm','weight','wt','mass'), svc: col('svc','service','category') };
+      if (c.size < 0 && c.od < 0) { OmniToast.show('CSV needs a size or od column', 'warn'); return 0; }
+      if (replace) document.getElementById('cableEntryBody').innerHTML = '';
+      var n = 0, warn = 0;
+      rows.slice(1).forEach(function(r) {
+        var v = function(k) { return c[k] >= 0 ? (r[c[k]] || '').trim() : ''; };
+        var type = matchType(v('type'));
+        var init = { type: type, desc: v('tag'), size: v('size') !== '' ? parseFloat(v('size')) : null, cores: parseInt(v('cores')) || null,
+          qty: parseInt(v('qty')) || 1, dia: parseFloat(v('od')) || null, wt: v('wt') !== '' ? parseFloat(v('wt')) : null, svc: v('svc').toUpperCase() };
+        var id = addCableRow(init);
+        if (!(parseFloat(document.getElementById('dia_' + id).value) > 0)) warn++;
+        n++;
+      });
+      OmniToast.show('Imported ' + n + ' row(s)' + (warn ? ', ' + warn + ' need an OD' : ''), warn ? 'warn' : 'info');
+      return n;
+    }
+    function importCSV(file) {
+      if (!file) return;
+      var rd = new FileReader();
+      rd.onload = function() { importCSVText(rd.result, document.getElementById('csvReplace').checked); document.getElementById('csvImport').value = ''; };
+      rd.readAsText(file);
+    }
+    function downloadCSVTemplate() {
+      OmniExport.toCSV(['tag','type','size','cores','qty','od','kgm','svc'], [
+        ['DB-L1 SUB','xlpe_multi','35','4','1','',' ','LV'],
+        ['MSB-CH1','xlpe_single','240','1','6','','','LV'],
+        ['FIP-1','fire','2.5','3','2','','','FIRE'],
+        ['DATA-01','data','0','4','24','','','ELV']
+      ], 'cable-tray-import-template');
+    }
+
+    /* ─── Saved sections ─── */
+    function currentSection(name) {
+      return { name: name, saved: new Date().toISOString(), params: getParams(), rows: getCableEntries(), result: lastResult };
+    }
+    function saveSection() {
+      var name = document.getElementById('sectionName').value.trim();
+      if (!name) { OmniToast.show('Enter a section name', 'warn'); return; }
+      if (!getCableEntries().length) { OmniToast.show('Add cables first', 'warn'); return; }
+      calculateTray(true);
+      var list = lsGet(SECT_KEY, []);
+      var i = list.findIndex(function(s) { return s.name === name; });
+      var sec = currentSection(name);
+      if (i >= 0) list[i] = sec; else list.push(sec);
+      lsSet(SECT_KEY, list); renderSections();
+      OmniToast.show('Saved "' + name + '"');
+    }
+    function renderSections() {
+      var list = lsGet(SECT_KEY, []);
+      var body = document.getElementById('sectionBody');
+      body.innerHTML = list.length ? list.map(function(s, i) {
+        var n = (s.rows || []).reduce(function(a, e) { return a + e.qty; }, 0);
+        return '<tr><td>' + esc(s.name) + '</td><td>' + n + '</td><td>' + esc(s.result ? s.result.headline : '-') + '</td><td>' + esc((s.saved || '').slice(0, 10)) + '</td>' +
+          '<td style="white-space:nowrap"><button class="ct-btn" onclick="loadSection(' + i + ')">Load</button> <button class="ct-btn ct-btn-remove" onclick="deleteSection(' + i + ')">&times;</button></td></tr>';
+      }).join('') : '<tr><td colspan="5" class="ct-small">No saved sections.</td></tr>';
+    }
+    function applySection(s) {
+      setParams(s.params || {});
+      document.getElementById('cableEntryBody').innerHTML = '';
+      (s.rows || []).forEach(function(e) { addCableRow(e); });
+      if (!(s.rows || []).length) addCableRow();
+      document.getElementById('sectionName').value = s.name || '';
+    }
+    function loadSection(i) { var s = lsGet(SECT_KEY, [])[i]; if (!s) return; applySection(s); calculateTray(); }
+    function deleteSection(i) { var l = lsGet(SECT_KEY, []); l.splice(i, 1); lsSet(SECT_KEY, l); renderSections(); }
+    function exportAllSections() {
+      var list = lsGet(SECT_KEY, []);
+      if (!list.length) { OmniToast.show('No saved sections', 'warn'); return; }
+      var rows = list.map(function(s) {
+        var r = s.result || {};
+        return [s.name, (s.rows || []).reduce(function(a, e) { return a + e.qty; }, 0), r.headline || '', r.fillPct != null ? r.fillPct.toFixed(1) : '',
+          r.cableKgM != null ? r.cableKgM.toFixed(1) : '', r.derate != null ? r.derate.toFixed(2) : '', r.load ? r.load.demand.toFixed(1) : '',
+          r.load && r.load.swl ? r.load.swl.toFixed(0) : '', r.load && r.load.util != null ? r.load.util.toFixed(0) : '', (s.params || {}).trayType || '', (s.params || {}).tiers || ''];
+      });
+      OmniExport.toCSV(['Section','Cables','Selected tray','Fill % (inc. reserve)','Cable kg/m','Derating factor','Load/tier kg/m','SWL kg/m','Utilisation %','Tray type','Tiers'], rows, 'cable-tray-sections');
+    }
+    function exportProjectJSON() {
+      var data = { app: 'omni-cabletraysizing', version: 1, sections: lsGet(SECT_KEY, []), library: lsGet(LIB_KEY, []), current: currentSection(document.getElementById('sectionName').value.trim() || 'current') };
+      var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cable-tray-project.json'; a.click(); URL.revokeObjectURL(a.href);
+    }
+    function importProjectJSON(file) {
+      if (!file) return;
+      var rd = new FileReader();
+      rd.onload = function() {
+        try {
+          var d = JSON.parse(rd.result);
+          if (!d || !Array.isArray(d.sections)) throw new Error('bad');
+          lsSet(SECT_KEY, d.sections);
+          if (Array.isArray(d.library)) lsSet(LIB_KEY, d.library);
+          loadUserLibrary(); renderSections();
+          if (d.current) applySection(d.current);
+          OmniToast.show('Project loaded (' + d.sections.length + ' sections)');
+        } catch (e) { OmniToast.show('Not a valid cable tray project file', 'warn'); }
+      };
+      rd.readAsText(file);
+    }
+
+    // Init
+    loadUserLibrary();
+    renderSections();
     addCableRow();
   </script>
 </body>

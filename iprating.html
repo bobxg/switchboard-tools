@@ -58,6 +58,43 @@
     <button class="btn-export" onclick="exportIPResult()" style="margin-bottom:16px;">Export Recommendation CSV</button>
 
     <div class="calc-section">
+      <h2>Datasheet Compliance Check</h2>
+      <p style="font-size:0.9em;">Enter the rating(s) marked on the product datasheet and check them against the recommendation above. Dual codes may be entered as <code>IP66/IP67</code>. Per AS/NZS 60529, second numerals up to 6 imply all lower numerals, but <strong>IPX7/IPX8 do not imply IPX5/IPX6</strong> (jets) unless dual-coded, and IPX9 implies no other numeral.</p>
+      <div class="input-row three">
+        <div class="input-group"><label for="specIP">Specified IP (datasheet)</label><input type="text" id="specIP" placeholder="e.g. IP66/IP67" oninput="checkCompliance()" /></div>
+        <div class="input-group"><label for="specIK">Specified IK (datasheet)</label><input type="text" id="specIK" placeholder="e.g. IK08" oninput="checkCompliance()" /></div>
+        <div class="input-group"><label for="specAgainst">Check against</label>
+          <select id="specAgainst" onchange="checkCompliance()"><option value="rec">Current recommendation</option><option value="custom">Custom requirement&hellip;</option></select></div>
+      </div>
+      <div class="input-row" id="customReqRow" style="display:none;">
+        <div class="input-group"><label for="reqIP">Required IP</label><input type="text" id="reqIP" placeholder="e.g. IP55" oninput="checkCompliance()" /></div>
+        <div class="input-group"><label for="reqIK">Required IK</label><input type="text" id="reqIK" placeholder="e.g. IK08" oninput="checkCompliance()" /></div>
+      </div>
+      <div id="complianceResult"></div>
+    </div>
+
+    <div class="calc-section">
+      <h2>IP/IK Schedule</h2>
+      <p style="font-size:0.9em;">Add the current recommendation (with a location/tag) to a multi-location schedule for specifications and shop-drawing reviews. Saved in this browser.</p>
+      <div class="input-row three">
+        <div class="input-group"><label for="schedTag">Tag / Location</label><input type="text" id="schedTag" placeholder="e.g. L1 Carpark GPOs" /></div>
+        <div class="input-group"><label for="schedSpec">Specified product rating (optional)</label><input type="text" id="schedSpec" placeholder="e.g. IP66 IK10" /></div>
+        <div class="input-group"><label>&nbsp;</label><button class="btn-export" onclick="schedAdd()">Add to Schedule</button></div>
+      </div>
+      <div style="overflow-x:auto;max-width:100%;"><table class="ref-table" id="schedTable">
+        <thead><tr><th>#</th><th>Tag / Location</th><th>Environment</th><th>Equipment</th><th>Access</th><th>Min IP</th><th>Min IK</th><th>Specified</th><th>Check</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+        <button class="btn-export" onclick="schedCSV()">Export Schedule CSV</button>
+        <button class="btn-export" onclick="schedPrint()">Print / PDF</button>
+        <button class="btn-export" onclick="schedSaveJSON()">Save JSON</button>
+        <label class="btn-export" style="cursor:pointer;">Load JSON<input type="file" accept=".json,application/json" style="display:none;" onchange="schedLoadJSON(this)" /></label>
+        <button class="btn-export" onclick="schedClear()">Clear</button>
+      </div>
+    </div>
+
+    <div class="calc-section">
       <h2>IP Rating Decoder</h2>
       <div class="info-box"><strong>IP Code Format:</strong> IP [First digit: Solid protection 0-6] [Second digit: Liquid protection 0-9]. Example: <strong>IP65</strong> = Dust-tight (6), Protected against water jets (5).</div>
       <div class="input-row">
@@ -88,19 +125,20 @@
           </div></div>
         <div class="input-group"><label>Decoded Meaning</label><div id="ipDecode" style="padding:12px;background:var(--bg-input);border:1px solid var(--border-light);min-height:40px;font-size:0.95em;">Select digits above to decode.</div></div>
       </div>
+      <div class="info-box"><strong>Optional letters (AS/NZS 60529):</strong> an <em>additional letter</em> after the digits gives access protection to hazardous parts where it is better than the first numeral implies &mdash; <strong>A</strong> back of hand (50 mm), <strong>B</strong> finger (12 mm), <strong>C</strong> tool (2.5 mm), <strong>D</strong> wire (1 mm), e.g. IP20C. A <em>supplementary letter</em> follows: <strong>H</strong> high-voltage apparatus, <strong>M</strong> water test with moving parts in motion, <strong>S</strong> water test with moving parts stationary, <strong>W</strong> weather conditions (protective measures agreed). <strong>IPX9K</strong> (high-pressure/temperature wash) originates from ISO 20653 / DIN 40050-9.<br><strong>NEMA:</strong> NEMA 250 types can be converted to a minimum IP, but not the reverse &mdash; NEMA also covers corrosion, icing and gasket ageing tests that IP does not.</div>
     </div>
 
     <div class="calc-section">
       <h2>IP Rating by Location &mdash; Quick Reference</h2>
       <input type="text" class="search-input" id="tableSearch" onkeyup="filterTable()" placeholder="Search locations..." />
-      <table class="ref-table" id="ipRefTable">
+      <div style="overflow-x:auto;max-width:100%;"><table class="ref-table" id="ipRefTable">
         <thead><tr><th>Location / Application</th><th>Min IP</th><th>Min IK</th><th>Standard / Notes</th></tr></thead>
         <tbody>
           <tr><td>Indoor switchroom</td><td>IP31</td><td>IK07</td><td>AS/NZS 61439; controlled access</td></tr>
           <tr><td>Indoor dry area (office)</td><td>IP20</td><td>IK05</td><td>AS/NZS 3000 <a href="as3000viewer.html#cl-2.3" target="_blank">cl. 2.3</a></td></tr>
           <tr><td>Indoor corridor / circulation</td><td>IP20</td><td>IK07</td><td>Higher IK for trolley traffic</td></tr>
           <tr><td>Bathroom (Zone 0)</td><td>IP67</td><td>IK07</td><td>Inside bath/shower tray</td></tr>
-          <tr><td>Bathroom (Zone 1)</td><td>IP45</td><td>IK07</td><td>Above bath to 2.25m height</td></tr>
+          <tr><td>Bathroom (Zone 1)</td><td>IPX4 (IPX5 if jets)</td><td>IK07</td><td>Above bath to 2.25m height</td></tr>
           <tr><td>Bathroom (Zone 2)</td><td>IP44</td><td>IK05</td><td>0.6m from Zone 1</td></tr>
           <tr><td>Commercial kitchen</td><td>IP44</td><td>IK08</td><td>Water splashing; impact risk</td></tr>
           <tr><td>Laundry</td><td>IP44</td><td>IK05</td><td>Splash protection</td></tr>
@@ -112,18 +150,34 @@
           <tr><td>Plant room (mechanical)</td><td>IP44</td><td>IK08</td><td>Moisture + maintenance tools</td></tr>
           <tr><td>Basement / below grade</td><td>IP44</td><td>IK07</td><td>Moisture; possible flooding</td></tr>
           <tr><td>Swimming pool plant room</td><td>IP55</td><td>IK08</td><td>Chemical environment; hose-down</td></tr>
-          <tr><td>Pool area (within 2m of pool)</td><td>IP55</td><td>IK08</td><td>AS/NZS 3000 <a href="as3000viewer.html#cl-6.5" target="_blank">Section 6.5</a></td></tr>
+          <tr><td>Pool area (within 2m of pool)</td><td>IP55</td><td>IK08</td><td>AS/NZS 3000 <a href="as3000viewer.html#cl-6.3" target="_blank">Section 6.3</a></td></tr>
           <tr><td>Industrial &mdash; general</td><td>IP44</td><td>IK08</td><td>Dust + splash</td></tr>
           <tr><td>Industrial &mdash; dusty</td><td>IP55</td><td>IK09</td><td>Significant airborne particles</td></tr>
           <tr><td>Food processing</td><td>IP66</td><td>IK09</td><td>Hose-down cleaning</td></tr>
           <tr><td>Marine / coastal (< 1km)</td><td>IP56</td><td>IK08</td><td>Salt spray corrosion; SS fixings</td></tr>
-          <tr><td>Hazardous area (Zone 1)</td><td>IP65+</td><td>IK08+</td><td>AS/NZS 60079 series; Ex rated</td></tr>
+          <tr><td>Hazardous area (Zone 1)</td><td>IP65</td><td>IK08</td><td>Practical floor only &mdash; Ex protection per AS/NZS 60079 governs</td></tr>
           <tr><td>Public footpath / streetscape</td><td>IP55</td><td>IK10</td><td>Vandal-resistant</td></tr>
           <tr><td>School / education</td><td>IP44</td><td>IK08</td><td>Anti-tamper; higher IK</td></tr>
           <tr><td>Hospital / medical</td><td>IP44</td><td>IK07</td><td>Clean-down; AS/NZS 3003</td></tr>
           <tr><td>Construction site (temp)</td><td>IP44</td><td>IK09</td><td>AS/NZS 3012; robust equipment</td></tr>
         </tbody>
-      </table>
+      </table></div>
+    </div>
+
+    <div class="calc-section">
+      <h2>Wet Area Zone Wizard &mdash; AS/NZS 3000 Section 6</h2>
+      <p style="font-size:0.9em;">Pick the installation type, then click a zone on the diagram. Summary of AS/NZS 3000:2018 Section 6 for quick guidance; dimensions simplified &mdash; always confirm against the clause text and figures.</p>
+      <div class="input-row">
+        <div class="input-group"><label for="zoneType">Installation</label>
+          <select id="zoneType" onchange="zoneDraw()">
+            <option value="bath">Bath</option>
+            <option value="shower">Shower (with or without tray)</option>
+            <option value="pool">Swimming / spa pool</option>
+            <option value="fountain">Fountain / water feature</option>
+          </select></div>
+      </div>
+      <div id="zoneSvg" style="max-width:100%;overflow:hidden;"></div>
+      <div id="zoneInfo"></div>
     </div>
 
     <div class="calc-section">
@@ -162,7 +216,7 @@
       'industrial': { ip: 'IP44', ik: 'IK08', notes: 'Dust and splash from processes. Increase to IP55 for dusty environments.' },
       'food': { ip: 'IP66', ik: 'IK09', notes: 'Hose-down cleaning mandatory. Stainless steel enclosures preferred.' },
       'marine': { ip: 'IP56', ik: 'IK08', notes: 'Salt spray corrosion. All fixings 316 stainless steel. Marine-grade paint/enclosures.' },
-      'hazardous': { ip: 'IP65+', ik: 'IK08+', notes: 'Hazardous area &mdash; MUST comply with AS/NZS 60079 series. Ex-rated equipment only. Consult hazardous area classification.' }
+      'hazardous': { ip: 'IP65', ik: 'IK08', notes: 'Practical floor only. Hazardous area &mdash; MUST comply with AS/NZS 60079 series. Ex-rated equipment only. Consult hazardous area classification.' }
     };
 
     function recommend() {
@@ -173,20 +227,34 @@
 
       // IK adjustments for public access
       let ik = rec.ik;
-      if (access === 'high') ik = 'IK08';
-      if (access === 'extreme') ik = 'IK10';
+      // Public access only raises IK; never downgrade the environment minimum
+      const ikNum = v => parseInt(String(v).replace(/\D/g, ''), 10) || 0;
+      if (access === 'high' && ikNum(ik) < 8) ik = 'IK08';
+      if (access === 'extreme' && ikNum(ik) < 10) ik = 'IK10';
 
+      const adj = equipAdjust(env, equip, rec.ip, ik);
+      ik = adj.ik;
+      const ipOut = adj.ip;
+      lastResult = { env: document.getElementById('envType').selectedOptions[0].text, equip: document.getElementById('equipType').selectedOptions[0].text,
+        access: document.getElementById('publicAccess').selectedOptions[0].text, ip: ipOut, ik: ik, envKey: env };
+      const xr = crossRef(ipOut, ik);
       let html = `<div class="result-box"><h3>Recommended Ratings</h3>
         <div class="result-grid">
-          <div class="result-item"><div class="result-label">Minimum IP Rating</div><div class="result-value">${rec.ip}</div></div>
+          <div class="result-item"><div class="result-label">Minimum IP Rating</div><div class="result-value">${ipOut}</div></div>
           <div class="result-item"><div class="result-label">Minimum IK Rating</div><div class="result-value">${ik}</div></div>
           <div class="result-item"><div class="result-label">Environment</div><div class="result-value" style="font-size:1em;">${document.getElementById('envType').selectedOptions[0].text}</div></div>
         </div></div>`;
+      html += `<div class="result-grid" style="margin-top:8px;">
+          <div class="result-item"><div class="result-label">IK Impact Energy</div><div class="result-value">${xr.joules}</div></div>
+          <div class="result-item"><div class="result-label">Closest NEMA Type (&ge; this IP)</div><div class="result-value">${xr.nema}</div></div>
+        </div>`;
       html += `<div class="pass-box" style="margin-top:16px;"><strong>Notes:</strong> ${rec.notes}</div>`;
+      if (adj.reasons.length) html += `<div class="info-box"><strong>Equipment adjustments:</strong><ul style="margin:6px 0 0 18px;">${adj.reasons.map(r => '<li>' + r + '</li>').join('')}</ul></div>`;
       if (access === 'extreme') {
         html += `<div class="warn-box"><strong>Vandal Resistance:</strong> IK10 minimum. Use tamper-proof fixings (tri-wing/pentalobe screws). Consider polycarbonate or die-cast enclosures rather than sheet steel.</div>`;
       }
       document.getElementById('recommendation').innerHTML = html;
+      if (typeof checkCompliance === 'function') checkCompliance();
     }
 
     function decodeIP() {
@@ -206,8 +274,6 @@
       });
     }
 
-    // Initial recommendation
-    recommend();
     function exportIPResult() {
       var rec = document.getElementById('recommendation');
       if (!rec || !rec.textContent.trim()) { OmniToast.show('No recommendation yet', 'warn'); return; }
@@ -218,9 +284,256 @@
         var value = it.querySelector('.result-value');
         if (label && value) rows.push([label.textContent.trim(), value.textContent.trim()]);
       });
+      if (lastResult) { rows.push(['Equipment', lastResult.equip]); rows.push(['Public access', lastResult.access]); }
       if (!rows.length) rows.push(['Recommendation', rec.textContent.substring(0, 500)]);
       OmniExport.toCSV(['Parameter','Value'], rows, 'ip-rating');
     }
+  </script>
+  <script>
+    var lastResult = null;
+    const ikJoules = { 0: 'No protection', 1: '0.15 J', 2: '0.2 J', 3: '0.35 J', 4: '0.5 J', 5: '0.7 J', 6: '1 J', 7: '2 J', 8: '5 J', 9: '10 J', 10: '20 J' };
+    // NEMA 250 -> IEC 60529 (one-way: a NEMA type meets at least this IP; IP does not imply NEMA)
+    const nemaTable = [
+      { t: 'NEMA 1', a: 2, b: 0 }, { t: 'NEMA 2', a: 2, b: 2 }, { t: 'NEMA 3R', a: 2, b: 4 },
+      { t: 'NEMA 12', a: 5, b: 2 }, { t: 'NEMA 3', a: 5, b: 4 }, { t: 'NEMA 4 / 4X', a: 6, b: 6 },
+      { t: 'NEMA 6', a: 6, b: 7 }, { t: 'NEMA 6P', a: 6, b: 8 }
+    ];
+
+    // Parse "IP66/IP67", "IPX4", "IP2X", "IP69K" -> [{a,b}] (null digit = X)
+    function parseIP(str) {
+      const out = [];
+      String(str || '').toUpperCase().split(/[\/,;\s]+/).forEach(p => {
+        const m = p.match(/^(?:IP)?([0-6X])([0-9X])K?/);
+        if (m) out.push({ a: m[1] === 'X' ? null : +m[1], b: m[2] === 'X' ? null : +m[2] });
+      });
+      return out;
+    }
+    function parseIK(str) { const m = String(str || '').toUpperCase().match(/IK\s*(\d{1,2})/) || String(str || '').match(/^\s*(\d{1,2})\s*$/); return m ? +m[1] : null; }
+    function fmtIP(a, b) { return 'IP' + (a == null ? 'X' : a) + (b == null ? 'X' : b); }
+    function fmtIK(n) { return 'IK' + String(n).padStart(2, '0'); }
+
+    // Does a declared second numeral d satisfy required r? (AS/NZS 60529 cl. 6 hierarchy)
+    function waterOK(d, r) {
+      if (!r) return true;
+      if (d == null) return false;
+      if (d === 9) return r === 9;               // IPX9 covers no other numeral
+      if (r <= 4) return d >= r;                 // 7/8 also satisfy 1-4
+      if (r <= 6) return d >= r && d <= 6;       // 7/8 do not imply 5/6
+      if (r === 7) return d === 7 || d === 8;    // 8 is at least as severe as 7 (conditions per manufacturer)
+      return d === r;                            // 8 or 9 must be declared explicitly
+    }
+    function ipMeets(codes, a, b) {
+      const solidOK = codes.some(c => (c.a || 0) >= (a || 0));
+      const wetOK = codes.some(c => waterOK(c.b, b));
+      return { solidOK, wetOK, ok: solidOK && wetOK };
+    }
+
+    function crossRef(ip, ik) {
+      const c = parseIP(ip)[0] || { a: 0, b: 0 };
+      const n = nemaTable.find(x => ipMeets([x], c.a, c.b).ok);
+      const ikn = parseIK(ik);
+      return { nema: n ? n.t : 'No direct NEMA equivalent', joules: ikn == null ? 'N/A' : ikJoules[ikn] };
+    }
+
+    // Equipment-type adjustments (typical practice; user to confirm against project spec)
+    function equipAdjust(env, equip, ip, ik) {
+      let c = parseIP(ip)[0] || { a: 2, b: 0 };
+      let a = c.a || 0, b = c.b || 0, k = parseIK(ik) || 0;
+      const reasons = [];
+      const exposed = ['outdoor_exposed', 'carpark_open', 'roof', 'marine'].includes(env);
+      const wet = ['indoor_wet', 'food'].includes(env);
+      const raise = (na, nb, why) => { const o = fmtIP(a, b); if (na > a) a = na; if (nb > b && b <= 6) b = nb; if (fmtIP(a, b) !== o) reasons.push(`${o} &rarr; ${fmtIP(a, b)}: ${why}`); else reasons.push(why); };
+      switch (equip) {
+        case 'socket_outlet':
+          if (exposed) raise(5, 6, 'Socket-outlets exposed to weather must be weatherproof (AS/NZS 3000 <a href="as3000viewer.html#cl-4.4" target="_blank">cl. 4.4</a>); weatherproof outlets to AS/NZS 3112 are typically IP53&ndash;IP56 &mdash; IP56 adopted for full exposure.');
+          else if (env === 'outdoor_covered') raise(5, 3, 'Covered outdoor socket-outlet: IP53 weatherproof outlet (AS/NZS 3112) typical minimum.');
+          else if (wet) raise(5, 6, 'Hose-down area: IP56 socket-outlet with self-closing lid; rating applies with plug inserted only if marked so.');
+          else reasons.push('Socket-outlet: confirm rating with plug inserted vs lid closed &mdash; many are only rated lid-closed.');
+          if (['indoor_damp'].includes(env)) reasons.push('Bathroom socket-outlets: not permitted in Zones 0/1; see Zone Wizard below (AS/NZS 3000 <a href="as3000viewer.html#cl-6.2" target="_blank">cl. 6.2</a>).');
+          break;
+        case 'luminaire':
+          reasons.push('Luminaire IP/IK is as marked to AS/NZS 60598.1; for wet areas use enclosed (not open/IP20) fittings.');
+          if (env === 'indoor_dry' && a < 2) raise(2, 0, 'Minimum IP2X finger protection.');
+          if (['carpark', 'carpark_open'].includes(env) && k < 8) { k = 8; reasons.push('Car-park luminaire: IK08 min for vehicle/maintenance impact.'); }
+          break;
+        case 'motor':
+          if (exposed || wet || env === 'industrial' || env === 'plant_room') raise(5, 5, 'Motors to AS 60034.5: IP55 is the standard TEFC rating for plant/outdoor; IP56 or IP66 for hose-down/deck-wash.');
+          else reasons.push('Motor IP per AS 60034.5 (IP55 TEFC typical even indoors).');
+          if (env === 'food') raise(6, 6, 'Food processing washdown motor: IP66 (stainless/washdown duty).');
+          break;
+        case 'controller':
+          reasons.push('PLCs/controllers are usually IP20 devices &mdash; the stated rating applies to the enclosing cabinet. Allow for heat dissipation (sealed enclosures may need cooling).');
+          break;
+        case 'switchboard':
+          reasons.push('Switchboard degree of protection per AS/NZS 61439; outdoor boards commonly specified IP56 with door closed. IK applies to the enclosure.');
+          if (exposed) raise(5, 6, 'Outdoor switchboard: IP56 typical spec minimum for full exposure.');
+          break;
+        case 'cable_tray':
+          reasons.push('Cable tray/ladder is an open support system &mdash; IP/IK do not apply. Shown values apply to any enclosures/fittings on it. Select finish for corrosion (pre-gal indoor, HDG outdoor, 316 SS marine/food).');
+          break;
+        case 'sensor':
+          if (exposed) raise(6, 5, 'Outdoor sensors: IP65 typical to keep optics/electronics dust-tight.');
+          break;
+        case 'junction_box':
+          if (exposed && b < 6) raise(5, 6, 'Exposed junction box: IP56 typical; use IP66/IP67 where ponding or immersion possible.');
+          break;
+      }
+      return { ip: fmtIP(a, b), ik: fmtIK(k), reasons };
+    }
+
+    function checkCompliance() {
+      const out = document.getElementById('complianceResult');
+      if (!out) return;
+      const custom = document.getElementById('specAgainst').value === 'custom';
+      document.getElementById('customReqRow').style.display = custom ? '' : 'none';
+      const reqIP = custom ? document.getElementById('reqIP').value : (lastResult && lastResult.ip);
+      const reqIK = custom ? document.getElementById('reqIK').value : (lastResult && lastResult.ik);
+      const specIP = document.getElementById('specIP').value, specIK = document.getElementById('specIK').value;
+      if (!specIP.trim() && !specIK.trim()) { out.innerHTML = ''; return; }
+      out.innerHTML = complianceHTML(specIP, specIK, reqIP, reqIK);
+    }
+    function complianceEval(specIP, specIK, reqIP, reqIK) {
+      const msgs = []; let ok = true;
+      const r = parseIP(reqIP)[0], s = parseIP(specIP);
+      if (r) {
+        if (!s.length) { ok = false; msgs.push('No valid IP code entered.'); }
+        else {
+          const m = ipMeets(s, r.a, r.b);
+          if (!m.solidOK) { ok = false; msgs.push(`Solids: first numeral below required ${r.a}.`); }
+          if (!m.wetOK) {
+            ok = false;
+            const hi = s.some(c => c.b >= 7) && r.b <= 6;
+            msgs.push(hi ? `Water: IPX7/IPX8/IPX9 does not demonstrate IPX${r.b} (jets/splash) &mdash; product must be dual-coded (e.g. IP66/IP67).` : `Water: second numeral does not meet required ${r.b}.`);
+          }
+        }
+      }
+      const rk = parseIK(reqIK), sk = parseIK(specIK);
+      if (rk != null && rk > 0) {
+        if (sk == null) { ok = false; msgs.push('No valid IK code entered.'); }
+        else if (sk < rk) { ok = false; msgs.push(`Impact: ${fmtIK(sk)} (${ikJoules[sk]}) &lt; ${fmtIK(rk)} (${ikJoules[rk]}).`); }
+      }
+      return { ok, msgs };
+    }
+    function complianceHTML(specIP, specIK, reqIP, reqIK) {
+      const e = complianceEval(specIP, specIK, reqIP, reqIK);
+      const req = `${reqIP || '&mdash;'} / ${reqIK || '&mdash;'}`;
+      return e.ok ? `<div class="pass-box"><strong>PASS</strong> &mdash; specified rating meets required ${req}.</div>`
+        : `<div class="fail-box"><strong>FAIL</strong> against ${req}:<ul style="margin:6px 0 0 18px;">${e.msgs.map(m => '<li>' + m + '</li>').join('')}</ul></div>`;
+    }
+
+    // ---- Schedule ----
+    const SCHED_KEY = 'omni_ip_schedule';
+    function schedLoad() { try { return JSON.parse(localStorage.getItem(SCHED_KEY)) || []; } catch (e) { return []; } }
+    function schedStore(list) { try { localStorage.setItem(SCHED_KEY, JSON.stringify(list)); } catch (e) {} }
+    function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+    function schedCheck(it) {
+      if (!it.spec) return '';
+      const sIP = (it.spec.match(/IP[0-9X]{2}K?(?:\s*\/\s*(?:IP)?[0-9X]{2}K?)*/i) || [''])[0];
+      return complianceEval(sIP, it.spec, it.ip, it.ik).ok ? 'PASS' : 'FAIL';
+    }
+    function schedRender() {
+      const list = schedLoad();
+      const tb = document.querySelector('#schedTable tbody');
+      tb.innerHTML = list.length ? list.map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.tag)}</td><td>${esc(it.env)}</td><td>${esc(it.equip)}</td><td>${esc(it.access)}</td><td>${esc(it.ip)}</td><td>${esc(it.ik)}</td><td>${esc(it.spec)}</td><td>${schedCheck(it)}</td><td><button class="btn-export" style="padding:2px 8px;" onclick="schedDel(${i})" aria-label="Remove">&times;</button></td></tr>`).join('')
+        : '<tr><td colspan="10" style="text-align:center;opacity:0.7;">No items yet.</td></tr>';
+    }
+    function schedAdd() {
+      if (!lastResult) recommend();
+      const list = schedLoad();
+      list.push(Object.assign({}, lastResult, { tag: document.getElementById('schedTag').value.trim() || ('Item ' + (list.length + 1)), spec: document.getElementById('schedSpec').value.trim() }));
+      schedStore(list); schedRender();
+      document.getElementById('schedTag').value = ''; document.getElementById('schedSpec').value = '';
+    }
+    function schedDel(i) { const l = schedLoad(); l.splice(i, 1); schedStore(l); schedRender(); }
+    function schedClear() { if (!schedLoad().length || confirm('Clear the whole schedule?')) { schedStore([]); schedRender(); } }
+    function schedRows() { return schedLoad().map((it, i) => [i + 1, it.tag, it.env, it.equip, it.access, it.ip, it.ik, it.spec || '', schedCheck(it)]); }
+    function schedCSV() {
+      const rows = schedRows();
+      if (!rows.length) { OmniToast.show('Schedule is empty', 'warn'); return; }
+      OmniExport.toCSV(['#', 'Tag / Location', 'Environment', 'Equipment', 'Access', 'Min IP', 'Min IK', 'Specified', 'Check'], rows, 'ip-ik-schedule');
+    }
+    function schedPrint() {
+      const rows = schedRows();
+      if (!rows.length) { OmniToast.show('Schedule is empty', 'warn'); return; }
+      const w = window.open('', '_blank');
+      if (!w) { OmniToast.show('Pop-up blocked', 'warn'); return; }
+      w.document.write(`<html><head><title>IP/IK Schedule</title><style>body{font-family:sans-serif;font-size:11px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #888;padding:4px;text-align:left}</style></head><body><h2>IP / IK Schedule</h2><p>Ratings to AS/NZS 60529 (IP) and AS/NZS 62262 (IK). Generated ${new Date().toLocaleDateString('en-AU')}.</p><table><tr><th>#</th><th>Tag / Location</th><th>Environment</th><th>Equipment</th><th>Access</th><th>Min IP</th><th>Min IK</th><th>Specified</th><th>Check</th></tr>${rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('')}</table></body></html>`);
+      w.document.close(); w.focus(); w.print();
+    }
+    function schedSaveJSON() {
+      const blob = new Blob([JSON.stringify(schedLoad(), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ip-ik-schedule.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    function schedLoadJSON(inp) {
+      const f = inp.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { try { const d = JSON.parse(r.result); if (!Array.isArray(d)) throw 0; schedStore(d); schedRender(); OmniToast.show('Schedule loaded', 'success'); } catch (e) { OmniToast.show('Invalid schedule file', 'error'); } inp.value = ''; };
+      r.readAsText(f);
+    }
+
+    // ---- Zone wizard (AS/NZS 3000:2018 Section 6 summary) ----
+    const zoneData = {
+      bath: { cl: '6.2', zones: [
+        { z: '0', ip: 'IPX7', d: 'Inside the bath.', eq: 'Only SELV not exceeding 12 V a.c. / 30 V ripple-free d.c., with the safety source outside Zones 0&ndash;2. Fixed equipment only where designed for use in a bath.', rcd: 'Not applicable to SELV circuit; source circuit RCD protected.' },
+        { z: '1', ip: 'IPX4', d: 'Above the bath to 2.25 m above floor, within the bath footprint.', eq: 'No socket-outlets or switches (other than SELV). Fixed water heaters, luminaires, fans permitted if suitably rated. IPX5 where water jets are used for cleaning.', rcd: '30 mA RCD required on all circuits supplying equipment.' },
+        { z: '2', ip: 'IPX4', d: '0.6 m horizontally beyond Zone 1, to 2.25 m high.', eq: 'Socket-outlets permitted only as allowed by cl. 6.2 (not within reach from the bath). Luminaires, fans, heaters permitted if IPX4. IPX5 where jets used.', rcd: '30 mA RCD required.' },
+        { z: 'Outside', ip: 'IPX1 recommended', d: 'Beyond Zone 2.', eq: 'General equipment; normal requirements of AS/NZS 3000 Part 2 / 3.', rcd: '30 mA RCD (cl. 2.6.3 &mdash; final subcircuits in residential and most other installations).' }
+      ] },
+      shower: { cl: '6.2', zones: [
+        { z: '0', ip: 'IPX7', d: 'Inside the shower tray/base, or floor area to 50 mm above floor within the shower space.', eq: 'SELV &le; 12 V a.c. / 30 V d.c. only, source outside zones.', rcd: 'Source circuit RCD protected.' },
+        { z: '1', ip: 'IPX4', d: 'Shower space to 2.25 m (fixed rose: 0.6 m radius from rose where no screen; screen limits zone).', eq: 'No socket-outlets or switches. Fixed equipment suitably rated; IPX5 where jets are used.', rcd: '30 mA RCD.' },
+        { z: '2', ip: 'IPX4', d: '0.6 m beyond Zone 1 (or beyond fixed screen), to 2.25 m.', eq: 'Restricted socket-outlet/switch placement per cl. 6.2; luminaires/fans IPX4.', rcd: '30 mA RCD.' },
+        { z: 'Outside', ip: 'IPX1 recommended', d: 'Beyond Zone 2.', eq: 'Normal requirements.', rcd: '30 mA RCD (cl. 2.6.3).' }
+      ] },
+      pool: { cl: '6.3', zones: [
+        { z: '0', ip: 'IPX8', d: 'Inside the pool/spa basin, including openings in walls/floor.', eq: 'SELV &le; 12 V a.c. / 30 V d.c. only (e.g. pool lights), source outside Zones 0&ndash;1. Underwater luminaires to AS/NZS 60598.2.18.', rcd: 'Source circuit RCD protected; equipotential bonding per cl. 5.6.' },
+        { z: '1', ip: 'IPX5', d: '2 m horizontally from the rim and up to 2.5 m above the surrounding floor / any accessible surface.', eq: 'No socket-outlets or switches except SELV, or as specifically permitted by cl. 6.3. IPX4 may be acceptable where no jet cleaning (check clause).', rcd: '30 mA RCD on all circuits supplying equipment in the zone.' },
+        { z: '2', ip: 'IPX4', d: '1.5 m beyond Zone 1 (outdoor pools; indoor pools may differ), to 2.5 m high.', eq: 'Socket-outlets permitted with 30 mA RCD or SELV/electrical separation. IPX2 indoor where no splashing (check clause).', rcd: '30 mA RCD.' }
+      ] },
+      fountain: { cl: '6.4', zones: [
+        { z: '0', ip: 'IPX8', d: 'Inside the basin/water feature.', eq: 'SELV, or 30 mA RCD protected supply / electrical separation per cl. 6.4. Equipment must be inaccessible without tools or protected by mesh/glass.', rcd: '30 mA RCD unless SELV.' },
+        { z: '1', ip: 'IPX5', d: '2 m from the basin rim, to 2.5 m above.', eq: 'Fixed equipment only, suitably rated.', rcd: '30 mA RCD unless SELV.' }
+      ] }
+    };
+    let zoneSel = '1';
+    function zoneDraw() {
+      const type = document.getElementById('zoneType').value;
+      const data = zoneData[type];
+      if (!data.zones.find(z => z.z === zoneSel)) zoneSel = data.zones[0].z;
+      const col = { '0': '#2563eb', '1': '#0ea5e9', '2': '#7dd3fc', 'Outside': '#cbd5e1' };
+      const n = data.zones.length, W = 360, H = 180, cx = W / 2;
+      // Nested bands: outermost drawn first
+      let g = '';
+      const widths = [80, 170, 260, 350];
+      for (let i = n - 1; i >= 0; i--) {
+        const z = data.zones[i], w = widths[i], h = i === 0 ? 40 : 40 + i * 45;
+        const sel = z.z === zoneSel;
+        g += `<g style="cursor:pointer" onclick="zoneSel='${z.z}';zoneDraw()" role="button" tabindex="0" aria-label="Zone ${z.z}">
+          <rect x="${cx - w / 2}" y="${H - h - 10}" width="${w}" height="${h}" fill="${col[z.z]}" fill-opacity="${sel ? 0.95 : 0.55}" stroke="${sel ? '#f59e0b' : '#334155'}" stroke-width="${sel ? 3 : 1}"/>
+          <text x="${i === 0 ? cx : cx - w / 2 + 6}" y="${i === 0 ? H - 25 : H - h + 6}" font-size="12" fill="#0f172a" ${i === 0 ? 'text-anchor="middle"' : ''}>${z.z === 'Outside' ? 'Outside' : 'Zone ' + z.z}</text></g>`;
+      }
+      const label = { bath: 'Bath', shower: 'Shower tray', pool: 'Pool basin', fountain: 'Basin' }[type];
+      document.getElementById('zoneSvg').innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block;">${g}<line x1="0" y1="${H - 10}" x2="${W}" y2="${H - 10}" stroke="#334155"/><text x="${cx}" y="${H - 1}" font-size="10" text-anchor="middle" fill="currentColor">${label} (section view, not to scale)</text></svg>`;
+      const z = data.zones.find(q => q.z === zoneSel);
+      document.getElementById('zoneInfo').innerHTML = `<div class="result-box"><h3>${z.z === 'Outside' ? 'Outside zones' : 'Zone ' + z.z} &mdash; ${document.getElementById('zoneType').selectedOptions[0].text}</h3>
+        <div class="result-grid"><div class="result-item"><div class="result-label">Minimum IP</div><div class="result-value">${z.ip}</div></div>
+        <div class="result-item"><div class="result-label">Clause</div><div class="result-value"><a href="as3000viewer.html#cl-${data.cl}" target="_blank">AS/NZS 3000 cl. ${data.cl}</a></div></div></div>
+        <p><strong>Extent:</strong> ${z.d}</p><p><strong>Equipment / SELV:</strong> ${z.eq}</p><p><strong>RCD:</strong> ${z.rcd}</p>
+        <button class="btn-export" onclick="zoneUse('${z.ip}')">Check a datasheet against ${z.ip}</button></div>`;
+    }
+    function zoneUse(ip) {
+      document.getElementById('specAgainst').value = 'custom';
+      document.getElementById('reqIP').value = ip.split(' ')[0];
+      document.getElementById('reqIK').value = '';
+      checkCompliance();
+      document.getElementById('specIP').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById('specIP').focus();
+    }
+
+    recommend();
+    schedRender();
+    zoneDraw();
   </script>
   <script src="omni-utils.js"></script>
 </body>
