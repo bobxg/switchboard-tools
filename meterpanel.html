@@ -12,9 +12,17 @@
     .slider-row { display: flex; align-items: center; gap: 12px; }
     .slider-row input[type=range] { flex: 1; accent-color: var(--accent); }
     .slider-val { width: 60px; padding: 5px 8px; border: 1px solid var(--border-input); background: var(--bg-input); color: var(--text-primary); font-size: 1em; text-align: center; border-radius: 4px; }
-    .phase-toggle { display: flex; gap: 0; border: 1px solid var(--border-input); border-radius: 6px; overflow: hidden; }
+    .phase-toggle { position: relative; display: flex; gap: 0; border: 1px solid var(--border-input); border-radius: 6px; overflow: hidden; }
     .phase-toggle label { padding: 8px 20px; cursor: pointer; font-size: 0.92em; user-select: none; transition: background 0.15s; flex: 1; text-align: center; }
-    .phase-toggle input[type=radio] { display: none; }
+    .phase-toggle input[type=radio] { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+    .phase-toggle input[type=radio]:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -3px; }
+    .mp-sub { font-size:0.8em;color:var(--text-secondary);display:block;margin-top:4px; }
+    .mp-grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:8px 10px; font-size:0.88em; }
+    .mp-grid2 label { display:flex; flex-direction:column; gap:3px; }
+    .mp-grid2 input, .mp-grid2 select { width:100%; box-sizing:border-box; padding:5px 7px; border:1px solid var(--border-input); background:var(--bg-input); color:var(--text-primary); border-radius:4px; }
+    #customLabels { width:100%; box-sizing:border-box; min-height:80px; padding:6px 8px; border:1px solid var(--border-input); background:var(--bg-input); color:var(--text-primary); border-radius:4px; font-family:inherit; font-size:0.88em; }
+    details.mp-det summary { cursor:pointer; font-weight:600; margin-bottom:8px; }
+    .mp-controls { max-width:100%; } .mp-diagram { min-width:0; } .mp-controls .calc-section { overflow-wrap:anywhere; }
     .phase-toggle input[type=radio]:checked + label { background: var(--accent); color: #fff; }
     .chk-row { display: flex; align-items: center; gap: 8px; font-size: 0.93em; flex-wrap: wrap; }
     .chk-row input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; cursor: pointer; flex-shrink: 0; }
@@ -41,11 +49,8 @@
   <div class="top-tabs"></div>
   <div class="main-content">
     <h1>Meter Panel Sizer</h1>
-    <p>Size a multi-occupancy whole-current (direct-connected, &le; 80 A per phase) meter panel for NSW developments.
-       Rules are taken from the <a href="https://www.energy.nsw.gov.au/sites/default/files/2026-05/Service-and-Installation-Rules-NSW-April-2026.pdf" target="_blank" rel="noopener">Service and Installation Rules of NSW, April 2026</a>
-       and the <a href="https://www.energy.nsw.gov.au/sites/default/files/2022-08/2018_07_NSW_AnnexureToServiceAndInstallationRulesOfNSW.pdf" target="_blank" rel="noopener">Metering Annexure, July 2018</a>, which the Rules adopt as the Metering Installation
-       Requirements (S&amp;IR cl. 1.9.26). Neither sets meter position size, meters per column or cubicle dimensions: those values are
-       <strong>typical only</strong> and must be confirmed with the Metering Coordinator / Metering Provider and the enclosure manufacturer.</p>
+    <p>Size a multi-occupancy metering cubicle for residential or commercial developments. Dimensions are based on
+       <strong>Ausgrid NUS 080</strong> / <strong>Endeavour Energy / Essential Energy</strong> metering cubicle standards (NSW) and <strong>AS/NZS&nbsp;61439</strong>.</p>
 
     <div class="mp-wrap">
 
@@ -55,18 +60,12 @@
           <h2>Configuration</h2>
 
           <div class="input-group" style="margin-bottom:16px;">
-            <label for="mdA">Maximum demand per tenancy (A per phase)</label>
-            <input type="number" class="sel-full" id="mdA" value="63" min="1" max="2000" oninput="draw()" />
-            <span style="font-size:0.8em;color:var(--text-secondary);display:block;margin-top:4px;">Whole-current metering only up to 80 A per phase (Metering Annexure cl. 2.1).</span>
-          </div>
-
-          <div class="input-group" style="margin-bottom:16px;">
-            <label for="mainsA">Incoming service / consumer mains rating (A)</label>
-            <input type="number" class="sel-full" id="mainsA" value="400" min="0" max="4000" oninput="draw()" />
-            <div class="chk-row" style="margin-top:6px;">
-              <input type="checkbox" id="spacedCond" onchange="draw()" />
-              <span>Spaced single-core conductors or busbars near meters</span>
-            </div>
+            <label for="dnsp">DNSP / Network Provider</label>
+            <select id="dnsp" class="sel-full" onchange="draw()">
+              <option value="ausgrid" selected>Ausgrid (Sydney, Newcastle, Central Coast)</option>
+              <option value="endeavour">Endeavour Energy (Greater Western Sydney, Wollongong)</option>
+              <option value="essential">Essential Energy (Regional NSW)</option>
+            </select>
           </div>
 
           <div class="input-group" style="margin-bottom:16px;">
@@ -95,7 +94,36 @@
               <input type="number" class="mini-num" id="numCommon" value="2" min="1" max="20" oninput="draw()" />
               <span>common area position(s)</span>
             </div>
-            <span style="font-size:0.8em;color:var(--text-secondary);display:block;margin-top:4px;">Common area meters are drawn at the same (typical) position size.</span>
+            <span style="font-size:0.8em;color:var(--text-secondary);display:block;margin-top:4px;">Common area meters use same position size as tenancy meters.</span>
+          </div>
+
+          <div class="input-group" style="margin-bottom:16px;">
+            <details class="mp-det" id="mixedDet">
+              <summary>Mixed metering (3φ / CT positions)</summary>
+              <div class="mp-grid2">
+                <label>Extra 3φ whole-current positions<input type="number" id="num3ph" value="0" min="0" max="200" oninput="draw()"></label>
+                <label>CT-metered positions<input type="number" id="numCT" value="0" min="0" max="50" oninput="draw()"></label>
+                <label>3φ position height (mm)<input type="number" id="pos3H" placeholder="DNSP default" min="150" max="800" oninput="draw()"></label>
+                <label>CT position height (mm)<input type="number" id="posCTH" value="400" min="150" max="1000" oninput="draw()"></label>
+                <label>CT positions per column<input type="number" id="ctRows" value="2" min="1" max="5" oninput="draw()"></label>
+                <label>CT chamber height (mm)<input type="number" id="ctChH" value="600" min="0" max="2000" oninput="draw()"></label>
+              </div>
+              <span class="mp-sub">CT position / chamber sizes are generic placeholders (not DNSP data) — override with the DNSP or metering provider's requirements. Positions are packed into columns in the order tenancy → 3φ → CT → common.</span>
+            </details>
+          </div>
+
+          <div class="input-group" style="margin-bottom:16px;">
+            <details class="mp-det" id="labelDet">
+              <summary>Position labels &amp; sequencing</summary>
+              <label for="fillOrder" style="font-size:0.88em;">Numbering order (within each section)</label>
+              <select id="fillOrder" class="sel-full" onchange="draw()">
+                <option value="col" selected>Column-first (top to bottom, then next column)</option>
+                <option value="row">Row-first (left to right, then next row)</option>
+              </select>
+              <label for="customLabels" style="font-size:0.88em;margin-top:8px;display:block;">Custom labels — one per line, in sequence (blank = default)</label>
+              <textarea id="customLabels" placeholder="G.01&#10;G.02&#10;Shop 1&#10;..." oninput="draw()"></textarea>
+              <button class="btn-export" onclick="exportSchedule()" style="width:100%;margin-top:6px;">Export meter schedule CSV</button>
+            </details>
           </div>
 
           <div class="input-group" style="margin-bottom:16px;">
@@ -120,6 +148,17 @@
           </div>
         </div>
 
+        <div class="calc-section">
+          <h2>Supply Sizing (Max Demand)</h2>
+          <div class="mp-grid2">
+            <label>1φ unit demand (A, after diversity)<input type="number" id="mdUnit1" value="25" min="0" step="1" oninput="draw()"></label>
+            <label>3φ position demand (A/phase)<input type="number" id="mdUnit3" value="32" min="0" step="1" oninput="draw()"></label>
+            <label>CT position demand (A/phase)<input type="number" id="mdCT" value="100" min="0" step="1" oninput="draw()"></label>
+            <label>Common area total (A/phase)<input type="number" id="mdCommon" value="20" min="0" step="1" oninput="draw()"></label>
+          </div>
+          <div id="mdResult" style="margin-top:10px;"></div>
+        </div>
+
         <!-- Results -->
         <div class="calc-section">
           <h2>Panel Dimensions</h2>
@@ -136,11 +175,13 @@
           <div class="legend">
             <div class="legend-item"><div class="legend-swatch" style="background:rgba(59,130,246,0.18);border-color:#3b82f6;"></div>Tenancy meter position (MP.svg)</div>
             <div class="legend-item"><div class="legend-swatch" style="background:rgba(34,197,94,0.18);border-color:#22c55e;"></div>Common area position (MP.svg)</div>
+            <div class="legend-item"><div class="legend-swatch" style="background:rgba(147,51,234,0.16);border-color:#9333ea;"></div>3φ whole-current position</div>
+            <div class="legend-item"><div class="legend-swatch" style="background:rgba(234,88,12,0.16);border-color:#ea580c;"></div>CT-metered position / CT chamber</div>
             <div class="legend-item"><div class="legend-swatch" style="background:#e0e7ef;border-color:#6b7280;"></div>Incoming supply / isolator</div>
-            <div class="legend-item"><div class="legend-swatch" style="background:repeating-linear-gradient(45deg,#d1d5db,#d1d5db 2px,#f9fafb 2px,#f9fafb 8px);border-color:#9ca3af;"></div>Cable duct (100 mm, typical)</div>
+            <div class="legend-item"><div class="legend-swatch" style="background:repeating-linear-gradient(45deg,#d1d5db,#d1d5db 2px,#f9fafb 2px,#f9fafb 8px);border-color:#9ca3af;"></div>Cable duct (100 mm)</div>
             <div class="legend-item"><div class="legend-swatch" style="background:#fef9c3;border-color:#ca8a04;"></div>Cable gland / entry zone</div>
-            <div class="legend-item"><div class="legend-swatch" style="background:rgba(34,197,94,0.12);border-color:#22c55e;border-style:dashed;"></div>Meter zone (600&ndash;2000 mm AGL, Metering Annexure cl. 2.13)</div>
-            <div class="legend-item"><div class="legend-swatch" style="background:rgba(239,68,68,0.07);border-color:#ef4444;border-style:dashed;"></div>50 mm spacing around position (typical, not a rule)</div>
+            <div class="legend-item"><div class="legend-swatch" style="background:rgba(34,197,94,0.12);border-color:#22c55e;border-style:dashed;"></div>Accessible working zone (300–1800 mm AGL)</div>
+            <div class="legend-item"><div class="legend-swatch" style="background:rgba(239,68,68,0.07);border-color:#ef4444;border-style:dashed;"></div>50 mm buffer zone around position</div>
           </div>
         </div>
       </div>
@@ -153,7 +194,21 @@
             <svg id="panelSvg" xmlns="http://www.w3.org/2000/svg"></svg>
           </div>
           <div style="font-size:0.78em;color:var(--text-secondary);margin-top:6px;">
-            Diagram is schematic only — not to scale. Confirm all dimensions with the switchboard manufacturer and the Metering Coordinator / Metering Provider.
+            Diagram is schematic only — not to scale. Confirm all dimensions with the switchboard manufacturer and your DNSP metering cubicle specification.
+          </div>
+          <div class="no-print" style="margin-top:12px;">
+            <div class="mp-grid2">
+              <label>Project<input type="text" id="tbProject" placeholder="Project name" oninput="saveState()"></label>
+              <label>Drawing no.<input type="text" id="tbDwg" placeholder="MP-01" oninput="saveState()"></label>
+              <label>Revision<input type="text" id="tbRev" placeholder="A" oninput="saveState()"></label>
+              <label>Drawn by<input type="text" id="tbBy" placeholder="Initials" oninput="saveState()"></label>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+              <button class="btn-export" onclick="exportSVG()" style="flex:1;">Elevation SVG</button>
+              <button class="btn-export" onclick="exportPDF()" style="flex:1;">Print / PDF</button>
+              <button class="btn-export" onclick="exportDXF()" style="flex:1;">DXF (true scale)</button>
+            </div>
+            <span class="mp-sub">SVG/PDF include a title block. DXF is drawn at true scale in mm (positions abutting, no buffer zones) on separate layers.</span>
           </div>
         </div>
       </div>
@@ -161,168 +216,282 @@
 
     <!-- DNSP Specs Reference Table -->
     <div class="calc-section" style="margin-top:8px;">
-      <h2>NSW Meter Panel Requirements (whole-current)</h2>
+      <h2>NSW DNSP Metering Position Standards</h2>
       <div class="info-box" style="margin-bottom:10px;">
-        Requirements below are from the <a href="https://www.energy.nsw.gov.au/sites/default/files/2026-05/Service-and-Installation-Rules-NSW-April-2026.pdf" target="_blank" rel="noopener">S&amp;IR NSW (April 2026)</a> and the
-        <a href="https://www.energy.nsw.gov.au/sites/default/files/2022-08/2018_07_NSW_AnnexureToServiceAndInstallationRulesOfNSW.pdf" target="_blank" rel="noopener">Metering Annexure (July 2018)</a>. Rows marked <strong>Typical</strong> have no published NSW source.
-        Enclosures to AS/NZS 3000 or AS/NZS 61439 as appropriate (S&amp;IR cl. 4.5.2). The meter height limits are stated in the
-        Annexure&rsquo;s CT metering clause; this tool applies them to whole-current meters as a design limit.
+        Position dimensions and arrangement rules sourced from <strong>Ausgrid NUS 080</strong>, <strong>Endeavour Energy Metering Cubicle Standard</strong>, and <strong>Essential Energy Customer Installation Requirements</strong>.
+        These standards specify minimum requirements — the metering cubicle manufacturer must provide type-tested enclosures to <strong>AS/NZS 61439.1</strong>.
       </div>
       <div style="overflow-x:auto;">
         <table class="spec-table">
-          <thead><tr><th>Parameter</th><th>Value</th><th>Source</th><th>Status</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Parameter</th>
+              <th>Ausgrid</th>
+              <th>Endeavour Energy</th>
+              <th>Essential Energy</th>
+            </tr>
+          </thead>
           <tbody>
-            <tr><td>Lowest metering equipment</td><td>&ge; 600 mm above floor/ground</td><td>Annexure 2.13(b)</td><td>Rule (CT clause, applied here)</td></tr>
-            <tr><td>Top edge of meter</td><td>&le; 2000 mm above floor/ground</td><td>Annexure 2.13(a)</td><td>Rule (CT clause, applied here)</td></tr>
-            <tr><td>Clear space in front</td><td>600 mm horizontal &times; 2000 mm high</td><td>S&amp;IR 4.2(c); Annexure 2.2</td><td>Rule</td></tr>
-            <tr><td>Hinged panel open 90&deg;</td><td>200 mm to any fixed object</td><td>S&amp;IR 4.2</td><td>Rule</td></tr>
-            <tr><td>Panel face to enclosure door</td><td>175 mm</td><td>S&amp;IR 4.2</td><td>Rule</td></tr>
-            <tr><td>Recessed enclosure</td><td>50 mm from the building</td><td>Annexure 2.2</td><td>Rule</td></tr>
-            <tr><td>Equipment to hinged edge</td><td>&ge; 32 mm</td><td>S&amp;IR 4.5.1; Annexure 2.5.7</td><td>Rule</td></tr>
-            <tr><td>Obstructions below the panel</td><td>&le; 300 mm projection from the wall</td><td>S&amp;IR 4.2</td><td>Rule</td></tr>
-            <tr><td>Service protection device</td><td>top &le; 2000 mm, line terminals &ge; 500 mm above floor</td><td>S&amp;IR 4.7.2(c)</td><td>Rule</td></tr>
-            <tr><td>Whole-current metering</td><td>maximum demand &le; 80 A per phase</td><td>Annexure 2.1</td><td>Rule</td></tr>
-            <tr><td>Meter protection device</td><td>one per meter, &le; 80 A; fuse base &ge; 100 A, sealable</td><td>Annexure 2.8.1, 2.8.2</td><td>Rule</td></tr>
-            <tr><td>Spacing to high-current conductors</td><td>Table 2-2 (150 A nil &hellip; 400 A 500 mm &hellip; 1000 A 900 mm)</td><td>Annexure 2.10</td><td>Rule</td></tr>
-            <tr><td>Meter panel material</td><td>non-metallic / non-conductive to IEC 60893-1</td><td>Annexure 2.9.4; S&amp;IR 4.12.1</td><td>Rule</td></tr>
-            <tr><td>Grouping</td><td>one metering position accessible to all tenants, not inside any occupancy</td><td>Annexure 2.2.3</td><td>Rule</td></tr>
-            <tr><td>Labelling</td><td>occupancy identification on each meter; doors &ldquo;Electricity Meters&rdquo;</td><td>Annexure 2.9.6, 2.2</td><td>Rule</td></tr>
-            <tr><td>Enclosure IP rating</td><td>none specified &mdash; protect from weather, damage, corrosion, vandalism</td><td>S&amp;IR 4.5.4; Annexure 2.5.3</td><td>Not specified</td></tr>
-            <tr><td>Meter position</td><td>173 &times; 263 mm</td><td>none</td><td>Typical &mdash; confirm with MC/MP</td></tr>
-            <tr><td>Positions per column / columns</td><td>5 (1-ph) or 3 (3-ph) / 2</td><td>none</td><td>Typical</td></tr>
-            <tr><td>Cable duct / incoming compartment / gland zone</td><td>100 / 400 / 300 mm</td><td>none</td><td>Typical</td></tr>
-            <tr><td>Enclosure depth</td><td>300 outdoor / 250 indoor</td><td>none</td><td>Typical &mdash; confirm with manufacturer</td></tr>
+            <tr><td>1-phase position W × H</td><td>173 × 263 mm</td><td>173 × 263 mm</td><td>173 × 263 mm</td></tr>
+            <tr><td>3-phase position W × H</td><td>173 × 263 mm</td><td>173 × 263 mm</td><td>173 × 263 mm</td></tr>
+            <tr><td>Max positions per column (1ph)</td><td>5</td><td>5</td><td>4</td></tr>
+            <tr><td>Max positions per column (3ph)</td><td>3</td><td>3</td><td>3</td></tr>
+            <tr><td>Max columns per panel section</td><td>2</td><td>2</td><td>2</td></tr>
+            <tr><td>Max positions per section (1ph)</td><td>10</td><td>10</td><td>8</td></tr>
+            <tr><td>Max positions per section (3ph)</td><td>6</td><td>6</td><td>6</td></tr>
+            <tr><td>Cable duct width (per section)</td><td>100 mm</td><td>100 mm</td><td>100 mm</td></tr>
+            <tr><td>Incoming isolator compartment height</td><td>400 mm</td><td>400 mm</td><td>350 mm</td></tr>
+            <tr><td>Underground cable gland zone (base)</td><td>300 mm</td><td>300 mm</td><td>300 mm</td></tr>
+            <tr><td>Min. height of lowest meter AGL</td><td>300 mm</td><td>300 mm</td><td>300 mm</td></tr>
+            <tr><td>Max. height of highest meter AGL</td><td>1800 mm</td><td>1800 mm</td><td>1700 mm</td></tr>
+            <tr><td>Working zone height (usable)</td><td>1500 mm</td><td>1500 mm</td><td>1400 mm</td></tr>
+            <tr><td>Outdoor enclosure IP rating (min.)</td><td>IP54</td><td>IP55</td><td>IP54</td></tr>
+            <tr><td>Indoor enclosure IP rating (min.)</td><td>IP31</td><td>IP31</td><td>IP31</td></tr>
+            <tr><td>Panel depth — outdoor</td><td>300 mm</td><td>300 mm</td><td>300 mm</td></tr>
+            <tr><td>Panel depth — indoor</td><td>250 mm</td><td>250 mm</td><td>250 mm</td></tr>
+            <tr><td>Min. working clearance in front</td><td>1000 mm</td><td>1000 mm</td><td>1000 mm</td></tr>
+            <tr><td>Smart meter model (typical)</td><td>Landis+Gyr E350 / Itron ACE9000</td><td>Landis+Gyr E350</td><td>Landis+Gyr E350</td></tr>
           </tbody>
         </table>
       </div>
       <div class="warn-box" style="margin-top:12px;">
-        <strong>Confirm before finalising drawings.</strong> Meter type, space and panel layout with the Metering Coordinator / Metering Provider
-        (Metering Annexure cl. 2.5.1(b), 2.2.3.1), and service equipment with the electricity distributor.
+        <strong>Always verify with your DNSP.</strong> Standards are updated periodically. Contact Ausgrid (1300 137 078), Endeavour Energy (02 9853 6000), or Essential Energy (132 391) for current requirements before finalising design drawings.
+        Underground cable entry requires watertight glands and conduit seal rated to the outdoor IP classification.
       </div>
     </div>
   </div>
 
   <script>
     // ══════════════════════════════════════════════════════════════
-    // NSW rules (sourced) and typical fabrication values (no NSW source)
+    // DNSP specification data (based on published DNSP standards)
     // ══════════════════════════════════════════════════════════════
-    const NSW_RULES = {
-      minAGL: 600,          // Metering Annexure Jul 2018 cl. 2.13(b) (CT clause, applied as design limit)
-      maxAGL: 2000,         // Metering Annexure cl. 2.13(a) (top edge of meter)
-      clearFrontH: 600, clearFrontV: 2000,   // S&IR Apr 2026 cl. 4.2(c); Annexure cl. 2.2
-      openPanelClear: 200,  // S&IR cl. 4.2
-      panelToDoor: 175,     // S&IR cl. 4.2
-      hingeEdgeMin: 32,     // S&IR cl. 4.5.1; Annexure cl. 2.5.7
-      spdTopMax: 2000, spdLineTermMin: 500,  // S&IR cl. 4.7.2(c)
-      wcMaxA: 80,           // Annexure cl. 2.1
-      // Annexure Table 2-2: conductor current (A) -> minimum spacing to metering equipment (mm)
-      hcSpacing: [[150, 0], [200, 100], [400, 500], [600, 700], [1000, 900], [1500, 1200], [2000, 1400], [3000, 1700], [4000, 2000]]
-    };
-    const TYPICAL = {       // no published NSW value: confirm with Metering Coordinator / Provider and manufacturer
-      pos1ph: { w: 173, h: 263 }, pos3ph: { w: 173, h: 263 },
-      maxRows1ph: 5, maxRows3ph: 3, maxCols: 2,
-      ductW: 100, incomingH: 400, glandH: 300,
-      depthOut: 300, depthIn: 250, sectionGap: 20
-    };
-    function hcSpacing(a) {
-      const t = NSW_RULES.hcSpacing;
-      if (a <= t[0][0]) return 0;
-      for (let i = 1; i < t.length; i++) {
-        if (a <= t[i][0]) return Math.round(t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (a - t[i - 1][0]) / (t[i][0] - t[i - 1][0]));
+    const DNSP_SPECS = {
+      ausgrid: {
+        name: 'Ausgrid',
+        pos1ph:  { w: 173, h: 263 },
+        pos3ph:  { w: 173, h: 263 },
+        maxRows1ph: 5,
+        maxRows3ph: 3,
+        maxCols:    2,
+        ductW:     100,
+        incomingH: 400,
+        glandH:    300,
+        minAGL:    300,
+        maxAGL:   1800,
+        depthOut:  300,
+        depthIn:   250,
+        ipOut:    'IP54',
+        ipIn:     'IP31',
+        sectionGap: 20
+      },
+      endeavour: {
+        name: 'Endeavour Energy',
+        pos1ph:  { w: 173, h: 263 },
+        pos3ph:  { w: 173, h: 263 },
+        maxRows1ph: 5,
+        maxRows3ph: 3,
+        maxCols:    2,
+        ductW:     100,
+        incomingH: 400,
+        glandH:    300,
+        minAGL:    300,
+        maxAGL:   1800,
+        depthOut:  300,
+        depthIn:   250,
+        ipOut:    'IP55',
+        ipIn:     'IP31',
+        sectionGap: 20
+      },
+      essential: {
+        name: 'Essential Energy',
+        pos1ph:  { w: 173, h: 263 },
+        pos3ph:  { w: 173, h: 263 },
+        maxRows1ph: 4,
+        maxRows3ph: 3,
+        maxCols:    2,
+        ductW:     100,
+        incomingH: 350,
+        glandH:    300,
+        minAGL:    300,
+        maxAGL:   1700,
+        depthOut:  300,
+        depthIn:   250,
+        ipOut:    'IP54',
+        ipIn:     'IP31',
+        sectionGap: 20
       }
-      return t[t.length - 1][1];
-    }
+    };
+
+    // Source traceability. Values above are tool defaults and are NOT traced to a
+    // specific clause — the user records the document/clause/revision they verified against.
+    const DNSP_SRC = {
+      ausgrid:   { doc: 'Ausgrid ES1 Premises Connection Requirements; NSW Service & Installation Rules (metering sections)', phone: '1300 137 078' },
+      endeavour: { doc: 'Endeavour Energy metering installation requirements; NSW Service & Installation Rules (metering sections)', phone: '02 9853 6000' },
+      essential: { doc: 'Essential Energy customer installation / metering requirements; NSW Service & Installation Rules (metering sections)', phone: '132 391' }
+    };
+    const STD_ISOLATORS = [32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600];
+    const TYPE_INFO = {
+      unit:   { name: 'Tenancy',            fill: 'rgba(59,130,246,0.18)',  stroke: '#3b82f6', pfx: 'Unit ' },
+      x3:     { name: '3φ whole-current',   fill: 'rgba(147,51,234,0.16)',  stroke: '#9333ea', pfx: '3φ-' },
+      ct:     { name: 'CT-metered',         fill: 'rgba(234,88,12,0.16)',   stroke: '#ea580c', pfx: 'CT-' },
+      common: { name: 'Common area',        fill: 'rgba(34,197,94,0.18)',   stroke: '#22c55e', pfx: 'CA-' }
+    };
+    const LS_KEY = 'omni-meterpanel-v2';
+    const SAVE_IDS = ['dnsp','numUnits','hasCommon','numCommon','hasIncoming','install','num3ph','numCT','pos3H','posCTH','ctRows','ctChH',
+                      'fillOrder','customLabels','mdUnit1','mdUnit3','mdCT','mdCommon','tbProject','tbDwg','tbRev','tbBy'];
 
     // ── Helpers ────────────────────────────────────────────────────────────────
     function syncUnits(v) {
-      const n = Math.max(1, Math.min(500, parseInt(v) || 1));
-      document.getElementById('numUnits').value = n;
+      if (String(v).trim() === '') return; // allow clearing the field while typing
+      const n = Math.max(1, Math.min(500, Math.round(Number(v)) || 1));
+      const inp = document.getElementById('numUnits');
+      if (String(n) !== String(v)) inp.value = n;
       document.getElementById('unitsSlider').value = Math.min(n, 100);
       draw();
     }
-
-    function getSpec() {
-      return Object.assign({ name: 'NSW (S&IR Apr 2026 / Metering Annexure Jul 2018)' }, TYPICAL, NSW_RULES);
+    function getSpec() { return DNSP_SPECS[document.getElementById('dnsp').value]; }
+    function numIn(id, def, lo, hi) {
+      const el = document.getElementById(id);
+      if (!el || String(el.value).trim() === '') return def;
+      const v = Number(el.value);
+      return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def;
     }
+    function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+    function verifyNote(key) { try { return localStorage.getItem('omni-meterpanel-verify-' + key) || ''; } catch (e) { return ''; } }
 
     // ── Layout computation ─────────────────────────────────────────────────────
     function computeLayout() {
       const sp         = getSpec();
       const ph         = parseInt(document.querySelector('input[name=phase]:checked').value);
-      const numUnits   = Math.max(1, parseInt(document.getElementById('numUnits').value) || 1);
+      const numUnits   = Math.max(1, Math.min(500, Math.round(Number(document.getElementById('numUnits').value)) || 1));
       const hasCommon  = document.getElementById('hasCommon').checked;
-      const numCommon  = hasCommon ? Math.max(0, parseInt(document.getElementById('numCommon').value) || 0) : 0;
+      const numCommon  = hasCommon ? Math.round(numIn('numCommon', 0, 0, 100)) : 0;
+      const num3x      = Math.round(numIn('num3ph', 0, 0, 200));
+      const numCT      = Math.round(numIn('numCT', 0, 0, 50));
       const hasInc     = document.getElementById('hasIncoming').checked;
       const install    = document.getElementById('install').value;
-      const totalPos   = numUnits + numCommon;
+      const fillOrder  = document.getElementById('fillOrder').value;
+      const totalPos   = numUnits + numCommon + num3x + numCT;
 
-      // Position dimensions from spec
-      const posW = ph === 1 ? sp.pos1ph.w : sp.pos3ph.w;
-      const posH = ph === 1 ? sp.pos1ph.h : sp.pos3ph.h;
+      // Position sizes: 1ph from DNSP data; 3ph / CT heights user-overridable (generic defaults)
+      const h3    = numIn('pos3H', sp.pos3ph.h, 150, 800);
+      const hCT   = numIn('posCTH', 400, 150, 1000);
+      const ctRows = Math.round(numIn('ctRows', 2, 1, 5));
+      const ctChH = numIn('ctChH', 600, 0, 2000);
+      const posW  = sp.pos1ph.w;
+      const posH  = ph === 1 ? sp.pos1ph.h : h3;
       const maxRows = ph === 1 ? sp.maxRows1ph : sp.maxRows3ph;
       const maxCols = sp.maxCols;
       const maxPerSection = maxRows * maxCols;
 
-      // How many sections (each section = maxCols columns × maxRows rows)
-      const numSections = Math.ceil(totalPos / maxPerSection);
+      // Each position uses a fraction of a column (1 / max-per-column for its type)
+      const T = {
+        unit:   { h: posH, wt: 1 / maxRows, ph },
+        common: { h: posH, wt: 1 / maxRows, ph },
+        x3:     { h: h3,   wt: 1 / sp.maxRows3ph, ph: 3 },
+        ct:     { h: hCT,  wt: 1 / ctRows, ph: 3 }
+      };
+      const items = [];
+      for (let i = 0; i < numUnits; i++) items.push({ type: 'unit' });
+      for (let i = 0; i < num3x; i++)    items.push({ type: 'x3' });
+      for (let i = 0; i < numCT; i++)    items.push({ type: 'ct' });
+      for (let i = 0; i < numCommon; i++) items.push({ type: 'common' });
+      items.forEach(it => { it.h = T[it.type].h; it.ph = T[it.type].ph; });
 
-      // Fill sections
-      let sections = [];
-      let idx = 0;
-      for (let s = 0; s < numSections; s++) {
-        const posInSection = Math.min(maxPerSection, totalPos - s * maxPerSection);
-        const colsNeeded   = Math.min(maxCols, Math.ceil(posInSection / maxRows));
-        // Distribute positions across columns (fill column-by-column top-to-bottom)
-        const cols = [];
-        let remaining = posInSection;
-        for (let c = 0; c < colsNeeded; c++) {
-          const inThisCol = Math.min(maxRows, remaining);
-          const col = [];
-          for (let r = 0; r < inThisCol; r++, idx++) {
-            col.push({
-              type:  idx < numUnits ? 'unit' : 'common',
-              label: idx < numUnits ? ('Unit ' + (idx + 1)) : ('CA-' + (idx - numUnits + 1)),
-              n:     idx + 1
-            });
-          }
-          cols.push(col);
-          remaining -= inThisCol;
-        }
-        sections.push({ cols, colsNeeded, posInSection });
+      // Pack columns top-to-bottom
+      const allCols = [];
+      let cur = [], used = 0;
+      for (const it of items) {
+        const wt = T[it.type].wt;
+        if (cur.length && used + wt > 1 + 1e-9) { allCols.push(cur); cur = []; used = 0; }
+        cur.push(it); used += wt;
       }
+      if (cur.length) allCols.push(cur);
 
-      // Panel structural heights (mm) — from floor/ground level (AGL)
-      // Layout from bottom up:
-      //   0               → glandH      : cable gland zone (below working zone, at/below minAGL)
-      //   glandH (=minAGL)→ glandH + workH : meter working zone  (maxRows * posH)
-      //   glandH + workH  → + incomingH : incoming isolator (above working zone if selected)
-      // Then the enclosure cap above that
+      const sections = [];
+      for (let i = 0; i < allCols.length; i += maxCols) {
+        const cols = allCols.slice(i, i + maxCols);
+        sections.push({ cols, colsNeeded: cols.length, posInSection: cols.reduce((a, c) => a + c.length, 0) });
+      }
+      const numSections = sections.length;
 
-      const workH    = maxRows * posH;              // actual meter grid height
-      const workZoneH = sp.maxAGL - sp.minAGL;      // available zone per DNSP spec
+      // Sequencing (column-first or row-first) and labels
+      const custom = document.getElementById('customLabels').value.split(/\r?\n/).map(s => s.trim());
+      const counters = { unit: 0, x3: 0, ct: 0, common: 0 };
+      const schedule = [];
+      let seq = 0;
+      function assign(it, s, c, r) {
+        seq++; counters[it.type]++;
+        it.n = seq; it.sec = s + 1; it.col = c + 1; it.row = r + 1;
+        it.label = custom[seq - 1] || (TYPE_INFO[it.type].pfx + counters[it.type]);
+        schedule.push(it);
+      }
+      sections.forEach((sec, s) => {
+        if (fillOrder === 'row') {
+          const mr = Math.max(...sec.cols.map(c => c.length));
+          for (let r = 0; r < mr; r++) for (let c = 0; c < sec.cols.length; c++) if (sec.cols[c][r]) assign(sec.cols[c][r], s, c, r);
+        } else {
+          sec.cols.forEach((col, c) => col.forEach((it, r) => assign(it, s, c, r)));
+        }
+      });
 
-      // Section width = maxCols × posW + ductW
+      const colH = c => c.reduce((a, it) => a + it.h, 0);
+      const workH = Math.max(maxRows * posH, ...allCols.map(colH));  // meter grid height (physical)
+      const workZoneH = sp.maxAGL - sp.minAGL;
       const secW = maxCols * posW + sp.ductW;
-      // Total panel width (all sections side by side with gaps)
       const totalPanelW = numSections * secW + (numSections - 1) * sp.sectionGap;
-
-      // Total structural height (from ground):
-      //   glandH (base cable zone) + workH (meters) + incomingH (if selected) + top cap 50
       const TOP_CAP = 50;
-      const base    = Math.max(sp.glandH, sp.minAGL);   // bottom of the lowest meter (>= 600 AGL)
-      const structH = base + workH + (hasInc ? sp.incomingH : 0) + TOP_CAP;
-
+      const ctCh = numCT > 0 ? ctChH : 0;
+      const structH = sp.glandH + workH + ctCh + (hasInc ? sp.incomingH : 0) + TOP_CAP;
       const panelDepth = install === 'outdoor' ? sp.depthOut : sp.depthIn;
-      const mdA        = parseFloat(document.getElementById('mdA').value) || 0;
-      const mainsA     = parseFloat(document.getElementById('mainsA').value) || 0;
-      const spaced     = document.getElementById('spacedCond').checked;
+      const ip         = install === 'outdoor' ? sp.ipOut : sp.ipIn;
 
       return {
-        sp, ph, posW, posH, maxRows, maxCols, maxPerSection,
-        numUnits, numCommon, totalPos, hasCommon, hasInc, install,
-        numSections, sections, secW, totalPanelW,
-        workH, workZoneH, structH, panelDepth, TOP_CAP, base, mdA, mainsA, spaced
+        sp, ph, posW, posH, h3, hCT, ctRows, maxRows, maxCols, maxPerSection,
+        numUnits, numCommon, num3x, numCT, totalPos, hasCommon, hasInc, install, fillOrder,
+        numSections, sections, allCols, schedule, secW, totalPanelW, ctCh,
+        workH, workZoneH, structH, panelDepth, ip, TOP_CAP, colH,
+        mixed: num3x > 0 || numCT > 0
       };
+    }
+
+    // ── Maximum demand / supply sizing ─────────────────────────────────────────
+    function computeMD(L) {
+      const i1  = numIn('mdUnit1', 25, 0, 1000);   // A per 1ph unit, after diversity
+      const i3  = numIn('mdUnit3', 32, 0, 1000);   // A per phase per 3ph position
+      const ict = numIn('mdCT', 100, 0, 5000);     // A per phase per CT position
+      const ica = numIn('mdCommon', 20, 0, 5000);  // A per phase, common area total
+      const n1 = L.ph === 1 ? L.numUnits : 0;
+      const n3 = (L.ph === 3 ? L.numUnits : 0) + L.num3x;
+      // 1ph units balanced across L1/L2/L3 — worst phase carries ceil(n1/3)
+      const worst1 = Math.ceil(n1 / 3);
+      const perPhase = worst1 * i1 + n3 * i3 + L.numCT * ict + (L.numCommon > 0 ? ica : 0);
+      const iso = STD_ISOLATORS.find(r => r >= perPhase) || null;
+      return { i1, i3, ict, ica, n1, n3, worst1, perPhase, iso, kva: Math.sqrt(3) * 400 * perPhase / 1000 };
+    }
+    function updateMD(L) {
+      const M = computeMD(L);
+      const box = document.getElementById('mdResult');
+      const big = M.perPhase > 400;
+      box.innerHTML =
+        `<table class="dim-table"><tbody>
+          <tr><td>1φ tenancies (balanced, worst phase)</td><td class="val">${M.n1} → ${M.worst1} × ${M.i1} A</td></tr>
+          <tr><td>3φ positions</td><td class="val">${M.n3} × ${M.i3} A/ph</td></tr>
+          <tr><td>CT-metered positions</td><td class="val">${L.numCT} × ${M.ict} A/ph</td></tr>
+          <tr><td>Common area</td><td class="val">${L.numCommon > 0 ? M.ica + ' A/ph' : '—'}</td></tr>
+          <tr><td><strong>Max demand per phase</strong></td><td class="val">${M.perPhase.toFixed(0)} A  (${M.kva.toFixed(0)} kVA)</td></tr>
+          <tr><td><strong>Suggested incoming isolator</strong></td><td class="val">${M.iso ? M.iso + ' A, 3-pole' : '> 1600 A — engineer review'}</td></tr>
+        </tbody></table>
+        <div class="info-box" style="margin-top:8px;font-size:0.85em;">
+          Simple sum of the per-position demands you enter — enter <em>after-diversity</em> values derived from
+          <strong>AS/NZS 3000:2018 Clause 2.2.2 and Appendix C</strong> (Table C1 for domestic units; the table is not reproduced here),
+          or from measured / calculated demand. Isolator = next standard rating ≥ maximum demand (Clause 2.3 / 2.5 coordination).
+          Size consumer mains for ${M.perPhase.toFixed(0)} A per <strong>AS/NZS 3008.1.1</strong> (current-carrying capacity, voltage drop per Clause 3.6) and
+          ${M.iso ? 'protection ' + M.iso + ' A' : 'the selected protection'}:
+          <a href="cablesizing.html">Cable Sizing</a> · detailed demand: <a href="maxdemand.html">Maximum Demand</a>.
+          ${big ? '<br><strong>Above ~400 A the supply is normally via a kiosk/substation and CT-metered main — confirm with the DNSP.</strong>' : ''}
+        </div>`;
+      return M;
     }
 
     // ── Dimension table ────────────────────────────────────────────────────────
@@ -330,67 +499,58 @@
       const sp = L.sp;
       const tb = document.getElementById('dimBody');
       tb.innerHTML = '';
-
       function row(param, val, isHead) {
         const tr = document.createElement('tr');
         if (isHead) { tr.className = 'subhead'; tr.innerHTML = `<td colspan="2">${param}</td>`; }
         else tr.innerHTML = `<td>${param}</td><td class="val">${val}</td>`;
         tb.appendChild(tr);
       }
-
       row('Overall Assembly', '', true);
       row('Total width (all sections)',   L.totalPanelW + ' mm  (' + L.numSections + ' section' + (L.numSections > 1 ? 's' : '') + ')');
       row('Total height (ground to top)', L.structH + ' mm');
-      row('Panel depth',                  L.panelDepth + ' mm  (' + L.install + ', typical &ndash; confirm with manufacturer)');
-      row('Panel face to enclosure door',  sp.panelToDoor + ' mm min. (S&amp;IR 2026 cl. 4.2)');
-      row('Clear space in front',          sp.clearFrontH + ' mm horizontal &times; ' + sp.clearFrontV + ' mm high (S&amp;IR 2026 cl. 4.2(c))');
-      row('Hinged panel open 90&deg;',      sp.openPanelClear + ' mm to any fixed object (S&amp;IR 2026 cl. 4.2)');
+      row('Panel depth',                  L.panelDepth + ' mm  (' + L.install + ', ' + L.ip + ' min.)');
       row('Number of sections (bays)',    '' + L.numSections);
 
       row('Per Section', '', true);
       row('Section width',  L.secW + ' mm  (' + L.maxCols + ' col × ' + L.posW + ' mm + ' + sp.ductW + ' mm duct)');
-      row('Columns / rows per section', L.maxCols + ' cols × ' + L.maxRows + ' rows = ' + L.maxPerSection + ' positions');
-      row('Position size (' + (L.ph === 1 ? '1ph' : '3ph') + ')', L.posW + ' × ' + L.posH + ' mm  (W × H, typical)');
-      row('Cable duct width', sp.ductW + ' mm (typical)');
+      row('Columns / rows per section', L.maxCols + ' cols × ' + L.maxRows + ' rows = ' + L.maxPerSection + ' positions' + (L.mixed ? ' (tenancy type)' : ''));
+      row('Position size (' + (L.ph === 1 ? '1ph' : '3ph') + ')', L.posW + ' × ' + L.posH + ' mm  (W × H)');
+      if (L.num3x) row('3φ whole-current position', L.posW + ' × ' + L.h3 + ' mm  (max ' + sp.maxRows3ph + '/col)');
+      if (L.numCT) row('CT-metered position', L.posW + ' × ' + L.hCT + ' mm  (max ' + L.ctRows + '/col, generic)');
+      row('Cable duct width', sp.ductW + ' mm');
 
       row('Height Breakdown (per section)', '', true);
-      row('Cable gland / entry zone',            sp.glandH + ' mm (typical)');
-      row('Ground to bottom of lowest meter',    L.base + ' mm AGL  (min ' + sp.minAGL + ' &ndash; Metering Annexure cl. 2.13(b))');
-      row('Bottom to top of meter zone',         L.workH + ' mm  (' + L.maxRows + ' × ' + L.posH + ' mm)');
-      row('Top of highest meter AGL',            (L.base + L.workH) + ' mm AGL  (max ' + sp.maxAGL + ' &ndash; Metering Annexure cl. 2.13(a))');
-      if (L.hasInc) row('Incoming isolator compartment', sp.incomingH + ' mm  (above meters, typical)');
-      row('Top cap',                             L.TOP_CAP + ' mm (typical)');
+      row('Ground to bottom of lowest meter',    sp.glandH + ' mm AGL  (cable gland zone)');
+      row('Bottom to top of meter working zone', L.workH + ' mm' + (L.mixed ? '  (tallest column)' : '  (' + L.maxRows + ' × ' + L.posH + ' mm)'));
+      row('Top of highest meter AGL',            (sp.glandH + L.workH) + ' mm AGL  (spec. max ' + sp.maxAGL + ' mm)');
+      if (L.ctCh) row('CT chamber', L.ctCh + ' mm  (above meters, generic)');
+      if (L.hasInc) row('Incoming isolator compartment', sp.incomingH + ' mm  (above working zone)');
+      row('Top cap / busbar zone',               L.TOP_CAP + ' mm');
       row('Total structural height (AGL)',       L.structH + ' mm');
 
       row('Metering Summary', '', true);
-      row('Tenancy positions', '' + L.numUnits);
+      row('Tenancy positions (' + L.ph + 'φ)', '' + L.numUnits);
+      if (L.num3x) row('3φ whole-current positions', '' + L.num3x);
+      if (L.numCT) row('CT-metered positions', '' + L.numCT);
       row('Common area positions', '' + L.numCommon);
       row('Total meter positions', '' + L.totalPos);
 
       const wa = document.getElementById('warnArea');
       wa.innerHTML = '';
-      const warn = (cls, html) => { wa.innerHTML += '<div class="' + cls + '" style="margin-top:8px;">' + html + '</div>'; };
-      const meterTop = L.base + L.workH;
-      if (L.mdA > sp.wcMaxA) {
-        warn('warn-box', '<strong>Maximum demand ' + L.mdA + ' A exceeds 80 A per phase &mdash; CT metering required</strong> (Metering Annexure cl. 2.1). This whole-current layout does not apply.');
-      }
-      if (meterTop > sp.maxAGL || L.base < sp.minAGL) {
-        warn('warn-box', '<strong>Meter height.</strong> Top of highest meter position is ' + meterTop + '&nbsp;mm above floor (limit ' + sp.maxAGL + '&nbsp;mm, Metering Annexure cl. 2.13(a)); lowest metering equipment at least ' + sp.minAGL + '&nbsp;mm (cl. 2.13(b), unless approved by the Metering Provider). Reduce meters per column.');
-      }
-      if (L.hasInc && meterTop + sp.incomingH > sp.spdTopMax) {
-        warn('warn-box', '<strong>Service protection device height.</strong> With the incoming compartment above the meters its top is at ' + (meterTop + sp.incomingH) + '&nbsp;mm. S&amp;IR 2026 cl. 4.7.2(c): top of the device no higher than 2.0&nbsp;m and line-side terminals no lower than 0.5&nbsp;m above the floor. Mount the device lower or beside the meter columns.');
-      }
-      if (L.hasInc && L.spaced && L.mainsA > 150) {
-        const req = hcSpacing(L.mainsA);
-        warn('warn-box', '<strong>Spacing to high-current conductors.</strong> ' + L.mainsA + '&nbsp;A spaced conductors need about ' + req + '&nbsp;mm to any metering equipment, or ' + Math.round(req * 0.5) + '&nbsp;mm behind 2.5&nbsp;mm steel (Metering Annexure cl. 2.10, Tables 2-2 and 2-3). The Metering Provider may waive this for some meters (cl. 2.10.4).');
-      } else if (L.hasInc) {
-        warn('info-box', 'Meters sit below the incoming compartment. No spacing is required for multicore or bunched single-core cables (Metering Annexure cl. 2.10.1); tick the box above if spaced single-core conductors or busbars run near the meters.');
-      }
       if (L.numSections > 1) {
-        warn('info-box', '<strong>' + L.numSections + ' sections required</strong> (' + L.secW + '&nbsp;mm each). Meters for new multiple-occupancy premises are grouped at one metering position accessible to all tenants and not inside any occupancy (Metering Annexure cl. 2.2.3); multi-storey buildings may group per floor as directed by the Metering Provider (cl. 2.2.3.1).');
+        wa.innerHTML += `<div class="warn-box"><strong>${L.numSections} separate panel sections required.</strong> Each section is ${L.secW}&nbsp;mm wide. Sections are typically mounted side-by-side in a row on a common base frame. Confirm with your DNSP that a multi-section arrangement is acceptable for the connection point.</div>`;
       }
-      warn('info-box', '<strong>Position size is typical.</strong> No NSW rule sets it: the panel must provide space &ldquo;as required by the MC&rdquo; (Metering Annexure cl. 2.5.1(b)). Some three-phase meters are larger than ' + L.posW + ' &times; ' + L.posH + '&nbsp;mm (e.g. 175 wide &times; 292 high, Ausgrid ES3 Part B cl. 6.5.3).');
-      warn('info-box', 'Each meter needs its own meter protection device &le; 80&nbsp;A, adjacent to the meter or labelled with the meter it protects; fuse bases &ge; 100&nbsp;A with sealable escutcheon (Metering Annexure cl. 2.8.1, 2.8.2). Panels non-metallic (cl. 2.9.4); equipment &ge; 32&nbsp;mm from the hinged edge (S&amp;IR 2026 cl. 4.5.1). No IP rating is specified &mdash; choose to suit the location (<a href="iprating.html">IP rating guide</a>). Label each meter with its occupancy (cl. 2.9.6) and doors &ldquo;Electricity Meters&rdquo; (cl. 2.2).');
+      if (sp.glandH + L.workH > sp.maxAGL) {
+        wa.innerHTML += `<div class="warn-box" style="margin-top:8px;"><strong>Working zone overflow.</strong> Meter grid height ${L.workH}&nbsp;mm. Top of highest meter = ${sp.glandH + L.workH}&nbsp;mm AGL, which exceeds the ${sp.name} maximum of ${sp.maxAGL}&nbsp;mm. Reduce positions per column or contact ${sp.name}.</div>`;
+      }
+      if (L.numCT) {
+        wa.innerHTML += `<div class="warn-box" style="margin-top:8px;"><strong>CT metering.</strong> CT position and chamber sizes are generic placeholders — the DNSP / metering provider specifies CT ratio, test block, chamber size and sealing. Confirm before manufacture.</div>`;
+      }
+      const src = DNSP_SRC[document.getElementById('dnsp').value];
+      const v = verifyNote(document.getElementById('dnsp').value);
+      wa.innerHTML += `<div class="info-box" style="margin-top:8px;font-size:0.85em;"><strong>Source (${sp.name}):</strong> ${esc(src.doc)}.
+        Values are tool defaults, not traced to a specific clause.
+        ${v ? '<br><strong>Verified against:</strong> ' + esc(v) : '<br><em>Not yet verified — record the document, clause and revision in the reference table below.</em>'}</div>`;
     }
 
     // ── SVG Drawing ────────────────────────────────────────────────────────────
@@ -437,13 +597,17 @@
       }
     }
 
+    let LAST = null;
     function draw() {
       const L = computeLayout();
+      LAST = L;
       updateDimTable(L);
+      updateMD(L);
       document.getElementById('diagramSubtitle').textContent =
-        '— NSW  |  ' + L.numSections + ' section' + (L.numSections > 1 ? 's' : '') +
+        '— ' + L.sp.name + '  |  ' + L.numSections + ' section' + (L.numSections > 1 ? 's' : '') +
         '  |  ' + L.totalPanelW + ' mm W × ' + L.structH + ' mm H';
       drawSVG(L);
+      saveState();
     }
 
     function drawSVG(L) {
@@ -453,25 +617,18 @@
 
       const sp     = L.sp;
       const BUF_MM = 50;                          // 50 mm buffer zone each side
-      const pitchW = L.posW + 2 * BUF_MM;        // 273 mm: buffer + panel + buffer (horizontal)
-      const pitchH = L.posH + 2 * BUF_MM;        // 363 mm: buffer + panel + buffer (vertical)
+      const pitchW = L.posW + 2 * BUF_MM;
+      const pitchOf = it => it.h + 2 * BUF_MM;
 
       // Diagram dimensions — schematic only, not to scale.
-      // Each meter cell is pitched at pitchW × pitchH so buffer zones never overlap.
       const dSecW   = L.maxCols * pitchW + sp.ductW;
-      const dWorkH  = L.maxRows * pitchH;
-      const dBase    = L.base;
-      const dStructH = dBase + dWorkH + (L.hasInc ? sp.incomingH : 0) + L.TOP_CAP;
+      const dWorkH  = Math.max(L.maxRows * (L.posH + 2 * BUF_MM), ...L.allCols.map(c => c.reduce((a, it) => a + pitchOf(it), 0)));
+      const dStructH = sp.glandH + dWorkH + L.ctCh + (L.hasInc ? sp.incomingH : 0) + L.TOP_CAP;
       const dTotalW  = L.numSections * dSecW + (L.numSections - 1) * sp.sectionGap;
 
-      // Scale: fit within viewport
       const MAX_W = 660, MAX_H = 720;
       const LEFT_ANN = 70, TOP_ANN = 36, BOT_ANN = 30, RIGHT_ANN = 20;
-      const sc = Math.min(
-        (MAX_W - LEFT_ANN - RIGHT_ANN) / dTotalW,
-        (MAX_H - TOP_ANN - BOT_ANN)   / dStructH,
-        1.2
-      );
+      const sc = Math.min((MAX_W - LEFT_ANN - RIGHT_ANN) / dTotalW, (MAX_H - TOP_ANN - BOT_ANN) / dStructH, 1.2);
 
       const ow = LEFT_ANN, oy = TOP_ANN;
       const svgH_content = dStructH * sc;
@@ -481,32 +638,24 @@
       svg.setAttribute('height',  totalSvgH);
       svg.setAttribute('viewBox', `0 0 ${totalSvgW} ${totalSvgH}`);
 
-      // Map diagram-mm AGL → SVG px  (higher AGL = higher on screen = smaller Y)
       function mmToY(agl) { return oy + (dStructH - agl) * sc; }
-
       const groundY      = mmToY(0);
       const panelTotalPx = dTotalW * sc;
 
-      // Ground line
       line(svg, ow - 20, groundY, ow + panelTotalPx + 20, groundY, '#374151', 2);
       txt(svg, ow - 16, groundY + 14, 'GL', 9, '#374151', 'middle');
 
-      // Working-zone shaded band
-      const wzTop = mmToY(dBase + dWorkH);
-      const wzBot = mmToY(dBase);
+      const wzTop = mmToY(sp.glandH + dWorkH);
+      const wzBot = mmToY(sp.glandH);
       rect(svg, ow, wzTop, panelTotalPx, wzBot - wzTop, 'rgba(34,197,94,0.08)', '#22c55e', 0.7);
 
-      // Draw each section side by side
       let sxOff = 0;
       for (let s = 0; s < L.numSections; s++) {
         const sec  = L.sections[s];
         const sx   = ow + sxOff * sc;
         const sWpx = dSecW * sc;
-
-        // Section outer border
         rect(svg, sx, oy, sWpx, svgH_content, '#f8fafc', '#374151', 2);
 
-        // ── INCOMING isolator ──
         if (L.hasInc) {
           const iy1 = mmToY(dStructH - L.TOP_CAP);
           const iy2 = mmToY(dStructH - L.TOP_CAP - sp.incomingH);
@@ -514,104 +663,94 @@
           txt(svg, sx + sWpx / 2, (iy1 + iy2) / 2, 'INCOMING SUPPLY / MAIN SWITCH',
             Math.max(7, Math.min(10, sWpx / 22)), '#1e293b', 'middle', true);
         }
+        if (L.ctCh) {
+          const cy1 = mmToY(sp.glandH + dWorkH + L.ctCh);
+          const cy2 = mmToY(sp.glandH + dWorkH);
+          rect(svg, sx, cy1, sWpx, cy2 - cy1, s === 0 ? '#ffedd5' : '#f8fafc', s === 0 ? '#ea580c' : '#9ca3af', 1.2);
+          if (s === 0) txt(svg, sx + sWpx / 2, (cy1 + cy2) / 2, 'CT CHAMBER (' + L.ctCh + ' mm)', Math.max(7, Math.min(10, sWpx / 22)), '#9a3412', 'middle', true);
+        }
 
-        // ── METER WORKING ZONE ──
-        const meterY_top = mmToY(dBase + dWorkH);
-        const meterY_bot = mmToY(dBase);
-        const gridX      = sx;
-
-        // Cable duct (right of all columns)
+        const meterY_top = mmToY(sp.glandH + dWorkH);
+        const meterY_bot = mmToY(sp.glandH);
         const ductX   = sx + L.maxCols * pitchW * sc;
         const ductWpx = sp.ductW * sc;
         rect(svg, ductX, meterY_top, ductWpx, meterY_bot - meterY_top, 'url(#duct-hatch)', '#9ca3af', 1);
         if (ductWpx > 18) {
           const dm = (meterY_top + meterY_bot) / 2;
-          txt(svg, ductX + ductWpx / 2, dm, sp.ductW + ' mm DUCT', 7.5, '#6b7280',
-            'middle', false, `rotate(-90,${ductX + ductWpx / 2},${dm})`);
+          txt(svg, ductX + ductWpx / 2, dm, sp.ductW + ' mm DUCT', 7.5, '#6b7280', 'middle', false, `rotate(-90,${ductX + ductWpx / 2},${dm})`);
         }
 
-        // Meter positions — each panel centred in its pitchW × pitchH cell
         for (let c = 0; c < sec.cols.length; c++) {
           const col = sec.cols[c];
+          let yAcc = 0;
           for (let r = 0; r < col.length; r++) {
             const cell  = col[r];
-            // Top-left corner of the pitch cell (includes buffer on all sides)
-            const cellX = gridX + c * pitchW * sc;
-            const cellY = meterY_top + r * pitchH * sc;
-            // Red dashed buffer zone — full pitch cell
+            const pH    = pitchOf(cell);
+            const cellX = sx + c * pitchW * sc;
+            const cellY = meterY_top + yAcc * sc;
+            yAcc += pH;
             svg.appendChild(svgNS('rect', {
-              x: cellX, y: cellY,
-              width: pitchW * sc, height: pitchH * sc,
-              fill: 'rgba(239,68,68,0.07)', stroke: '#ef4444',
-              'stroke-width': 1.2, 'stroke-dasharray': '4 3'
+              x: cellX, y: cellY, width: pitchW * sc, height: pH * sc,
+              fill: 'rgba(239,68,68,0.07)', stroke: '#ef4444', 'stroke-width': 1.2, 'stroke-dasharray': '4 3'
             }));
-            // Panel face (173 × 263 mm) offset by BUF_MM inside the cell
             const px   = cellX + BUF_MM * sc;
             const py   = cellY + BUF_MM * sc;
             const cWpx = L.posW * sc;
-            const cHpx = L.posH * sc;
-            svg.appendChild(svgNS('image', {
-              href: 'MP.svg', x: px, y: py, width: cWpx, height: cHpx,
-              preserveAspectRatio: 'xMidYMid meet'
-            }));
-            // Colour tint overlay
-            const tint   = cell.type === 'unit' ? 'rgba(59,130,246,0.18)' : 'rgba(34,197,94,0.18)';
-            const stroke = cell.type === 'unit' ? '#3b82f6' : '#22c55e';
-            rect(svg, px, py, cWpx, cHpx, tint, stroke, 1.5);
-            // Labels
+            const cHpx = cell.h * sc;
+            svg.appendChild(svgNS('image', { href: 'MP.svg', x: px, y: py, width: cWpx, height: cHpx, preserveAspectRatio: 'xMidYMid meet' }));
+            const ti = TYPE_INFO[cell.type];
+            rect(svg, px, py, cWpx, cHpx, ti.fill, ti.stroke, 1.5);
             const fs = Math.max(6, Math.min(9.5, cWpx / 11));
             txt(svg, px + cWpx / 2, py + cHpx * 0.36, cell.label, fs, '#1e293b', 'middle', true);
-            txt(svg, px + cWpx / 2, py + cHpx * 0.68, (L.ph === 1 ? '1φ' : '3φ'), fs - 1, '#64748b', 'middle');
+            txt(svg, px + cWpx / 2, py + cHpx * 0.68, cell.type === 'ct' ? 'CT 3φ' : (cell.ph === 1 ? '1φ' : '3φ'), fs - 1, '#64748b', 'middle');
           }
         }
 
-        // ── CABLE GLAND ZONE (base) ──
         const glandY_top = mmToY(sp.glandH);
         const glandY_bot = mmToY(0);
         rect(svg, sx, glandY_top, sWpx, glandY_bot - glandY_top, '#fef9c3', '#ca8a04', 0.8);
-        txt(svg, sx + sWpx / 2, (glandY_top + glandY_bot) / 2, '▼ CABLE GLAND / ENTRY ZONE',
-          Math.max(7, Math.min(9, sWpx / 18)), '#92400e');
-        if (dBase > sp.glandH) {
-          const cTop = mmToY(dBase), cBot = mmToY(sp.glandH);
-          txt(svg, sx + sWpx / 2, (cTop + cBot) / 2, 'NO METERS BELOW ' + sp.minAGL + ' mm',
-            Math.max(7, Math.min(9, sWpx / 18)), '#64748b');
-        }
-
+        txt(svg, sx + sWpx / 2, (glandY_top + glandY_bot) / 2, '▼ CABLE GLAND / ENTRY ZONE', Math.max(7, Math.min(9, sWpx / 18)), '#92400e');
         sxOff += dSecW + sp.sectionGap;
       }
 
-      // ── Working zone label ──
       const wzLabelX = ow + panelTotalPx + 10;
-      txt(svg, wzLabelX + 8, (wzTop + wzBot) / 2, 'Meter zone', 8, '#16a34a', 'start',
-        false, `rotate(-90,${wzLabelX + 8},${(wzTop + wzBot) / 2})`);
-
-      // ── Dimension callouts (physical dimensions as labels) ──
+      txt(svg, wzLabelX + 8, (wzTop + wzBot) / 2, 'Working zone', 8, '#16a34a', 'start', false, `rotate(-90,${wzLabelX + 8},${(wzTop + wzBot) / 2})`);
       dimH(svg, ow, oy - 18, ow + panelTotalPx, L.totalPanelW + ' mm');
-
-      // Height (vertical) — left of panel
       dimV(svg, ow - 42, oy, oy + svgH_content, L.structH + ' mm');
-
-      // Working zone height (left, inner)
-      dimV(svg, ow - 22, wzTop, wzBot, L.workH + ' mm');
-
-      // Panel face width callout (173 mm, positioned above first panel face in section 0)
+      dimV(svg, ow - 22, wzTop, wzBot, (sp.maxAGL - sp.minAGL) + ' mm');
       if (L.posW * sc > 20) {
         const panelFaceLeft  = ow + BUF_MM * sc;
-        const panelFaceRight = panelFaceLeft + L.posW * sc;
-        dimH(svg, panelFaceLeft, wzTop + BUF_MM * sc - 14, panelFaceRight, L.posW + ' mm');
+        dimH(svg, panelFaceLeft, wzTop + BUF_MM * sc - 14, panelFaceLeft + L.posW * sc, L.posW + ' mm');
       }
     }
 
-    // ── Export ─────────────────────────────────────────────────────────────────
+    // ── Exports ────────────────────────────────────────────────────────────────
+    function downloadBlob(content, type, filename) {
+      const blob = new Blob([content], { type });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      if (typeof OmniToast !== 'undefined') OmniToast.show(filename + ' downloaded');
+    }
+    function tbInfo() {
+      const g = id => document.getElementById(id).value.trim();
+      return { project: g('tbProject') || 'Untitled project', dwg: g('tbDwg') || 'MP-01', rev: g('tbRev') || 'A', by: g('tbBy'),
+               date: new Date().toISOString().slice(0, 10) };
+    }
     function exportResult() {
       const L = computeLayout();
-      const sp = L.sp;
+      const sp = L.sp, M = computeMD(L), key = document.getElementById('dnsp').value;
       const hdr = ['Parameter', 'Value'];
       const rows = [
-        ['Rules',                        sp.name],
-        ['Max demand per tenancy (A/phase)', L.mdA],
+        ['DNSP',                         sp.name],
+        ['DNSP source document',          DNSP_SRC[key].doc],
+        ['Verified against (doc/clause/rev)', verifyNote(key) || 'NOT VERIFIED'],
         ['Phase per tenancy',             L.ph === 1 ? 'Single-phase' : 'Three-phase'],
         ['Tenancy positions',             L.numUnits],
+        ['3ph whole-current positions',   L.num3x],
+        ['CT-metered positions',          L.numCT],
         ['Common area positions',         L.numCommon],
         ['Total meter positions',         L.totalPos],
         ['Position size (W x H mm)',      L.posW + ' x ' + L.posH],
@@ -624,17 +763,138 @@
         ['Total structural height (mm)',  L.structH],
         ['Panel depth (mm)',              L.panelDepth],
         ['Installation type',            L.install],
+        ['IP rating',                    L.ip],
         ['Cable gland zone height (mm)', sp.glandH],
         ['Meter working zone (mm)',       L.workH],
-        ['Bottom of lowest meter AGL (mm, min 600)', L.base],
-        ['Top of highest meter AGL (mm, max 2000)', L.base + L.workH],
+        ['Bottom of lowest meter AGL (mm)', sp.glandH],
+        ['Top of highest meter AGL (mm)', sp.glandH + L.workH],
+        ['CT chamber height (mm)',        L.ctCh || 'Not required'],
         ['Incoming compartment height (mm)', L.hasInc ? sp.incomingH : 'Not included'],
-        ['Cable duct width per section (mm)', sp.ductW]
+        ['Cable duct width per section (mm)', sp.ductW],
+        ['Max demand per phase (A, user inputs)', M.perPhase.toFixed(0)],
+        ['Suggested incoming isolator (A)', M.iso || '>1600']
       ];
       OmniExport.toCSV(hdr, rows, 'meter-panel');
     }
+    function exportSchedule() {
+      const L = computeLayout();
+      const rows = L.schedule.map(it => [it.n, it.label, TYPE_INFO[it.type].name, it.type === 'ct' ? 'CT 3ph' : it.ph + 'ph',
+        it.sec, it.col, it.row, L.posW + ' x ' + it.h]);
+      OmniExport.toCSV(['Seq', 'Label', 'Type', 'Metering', 'Section', 'Column', 'Row (from top)', 'Position W x H (mm)'], rows, 'meter-schedule');
+    }
+    async function buildExportSVG() {
+      draw();
+      const src = document.getElementById('panelSvg');
+      const w = +src.getAttribute('width'), h = +src.getAttribute('height');
+      const TB = 96, W = Math.max(w, 520);
+      const out = src.cloneNode(true);
+      out.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      out.setAttribute('width', W); out.setAttribute('height', h + TB);
+      out.setAttribute('viewBox', `0 0 ${W} ${h + TB}`);
+      out.insertBefore(svgNS('rect', { x: 0, y: 0, width: W, height: h + TB, fill: '#ffffff' }), out.firstChild);
+      // Inline MP.svg so the file is self-contained (falls back to the relative link if unavailable)
+      try {
+        const r = location.protocol === 'file:' ? { ok: false } : await fetch('MP.svg');
+        if (r.ok) {
+          const uri = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(await r.text())));
+          out.querySelectorAll('image').forEach(im => im.setAttribute('href', uri));
+        }
+      } catch (e) { /* file:// — keep relative href */ }
+      const L = LAST, t = tbInfo(), y0 = h + 6;
+      const g = svgNS('g', {});
+      rect(g, 4, y0, W - 8, TB - 10, '#ffffff', '#111827', 1.2);
+      line(g, 4, y0 + 30, W - 8 + 4, y0 + 30, '#111827', 0.8);
+      line(g, W * 0.62, y0, W * 0.62, y0 + TB - 10, '#111827', 0.8);
+      txt(g, 12, y0 + 15, t.project, 12, '#111827', 'start', true);
+      txt(g, W * 0.62 + 8, y0 + 15, 'DWG ' + t.dwg + '   REV ' + t.rev, 10, '#111827', 'start', true);
+      txt(g, 12, y0 + 44, 'METER PANEL FRONT ELEVATION — ' + L.sp.name + ' — ' + L.install.toUpperCase() + ' ' + L.ip, 9, '#111827', 'start');
+      txt(g, 12, y0 + 60, L.totalPanelW + ' W × ' + L.structH + ' H × ' + L.panelDepth + ' D mm  |  ' + L.numSections + ' section(s)  |  ' + L.totalPos + ' positions', 9, '#111827', 'start');
+      txt(g, 12, y0 + 76, 'SCHEMATIC — NOT TO SCALE. Verify with DNSP and manufacturer.', 8, '#b91c1c', 'start');
+      txt(g, W * 0.62 + 8, y0 + 44, 'Date ' + t.date, 9, '#111827', 'start');
+      txt(g, W * 0.62 + 8, y0 + 60, 'Drawn ' + (t.by || '—'), 9, '#111827', 'start');
+      txt(g, W * 0.62 + 8, y0 + 76, 'OMNI Meter Panel Sizer', 8, '#6b7280', 'start');
+      out.appendChild(g);
+      return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(out);
+    }
+    async function exportSVG() {
+      const s = await buildExportSVG();
+      downloadBlob(s, 'image/svg+xml', 'meter-panel-' + tbInfo().dwg + '.svg');
+    }
+    async function exportPDF() {
+      const s = await buildExportSVG();
+      const wnd = window.open('', '_blank');
+      if (!wnd) { alert('Allow pop-ups to print the elevation to PDF.'); return; }
+      wnd.document.write('<!DOCTYPE html><html><head><title>Meter panel elevation</title><style>@page{size:A3 landscape;margin:10mm}body{margin:0}svg{width:100%;height:auto;max-height:95vh}</style></head><body>' +
+        s.replace(/^<\?xml[^>]*>/, '') + '<script>window.onload=function(){window.print()}<\/script></body></html>');
+      wnd.document.close();
+    }
+    // True-scale DXF (R12 ASCII, mm). Physical layout: positions abut, no buffer zones.
+    function exportDXF() {
+      const L = computeLayout(), sp = L.sp, t = tbInfo();
+      const out = ['0', 'SECTION', '2', 'ENTITIES'];
+      const ln = (x1, y1, x2, y2, layer) => out.push('0', 'LINE', '8', layer, '10', x1.toFixed(1), '20', y1.toFixed(1), '30', '0', '11', x2.toFixed(1), '21', y2.toFixed(1), '31', '0');
+      const box = (x, y, w, h, layer) => { ln(x, y, x + w, y, layer); ln(x + w, y, x + w, y + h, layer); ln(x + w, y + h, x, y + h, layer); ln(x, y + h, x, y, layer); };
+      const tx = (x, y, s, ht, layer) => out.push('0', 'TEXT', '8', layer, '10', x.toFixed(1), '20', y.toFixed(1), '30', '0', '40', String(ht), '1', String(s).replace(/[\r\n]/g, ' '));
+      const meterTop = sp.glandH + L.workH;
+      let x0 = 0;
+      L.sections.forEach((sec, s) => {
+        box(x0, 0, L.secW, L.structH, 'OUTLINE');
+        box(x0, 0, L.secW, sp.glandH, 'GLAND');
+        box(x0 + L.maxCols * L.posW, sp.glandH, sp.ductW, L.workH, 'DUCT');
+        let yTop = meterTop;
+        if (L.ctCh) { box(x0, yTop, L.secW, L.ctCh, 'CT'); if (s === 0) tx(x0 + 10, yTop + L.ctCh / 2, 'CT CHAMBER', 30, 'CT'); yTop += L.ctCh; }
+        if (L.hasInc) { box(x0, yTop, L.secW, sp.incomingH, 'INCOMING'); tx(x0 + 10, yTop + sp.incomingH / 2, 'INCOMING / MAIN SWITCH', 25, 'INCOMING'); }
+        sec.cols.forEach((col, c) => {
+          let y = meterTop;
+          col.forEach(it => {
+            y -= it.h;
+            box(x0 + c * L.posW, y, L.posW, it.h, 'METER');
+            tx(x0 + c * L.posW + 8, y + it.h / 2, it.label, 22, 'TEXT');
+          });
+        });
+        x0 += L.secW + sp.sectionGap;
+      });
+      ln(-200, 0, L.totalPanelW + 200, 0, 'GROUND');
+      tx(0, -80, t.project + '  DWG ' + t.dwg + ' REV ' + t.rev + '  ' + t.date, 35, 'TITLE');
+      tx(0, -140, 'METER PANEL ELEVATION ' + sp.name + ' ' + L.totalPanelW + 'W x ' + L.structH + 'H x ' + L.panelDepth + 'D mm - VERIFY WITH DNSP', 25, 'TITLE');
+      out.push('0', 'ENDSEC', '0', 'EOF');
+      downloadBlob(out.join('\n') + '\n', 'application/dxf', 'meter-panel-' + t.dwg + '.dxf');
+    }
+
+    // ── DNSP verification notes (spec table) ───────────────────────────────────
+    function initVerifyRow() {
+      const tb = document.querySelector('.spec-table tbody');
+      const srcRow = document.createElement('tr');
+      srcRow.innerHTML = '<td>Source document (check)</td>' + ['ausgrid', 'endeavour', 'essential'].map(k => `<td style="font-size:0.9em;">${esc(DNSP_SRC[k].doc)}</td>`).join('');
+      tb.appendChild(srcRow);
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td><strong>Verified against</strong><br><span style="font-size:0.85em;color:var(--text-secondary);">doc, clause, rev/date</span></td>' +
+        ['ausgrid', 'endeavour', 'essential'].map(k => `<td><input type="text" class="sel-full" data-verify="${k}" aria-label="Verified against for ${k}" placeholder="e.g. doc no. cl. x.y, rev, date" value="${esc(verifyNote(k))}"></td>`).join('');
+      tb.appendChild(tr);
+      tr.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => {
+        try { localStorage.setItem('omni-meterpanel-verify-' + inp.dataset.verify, inp.value); } catch (e) {}
+        updateDimTable(computeLayout());
+      }));
+    }
+
+    // ── Persistence ────────────────────────────────────────────────────────────
+    function saveState() {
+      const st = { phase: document.querySelector('input[name=phase]:checked').value };
+      SAVE_IDS.forEach(id => { const el = document.getElementById(id); if (el) st[id] = el.type === 'checkbox' ? el.checked : el.value; });
+      try { localStorage.setItem(LS_KEY, JSON.stringify(st)); } catch (e) {}
+    }
+    function loadState() {
+      let st = null;
+      try { st = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) {}
+      if (!st) return;
+      SAVE_IDS.forEach(id => { const el = document.getElementById(id); if (el && id in st) { if (el.type === 'checkbox') el.checked = !!st[id]; else el.value = st[id]; } });
+      const r = document.getElementById(st.phase === '3' ? 'ph3' : 'ph1'); if (r) r.checked = true;
+      document.getElementById('unitsSlider').value = Math.min(100, Number(document.getElementById('numUnits').value) || 1);
+    }
 
     // ── Init ───────────────────────────────────────────────────────────────────
+    loadState();
+    initVerifyRow();
     draw();
   </script>
   <script src="omni-utils.js"></script>

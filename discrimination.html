@@ -6,14 +6,21 @@
   <title>Discrimination Check - OMNI</title>
   <link rel="stylesheet" href="style.css" />
   <style>
+    .hint { font-size:0.8em; color:var(--text-secondary); }
+    .rm-btn { float:right; background:none; border:1px solid var(--border-light); color:var(--text-secondary); border-radius:4px; cursor:pointer; font-size:1em; line-height:1; padding:2px 8px; }
+    .table-scroll { max-width:100%; overflow-x:auto; }
+    .tcc-wrap { max-width:100%; overflow:hidden; color:var(--text-primary, inherit); }
+    .tcc-svg { width:100%; height:auto; display:block; }
+    #selTable input, #selTable select { width:100%; min-width:70px; box-sizing:border-box; }
     .fail-box { background: var(--bg-fail); border-left: 4px solid #dc2626; padding: 16px; margin: 16px 0; font-size: 1em; color: var(--text-fail); }
         .pair-card { border: 2px solid var(--border-light); padding: 20px; margin-bottom: 16px; border-radius: 4px; }
         .pair-card h3 { color: var(--accent); margin-top: 0; }
         .cascade-visual { display: flex; align-items: center; gap: 8px; margin: 16px 0; flex-wrap: wrap; }
         .cascade-block { background: var(--accent); color: white; padding: 12px 20px; border-radius: 4px; text-align: center; min-width: 120px; }
         .cascade-arrow { font-size: 1.5em; color: var(--accent); }
+        @media (max-width: 600px) { .ref-table { display: block; overflow-x: auto; } }
         @media print {
-          .top-tabs, .calc-button { display: none !important; }
+          .top-tabs, .calc-button, .btn-export, .rm-btn { display: none !important; }
         }
   </style>
 </head>
@@ -22,97 +29,28 @@
 
   <div class="main-content">
     <h1>Discrimination (Selectivity) Check</h1>
-    <p>Check basic discrimination between upstream and downstream protective devices per <strong>AS/NZS 3000:2018 <a href="as3000viewer.html#cl-2.5.5" target="_blank">cl. 2.5.5</a></strong>. Flags potential non-coordination without full manufacturer software.</p>
+    <p>Check discrimination between series protective devices per <strong>AS/NZS 3000:2018 <a href="as3000viewer.html#cl-2.5.5" target="_blank">cl. 2.5.5</a></strong>. Builds generic time-current bands (AS/NZS 60898.1 MCBs, AS/NZS IEC 60947-2 MCCBs, AS 60269 gG fuses), compares them up to the fault level at each node, and checks fuse I&sup2;t and breaking capacity. Generic bands are not a substitute for manufacturer selectivity tables.</p>
 
     <div class="calc-section">
-      <h2>Protection Pair</h2>
+      <h2>Protection Chain</h2>
       <div class="info-box">
-        <strong>AS/NZS 3000 <a href="as3000viewer.html#cl-2.5.5.2" target="_blank">cl. 2.5.5.2</a>:</strong> Where discrimination is required, the characteristics of the protective devices shall be coordinated so that only the device closest to the fault operates. Full discrimination requires comparison of time-current curves.
+        <strong>AS/NZS 3000 <a href="as3000viewer.html#cl-2.5.5.2" target="_blank">cl. 2.5.5.2</a>:</strong> Where discrimination is required, the characteristics of the protective devices shall be coordinated so that only the device closest to the fault operates. Level 1 is the most upstream device (main); each following level is fed from the one above it. Enter the prospective fault current at each device's location.
       </div>
-
-      <div class="pair-card">
-        <h3>Upstream Device (Source Side)</h3>
-        <div class="input-row three">
-          <div class="input-group">
-            <label for="upType">Device Type</label>
-            <select id="upType">
-              <option value="mccb">MCCB</option>
-              <option value="mcb_b">MCB Type B</option>
-              <option value="mcb_c">MCB Type C</option>
-              <option value="mcb_d">MCB Type D</option>
-              <option value="hrc">HRC Fuse (BS 88)</option>
-              <option value="nh_fuse">NH Fuse</option>
-            </select>
-          </div>
-          <div class="input-group">
-            <label for="upRating">Rating (A)</label>
-            <input type="number" id="upRating" value="250" min="1" />
-          </div>
-          <div class="input-group">
-            <label for="upSetting">Trip Setting / Ir (&times;In)</label>
-            <input type="number" id="upSetting" value="1.0" min="0.4" max="1.0" step="0.05" />
-            <span style="font-size:0.8em;color:var(--text-secondary)">MCBs: 1.0; MCCBs: adjustable 0.4&ndash;1.0</span>
-          </div>
-        </div>
-        <div class="input-row">
-          <div class="input-group">
-            <label for="upInstant">Instantaneous Setting (&times;In)</label>
-            <input type="number" id="upInstant" value="10" min="1" max="50" step="0.5" />
-            <span style="font-size:0.8em;color:var(--text-secondary)">MCB-B: 3&ndash;5, MCB-C: 5&ndash;10, MCB-D: 10&ndash;20, MCCB: adjustable</span>
-          </div>
-          <div class="input-group">
-            <label for="upKA">Breaking Capacity (kA)</label>
-            <input type="number" id="upKA" value="36" min="1" />
-          </div>
-        </div>
-      </div>
-
-      <div class="cascade-visual">
-        <div class="cascade-block" id="upBlock">Upstream<br><span id="upLabel">MCCB 250A</span></div>
-        <div class="cascade-arrow">&#8594;</div>
-        <div class="cascade-block" style="background:#555;" id="cableBlock">Cable</div>
-        <div class="cascade-arrow">&#8594;</div>
-        <div class="cascade-block" style="background:#2e7d32;" id="dnBlock">Downstream<br><span id="dnLabel">MCB-C 32A</span></div>
-      </div>
-
-      <div class="pair-card">
-        <h3>Downstream Device (Load Side)</h3>
-        <div class="input-row three">
-          <div class="input-group">
-            <label for="dnType">Device Type</label>
-            <select id="dnType">
-              <option value="mcb_b">MCB Type B</option>
-              <option value="mcb_c" selected>MCB Type C</option>
-              <option value="mcb_d">MCB Type D</option>
-              <option value="mccb">MCCB</option>
-              <option value="hrc">HRC Fuse (BS 88)</option>
-            </select>
-          </div>
-          <div class="input-group">
-            <label for="dnRating">Rating (A)</label>
-            <input type="number" id="dnRating" value="32" min="1" />
-          </div>
-          <div class="input-group">
-            <label for="dnInstant">Instantaneous Setting (&times;In)</label>
-            <input type="number" id="dnInstant" value="10" min="1" max="50" step="0.5" />
-          </div>
-        </div>
-      </div>
-
       <div class="input-row">
         <div class="input-group">
-          <label for="faultLevel">Prospective Fault Current at Downstream Device (kA)</label>
-          <input type="number" id="faultLevel" value="10" min="0.1" step="0.1" />
-          <span style="font-size:0.8em;color:var(--text-secondary)">Use the Fault Level Calculator to determine this value</span>
-        </div>
-        <div class="input-group">
-          <label>&nbsp;</label>
-          <a href="faultlevel.html" style="color:var(--accent); font-size:0.95em;">&#8594; Open Fault Level Calculator</a>
+          <label for="projName">Project / Board reference (for report)</label>
+          <input type="text" id="projName" placeholder="e.g. MSB-1 to DB-G1" />
         </div>
       </div>
 
+      <div id="chain"></div>
+      <button class="btn-export" type="button" onclick="addLevel()" style="margin-bottom:12px">+ Add downstream level</button>
+
+      <div class="cascade-visual" id="cascadeVisual"></div>
+
       <button class="calc-button" onclick="checkDiscrimination()">Check Discrimination</button>
-      <button class="btn-export" onclick="exportDiscResult()">Export Discrimination Result as CSV</button>
+      <button class="btn-export" onclick="exportDiscResult()">Export Full Report (CSV)</button>
+      <button class="btn-export" onclick="printReport()">Print / Save PDF</button>
     </div>
 
     <div id="resultSection" style="display:none;">
@@ -122,129 +60,434 @@
       </div>
 
       <div class="calc-section">
-        <h2>General Discrimination Rules of Thumb</h2>
-        <table class="ref-table">
-          <thead><tr><th>Combination</th><th>Rule for Full Discrimination</th><th>Notes</th></tr></thead>
-          <tbody>
-            <tr><td>MCB upstream / MCB downstream</td><td>Upstream &#8805; 1.6&times; downstream rating AND different curve type preferred</td><td>Difficult to achieve full discrimination with same curve type</td></tr>
-            <tr><td>MCCB upstream / MCB downstream</td><td>MCCB instantaneous > MCB instantaneous trip current</td><td>Best with adjustable MCCB short-time delay (STD)</td></tr>
-            <tr><td>Fuse upstream / MCB downstream</td><td>Fuse I&sup2;t let-through > MCB total I&sup2;t at fault level</td><td>Generally good discrimination with HRC fuses</td></tr>
-            <tr><td>MCCB upstream / MCCB downstream</td><td>Upstream Ir > downstream Ir; upstream STD > downstream</td><td>Use zone-selective interlocking (ZSI) where available</td></tr>
-            <tr><td>Fuse / Fuse (same type)</td><td>Upstream &#8805; 1.6&times; downstream rating</td><td>Excellent inherent discrimination</td></tr>
-          </tbody>
-        </table>
-        <div class="warn-box">
-          <strong>Limitation:</strong> This tool provides a simplified rule-of-thumb assessment. Full discrimination verification requires comparison of manufacturer time-current curves and I&sup2;t let-through energy data. Consult device manufacturer coordination tables for confirmed discrimination limits.
-        </div>
+        <h2>Time-Current Curves</h2>
+        <div id="tccWrap" class="tcc-wrap"></div>
+        <p style="font-size:0.85em;color:var(--text-secondary)">Shaded bands span the minimum (non-trip / pre-arcing) to maximum (total clearing) time of each device. Dashed vertical lines mark the prospective fault at each node; the red marker shows the band-crossing (time-based selectivity limit). Below ~10 ms curves are not meaningful &mdash; fuse selectivity there is judged on I&sup2;t.</p>
+      </div>
+    </div>
+
+    <div class="calc-section">
+      <h2>Manufacturer Selectivity Table (user-entered)</h2>
+      <div class="info-box">No manufacturer data is built in &mdash; published selectivity tables are brand- and frame-specific and change between catalogue editions. Enter limits from the manufacturer's current coordination tables (e.g. Schneider, ABB, Hager, NHP/Terasaki). A matching entry overrides the generic band result for that pair. Entries are stored in this browser only; use Export/Import to share.</div>
+      <div class="table-scroll">
+      <table class="ref-table" id="selTable">
+        <thead><tr><th>Source / brand</th><th>Upstream type</th><th>Up In (A)</th><th>Downstream type</th><th>Dn In (A)</th><th>Limit Is (kA)</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      </div>
+      <button class="btn-export" type="button" onclick="addSelRow()">+ Add entry</button>
+      <button class="btn-export" type="button" onclick="exportSelTable()">Export table (JSON)</button>
+      <label class="btn-export" style="cursor:pointer">Import table (JSON)<input type="file" accept=".json,application/json" id="selImport" style="display:none" /></label>
+    </div>
+
+    <div class="calc-section">
+      <h2>General Discrimination Rules of Thumb</h2>
+      <table class="ref-table">
+        <thead><tr><th>Combination</th><th>Rule for Full Discrimination</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>MCB upstream / MCB downstream</td><td>Upstream &#8805; 2&times; downstream rating AND higher magnetic band; selective only below the upstream magnetic threshold</td><td>Same-curve MCB pairs rarely give full discrimination</td></tr>
+          <tr><td>MCCB upstream / MCB downstream</td><td>MCCB instantaneous (&minus;tolerance) > fault level, or STD with Ii off/high</td><td>Best with electronic MCCB short-time delay (STD)</td></tr>
+          <tr><td>Fuse upstream / MCB downstream</td><td>Upstream fuse pre-arcing I&sup2;t &gt; MCB total let-through I&sup2;t at the fault level</td><td>Check MCB energy class / manufacturer I&sup2;t data</td></tr>
+          <tr><td>MCCB upstream / MCCB downstream</td><td>Upstream Ir > downstream Ir; upstream tsd one step above downstream</td><td>Use zone-selective interlocking (ZSI) where available</td></tr>
+          <tr><td>gG fuse / gG fuse</td><td>Upstream &#8805; 1.6&times; downstream rating (AS 60269.1)</td><td>Pre-arc I&sup2;t (up) &gt; total I&sup2;t (dn)</td></tr>
+        </tbody>
+      </table>
+      <div class="warn-box">
+        <strong>Limitation:</strong> Bands are generic, derived from standard time/current gates and typical tolerances, not a specific product. Confirm discrimination with manufacturer time-current curves, I&sup2;t data and selectivity tables before issuing design documentation.
       </div>
     </div>
   </div>
 
   <script>
+    const TYPES = {
+      mcb_b: 'MCB Type B', mcb_c: 'MCB Type C', mcb_d: 'MCB Type D',
+      mccb: 'MCCB thermal-magnetic', mccb_e: 'MCCB/ACB electronic', hrc: 'HRC gG fuse (BS 88)', nh_fuse: 'NH gG fuse'
+    };
+    const SHORT = { mcb_b: 'MCB-B', mcb_c: 'MCB-C', mcb_d: 'MCB-D', mccb: 'MCCB', mccb_e: 'MCCB-E', hrc: 'HRC', nh_fuse: 'NH' };
+    const MCB_MAG = { mcb_b: [3, 5], mcb_c: [5, 10], mcb_d: [10, 20] }; // AS/NZS 60898.1 Table 7
+    const COLORS = ['#1d4ed8', '#16a34a', '#d97706', '#9333ea', '#dc2626', '#0891b2'];
+    const isFuse = t => t === 'hrc' || t === 'nh_fuse';
+    const isMCB = t => t.startsWith('mcb_');
+    const LS_KEY = 'omni-discrimination-v2', LS_SEL = 'omni-selectivity-table';
+
+    const DEFAULTS = [
+      { type: 'mccb_e', In: 250, ir: 1.0, tr: 10, isd: 6, tsd: 0.2, i2t: false, ii: 0, zsi: false, icu: 36, backup: 0, fault: 15 },
+      { type: 'mcb_c', In: 32, ir: 1.0, im: 10, icu: 10, backup: 25, fault: 10, dnI2t: '' }
+    ];
+    let chainData = [];
+
+    function field(i, key, label, val, attrs, help) {
+      return `<div class="input-group" data-k="${key}"><label for="d${i}_${key}">${label}</label><input type="number" id="d${i}_${key}" value="${val ?? ''}" ${attrs || ''} />${help ? `<span class="hint">${help}</span>` : ''}</div>`;
+    }
+    function renderChain() {
+      const host = document.getElementById('chain');
+      host.innerHTML = chainData.map((d, i) => {
+        const opts = Object.keys(TYPES).map(t => `<option value="${t}" ${t === d.type ? 'selected' : ''}>${TYPES[t]}</option>`).join('');
+        return `<div class="pair-card" data-i="${i}" style="border-left:6px solid ${COLORS[i % COLORS.length]}">
+          <h3>Level ${i + 1} ${i === 0 ? '(upstream / main)' : i === chainData.length - 1 ? '(downstream / final)' : '(submain)'}
+            ${chainData.length > 2 ? `<button type="button" class="rm-btn" onclick="removeLevel(${i})" aria-label="Remove level">&times;</button>` : ''}</h3>
+          <div class="input-row three">
+            <div class="input-group"><label for="d${i}_type">Device Type</label><select id="d${i}_type">${opts}</select></div>
+            ${field(i, 'In', 'Rating / frame In (A)', d.In, 'min="1"')}
+            ${field(i, 'fault', 'Prospective fault at this device (kA)', d.fault, 'min="0.1" step="0.1"')}
+          </div>
+          <div class="input-row three">
+            ${field(i, 'ir', 'Long-time Ir (&times;In)', d.ir ?? 1, 'min="0.4" max="1" step="0.05"', 'Adjustable 0.4&ndash;1.0')}
+            ${field(i, 'tr', 'tr at 6&times;Ir (s)', d.tr ?? 10, 'min="0.5" max="30" step="0.5"', 'Long-time delay band')}
+            ${field(i, 'im', 'Magnetic Im (&times;In)', d.im ?? 10, 'min="1" max="50" step="0.5"', 'Tolerance &plusmn;20% (IEC 60947-2 8.3.3.1.2)')}
+            ${field(i, 'isd', 'Short-time Isd (&times;Ir)', d.isd ?? 6, 'min="1.5" max="12" step="0.5"', 'Tolerance &plusmn;10%')}
+            ${field(i, 'tsd', 'Short-time delay tsd (s)', d.tsd ?? 0.2, 'min="0" max="1" step="0.05"', '0 = STD off')}
+            ${field(i, 'ii', 'Instantaneous Ii (&times;In)', d.ii ?? 0, 'min="0" max="20" step="0.5"', '0 = OFF (check Icw)')}
+            <div class="input-group" data-k="i2t"><label><input type="checkbox" id="d${i}_i2t" ${d.i2t ? 'checked' : ''}/> STD I&sup2;t = ON</label>
+              <label><input type="checkbox" id="d${i}_zsi" ${d.zsi ? 'checked' : ''}/> ZSI enabled</label></div>
+            ${field(i, 'preI2t', 'Pre-arcing I&sup2;t (A&sup2;s)', d.preI2t, 'min="0" placeholder="auto (generic)"', 'Blank = generic estimate; enter mfr value')}
+            ${field(i, 'dnI2t', 'Total let-through I&sup2;t at fault (A&sup2;s)', d.dnI2t, 'min="0" placeholder="auto (generic)"', 'Used when the device above is a fuse')}
+          </div>
+          <div class="input-row">
+            ${field(i, 'icu', 'Breaking capacity Icu / Icn (kA)', d.icu, 'min="0.1" step="0.5"')}
+            ${field(i, 'backup', 'Cascade (backup) rating with device above (kA)', d.backup || '', 'min="0" step="0.5" placeholder="none"', 'From mfr cascading table; 0/blank = none')}
+          </div>
+        </div>`;
+      }).join('');
+      chainData.forEach((d, i) => {
+        const sel = document.getElementById(`d${i}_type`);
+        sel.addEventListener('change', () => { readChain(); applyTypeDefaults(i); renderChain(); });
+      });
+      host.querySelectorAll('input,select').forEach(el => el.addEventListener('change', () => { readChain(); saveState(); updateVisual(); }));
+      updateFieldVisibility();
+      updateVisual();
+    }
+    function applyTypeDefaults(i) {
+      const d = chainData[i];
+      if (isMCB(d.type)) { d.ir = 1; d.im = MCB_MAG[d.type][1]; }
+      if (d.type === 'mccb') { d.im = d.im || 10; }
+    }
+    function updateFieldVisibility() {
+      const show = {
+        mcb: ['dnI2t'], mccb: ['ir', 'im', 'dnI2t'], mccb_e: ['ir', 'tr', 'isd', 'tsd', 'ii', 'i2t', 'dnI2t'], fuse: ['preI2t', 'dnI2t']
+      };
+      chainData.forEach((d, i) => {
+        const cat = isMCB(d.type) ? 'mcb' : isFuse(d.type) ? 'fuse' : d.type;
+        document.querySelectorAll(`.pair-card[data-i="${i}"] [data-k]`).forEach(g => {
+          const k = g.dataset.k;
+          if (['In', 'fault', 'icu', 'backup'].includes(k)) return;
+          let vis = show[cat].includes(k);
+          if (k === 'dnI2t' && (i === 0 || !isFuse(chainData[i - 1].type))) vis = false;
+          if (k === 'preI2t' && i === chainData.length - 1) vis = false;
+          if (k === 'backup' && i === 0) vis = false;
+          g.style.display = vis ? '' : 'none';
+        });
+        const b = document.querySelector(`.pair-card[data-i="${i}"] [data-k="backup"]`); if (b) b.style.display = i === 0 ? 'none' : '';
+      });
+    }
+    function readChain() {
+      chainData = chainData.map((d, i) => {
+        const g = k => { const el = document.getElementById(`d${i}_${k}`); return el ? el.value : d[k]; };
+        const n = k => { const v = g(k); return v === '' || v == null ? '' : parseFloat(v); };
+        return {
+          type: g('type'), In: n('In'), fault: n('fault'), ir: n('ir'), tr: n('tr'), im: n('im'), isd: n('isd'), tsd: n('tsd'), ii: n('ii'),
+          i2t: document.getElementById(`d${i}_i2t`)?.checked || false, zsi: document.getElementById(`d${i}_zsi`)?.checked || false,
+          preI2t: n('preI2t'), dnI2t: n('dnI2t'), icu: n('icu'), backup: n('backup')
+        };
+      });
+    }
+    function addLevel() {
+      readChain();
+      const last = chainData[chainData.length - 1];
+      chainData.push({ type: 'mcb_c', In: Math.max(6, Math.round((last.In || 32) / 2)), ir: 1, im: 10, icu: 6, backup: 0, fault: Math.max(1, ((last.fault || 6) * 0.6)).toFixed(1) * 1, dnI2t: '' });
+      renderChain(); saveState();
+    }
+    function removeLevel(i) { readChain(); chainData.splice(i, 1); renderChain(); saveState(); }
+    function devLabel(d) { return `${SHORT[d.type] || d.type} ${d.In}A`; }
     function updateVisual() {
-      document.getElementById('upLabel').textContent = document.getElementById('upType').value.toUpperCase() + ' ' + document.getElementById('upRating').value + 'A';
-      document.getElementById('dnLabel').textContent = document.getElementById('dnType').value.toUpperCase() + ' ' + document.getElementById('dnRating').value + 'A';
+      const v = document.getElementById('cascadeVisual');
+      v.innerHTML = chainData.map((d, i) => `<div class="cascade-block" style="background:${COLORS[i % COLORS.length]}">L${i + 1}<br><span>${devLabel(d)}</span></div>`).join('<div class="cascade-arrow">&#8594;</div>');
     }
-    document.querySelectorAll('#upType,#upRating,#dnType,#dnRating').forEach(el => el.addEventListener('change', updateVisual));
-
-    function getInstantTrip(type, rating, setting) {
-      const In = parseFloat(rating);
-      const mult = parseFloat(setting);
-      if (type === 'mcb_b') return { low: 3 * In, high: 5 * In };
-      if (type === 'mcb_c') return { low: 5 * In, high: 10 * In };
-      if (type === 'mcb_d') return { low: 10 * In, high: 20 * In };
-      if (type === 'mccb') return { low: mult * In, high: mult * In * 1.2 };
-      if (type === 'hrc' || type === 'nh_fuse') return { low: 3 * In, high: 6 * In };
-      return { low: mult * In, high: mult * In };
+    function saveState() {
+      try { localStorage.setItem(LS_KEY, JSON.stringify({ chain: chainData, proj: document.getElementById('projName').value })); } catch (e) { }
     }
 
-
-    function exportDiscResult() {
-      var rc = document.getElementById('resultContent');
-      if (!rc || rc.innerHTML.trim() === '') { OmniToast.show('Calculate first', 'warn'); return; }
-      OmniExport.toCSV(['Parameter','Value'],[
-        ['Result', rc.innerText.substring(0, 200)]
-      ], 'discrimination-check');
+    // ── Device time-current model ─────────────────────────────
+    // Returns {Ir, tmin(I), tmax(I)}; Infinity = no operation.
+    function deviceModel(d) {
+      const In = d.In;
+      if (isMCB(d.type)) {
+        // AS/NZS 60898.1 Table 7: 1.13In no trip <1h; 1.45In trip <1h; 2.55In 1-60s (In<=32) / 1-120s (In>32)
+        const [mlo, mhi] = MCB_MAG[d.type];
+        const K2 = In <= 32 ? 139 : 278;
+        return {
+          Ir: In,
+          tmin: I => I >= mlo * In ? 0.004 : I <= 1.13 * In ? Infinity : 4.09 / ((I / (1.13 * In)) ** 2 - 1),
+          tmax: I => I >= mhi * In ? 0.01 : I <= 1.4 * In ? Infinity : Math.max(0.1, K2 / ((I / (1.4 * In)) ** 2 - 1)),
+          inst: [mlo * In, mhi * In]
+        };
+      }
+      if (d.type === 'mccb') {
+        const Ir = In * clamp(d.ir, 0.4, 1), Im = In * d.im;
+        return {
+          Ir,
+          tmin: I => I >= 0.8 * Im ? 0.01 : I <= 1.05 * Ir ? Infinity : 4.09 * 1.13 ** 2 / ((I / Ir) ** 2 - 1.05 ** 2),
+          tmax: I => I >= 1.2 * Im ? 0.03 : I <= 1.3 * Ir ? Infinity : Math.max(0.1, 278 * 1.3 ** 2 / ((I / Ir) ** 2 - 1.3 ** 2)),
+          inst: [0.8 * Im, 1.2 * Im]
+        };
+      }
+      if (d.type === 'mccb_e') {
+        const Ir = In * clamp(d.ir, 0.4, 1), tr = d.tr || 10;
+        const Isd = Ir * d.isd, Ii = d.ii > 0 ? In * d.ii : Infinity, tsd = d.tsd || 0;
+        const st = I => (d.i2t && I < 10 * Ir) ? tsd * (10 * Ir / I) ** 2 : tsd;
+        return {
+          Ir, Isd, Ii, tsd,
+          tmin: I => {
+            if (I >= 0.9 * Ii) return 0.01;
+            if (I >= 1.1 * Isd || (I >= 0.9 * Isd)) return tsd > 0 ? Math.max(0.01, st(I) * 0.8) : 0.02;
+            if (I <= 1.05 * Ir) return Infinity;
+            return 0.8 * tr * 36 / (I / Ir) ** 2;
+          },
+          tmax: I => {
+            if (I >= 1.1 * Ii) return 0.05;
+            if (I >= 1.1 * Isd) return tsd > 0 ? st(I) * 1.2 + 0.05 : 0.05;
+            if (I <= 1.2 * Ir) return Infinity;
+            return 1.2 * tr * 36 / (I / Ir) ** 2;
+          },
+          inst: [0.9 * Ii, 1.1 * Ii]
+        };
+      }
+      // gG fuse, power-law fit through AS 60269.1 / IEC 60269-1 Table 3 gates (Inf 1.25In, If 1.6In):
+      // pre-arc min: 2.9In @10s, 8.2In @0.1s ; total max: 5.8In @5s, 14.5In @0.1s (In ~ 63-160 A gate ratios)
+      return {
+        Ir: In,
+        tmin: I => I <= 1.25 * In ? Infinity : Math.max(0.0005, 10 * (2.9 * In / I) ** 4.43),
+        tmax: I => I <= 1.6 * In ? Infinity : Math.max(0.004, 5 * (5.8 * In / I) ** 4.27),
+        inst: null
+      };
     }
+    function clamp(v, a, b) { return Math.min(Math.max(v, a), b); }
+    // Generic gG pre-arcing I2t ~ (I at 10 ms on min curve)^2 x 0.01 = ~1.9 In^2 ; total ~3x at 400 V (indicative)
+    const fusePreI2t = In => 1.9 * In * In;
+    function totalI2t(d, IfA) {
+      if (d.dnI2t) return { v: d.dnI2t, src: 'user' };
+      if (isFuse(d.type)) return { v: 3 * fusePreI2t(d.In), src: 'generic gG (3&times; pre-arc)' };
+      if (isMCB(d.type)) {
+        // Indicative only: AS/NZS 60898.1 Annex ZA energy class 3 order of magnitude, scaled with fault current
+        const perkA = d.type === 'mcb_b' ? (d.In <= 16 ? 3500 : 4200) : (d.In <= 16 ? 4000 : 5000);
+        return { v: perkA * IfA / 1000 * (d.type === 'mcb_d' ? 1.2 : 1), src: 'indicative class 3 MCB' };
+      }
+      return { v: IfA * IfA * 0.02, src: 'If&sup2; &times; 20 ms (non-limiting)' };
+    }
+
+    function lookupSel(up, dn) {
+      const t = loadSel();
+      return t.find(r => r.upType === up.type && +r.upIn === +up.In && r.dnType === dn.type && +r.dnIn === +dn.In && +r.limit > 0);
+    }
+
+    // ── Pair assessment ────────────────────────────────────────
+    function assessPair(up, dn, idx) {
+      const mu = deviceModel(up), md = deviceModel(dn);
+      const IfA = dn.fault * 1000;
+      const notes = [];
+      // scan from just above downstream pickup to fault level for band overlap
+      let limit = null; const I0 = md.Ir * 1.05;
+      for (let k = 0; k <= 400; k++) {
+        const I = I0 * Math.pow(IfA / I0, k / 400);
+        const tu = mu.tmin(I); if (isFinite(tu) && tu <= md.tmax(I)) { limit = I; break; }
+      }
+      let selective = limit === null, method = 'time-current bands';
+      let limitA = limit === null ? IfA : limit;
+      const ratio = mu.Ir / md.Ir;
+      // overload region
+      if (ratio < 1.6) notes.push(`&#10005; Ir ratio ${ratio.toFixed(2)}:1 (&lt;1.6:1) &mdash; overload bands likely overlap.`);
+      else if (ratio < 2 && isMCB(up.type) && isMCB(dn.type)) notes.push(`&#9888; Ir ratio ${ratio.toFixed(2)}:1 &mdash; MCB/MCB pairs generally need &#8805;2:1; treat as marginal.`);
+      else notes.push(`&#10003; Ir ratio ${ratio.toFixed(2)}:1.`);
+      if (isMCB(up.type) && isMCB(dn.type) && ratio < 2 && selective) { selective = false; notes.push(`&#10005; Marginal MCB/MCB ratio counted as NOT selective (conservative).`); }
+
+      // fuse upstream: I2t criterion governs in current-limiting region (AS 60269.1)
+      if (isFuse(up.type)) {
+        const pre = up.preI2t ? { v: up.preI2t, src: 'user' } : { v: fusePreI2t(up.In), src: 'generic gG' };
+        const tot = totalI2t(dn, IfA);
+        const ok = pre.v > tot.v;
+        notes.push(`${ok ? '&#10003;' : '&#10005;'} I&sup2;t check: upstream pre-arcing ${fmt(pre.v)} A&sup2;s (${pre.src}) ${ok ? '&gt;' : '&le;'} downstream total ${fmt(tot.v)} A&sup2;s (${tot.src}) at ${dn.fault} kA.`);
+        const bandOkBelowFast = limit === null || mu.tmin(limit) < 0.01;
+        selective = ok && bandOkBelowFast; method = 'bands + I&sup2;t';
+        if (selective) limitA = IfA;
+        if (isFuse(dn.type)) notes.push(`&#8505; gG/gG: rating ratio ${(up.In / dn.In).toFixed(2)}:1 ${up.In / dn.In >= 1.6 ? '&#8805;' : '&lt;'} 1.6:1 (AS 60269.1 selectivity ratio).`);
+      }
+      // electronic upstream: STD / ZSI
+      if (up.type === 'mccb_e') {
+        if (up.tsd > 0) notes.push(`&#8505; Upstream STD: Isd = ${fmt(mu.Isd)} A (&plusmn;10%), tsd = ${up.tsd} s${up.i2t ? ' (I&sup2;t ON)' : ''}; downstream max clearing at fault &asymp; ${(md.tmax(IfA) * 1000).toFixed(0)} ms.`);
+        if (isFinite(mu.Ii)) notes.push(`&#8505; Upstream instantaneous Ii = ${fmt(mu.Ii)} A (&minus;10% = ${fmt(mu.inst[0])} A)${mu.inst[0] > IfA ? ' &mdash; above fault level, will not operate' : ' &mdash; at/below fault level, limits selectivity'}.`);
+        else notes.push(`&#9888; Instantaneous OFF: confirm upstream short-time withstand Icw &#8805; ${dn.fault} kA for ${up.tsd} s (AS/NZS IEC 60947-2).`);
+        if (up.zsi) notes.push(dn.type === 'mccb_e' && dn.zsi ? `&#10003; ZSI: downstream device sends restraint, upstream holds tsd for downstream faults and trips fast (&asymp;50 ms) for faults in its own zone.` : `&#9888; ZSI enabled upstream but downstream device cannot send a restraint signal &mdash; upstream treats downstream faults as in-zone and trips fast. Selectivity is lost unless ZSI is disabled.`);
+        if (up.zsi && !(dn.type === 'mccb_e' && dn.zsi)) { selective = false; limitA = Math.min(limitA, mu.Isd * 0.9); }
+        if (dn.type === 'mccb_e' && up.tsd > 0 && dn.tsd > 0 && up.tsd - dn.tsd < 0.1) notes.push(`&#9888; tsd step ${(up.tsd - dn.tsd).toFixed(2)} s &lt; 0.1 s between levels &mdash; increase upstream tsd one band.`);
+      }
+      // manufacturer table override
+      const tab = lookupSel(up, dn);
+      if (tab) {
+        selective = dn.fault <= +tab.limit; limitA = Math.min(+tab.limit * 1000, IfA); method = 'manufacturer table';
+        notes.push(`&#10003; Manufacturer table (${escapeHtml(tab.src || 'user')}): selectivity limit ${tab.limit} kA &mdash; ${selective ? 'total selectivity at this fault level' : 'partial selectivity only'}. Overrides generic bands.`);
+      } else {
+        notes.push(limit === null ? `&#10003; Bands do not overlap up to ${dn.fault} kA.` : `${selective ? '&#8505;' : '&#10005;'} Bands cross at &asymp; ${fmt(limit)} A (${(limit / 1000).toFixed(2)} kA)${selective ? ' (in current-limiting region; I&sup2;t governs)' : ' &mdash; partial selectivity up to this current'}.`);
+      }
+      // downstream breaking capacity / cascading
+      let bcOK = true;
+      if (dn.icu >= dn.fault) notes.push(`&#10003; Downstream Icu ${dn.icu} kA &#8805; ${dn.fault} kA.`);
+      else if (dn.backup && dn.backup >= dn.fault && up.icu >= dn.fault) notes.push(`&#9888; Downstream Icu ${dn.icu} kA &lt; ${dn.fault} kA, but cascade (backup) rating ${dn.backup} kA with upstream device is adequate (back-up protection, AS/NZS IEC 60947-2 Annex A). Both devices may trip above ${dn.icu} kA (selectivity lost).`);
+      else { bcOK = false; notes.push(`&#10005; CRITICAL: downstream breaking capacity ${dn.icu} kA &lt; ${dn.fault} kA and no adequate cascade rating.`); }
+      if (selective && dn.backup && dn.icu < dn.fault) { selective = false; limitA = Math.min(limitA, dn.icu * 1000); }
+      return { up, dn, idx, selective, bcOK, limitA, method, notes, mu, md, crossing: limit };
+    }
+    function fmt(v) { return v >= 1e4 ? Math.round(v).toLocaleString('en-AU') : (+v.toPrecision(3)).toLocaleString('en-AU'); }
+    function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+    let lastResult = null;
     function checkDiscrimination() {
-      const upType = document.getElementById('upType').value;
-      const upRating = parseFloat(document.getElementById('upRating').value);
-      const upSetting = parseFloat(document.getElementById('upSetting').value);
-      const upInstant = parseFloat(document.getElementById('upInstant').value);
-      const upKA = parseFloat(document.getElementById('upKA').value);
-      const dnType = document.getElementById('dnType').value;
-      const dnRating = parseFloat(document.getElementById('dnRating').value);
-      const dnInstant = parseFloat(document.getElementById('dnInstant').value);
-      const faultLevel = parseFloat(document.getElementById('faultLevel').value);
+      readChain(); saveState();
+      const errs = [];
+      chainData.forEach((d, i) => {
+        ['In', 'fault', 'icu'].forEach(k => { if (!(d[k] > 0)) errs.push(`Level ${i + 1}: ${k} must be a positive number`); });
+        if (d.type === 'mccb' && !(d.im > 0)) errs.push(`Level ${i + 1}: Im must be positive`);
+        if (d.type === 'mccb_e' && !(d.isd > 0)) errs.push(`Level ${i + 1}: Isd must be positive`);
+        if (i > 0 && d.fault > chainData[i - 1].fault) errs.push(`Level ${i + 1}: fault level higher than at Level ${i} (impedance only reduces fault current downstream)`);
+      });
+      const out = document.getElementById('resultContent');
+      document.getElementById('resultSection').style.display = 'block';
+      if (errs.length) { out.innerHTML = `<div class="fail-box"><strong>Invalid input:</strong><ul>${errs.map(e => `<li>${e}</li>`).join('')}</ul></div>`; document.getElementById('tccWrap').innerHTML = ''; lastResult = null; return; }
+      const pairs = [];
+      for (let i = 1; i < chainData.length; i++) pairs.push(assessPair(chainData[i - 1], chainData[i], i));
+      const upBC = chainData[0].icu >= chainData[0].fault;
+      const overall = pairs.every(p => p.selective && p.bcOK) && upBC;
+      let html = `<div class="${overall ? 'pass-box' : 'fail-box'}"><strong>${overall ? '&#10003; DISCRIMINATION ACHIEVED THROUGHOUT CHAIN (generic bands)' : '&#10005; DISCRIMINATION NOT FULLY ACHIEVED'}</strong> &mdash; ${chainData.map(devLabel).join(' &#8594; ')}</div>`;
+      if (!upBC) html += `<div class="fail-box">&#10005; CRITICAL: Level 1 breaking capacity ${chainData[0].icu} kA &lt; fault ${chainData[0].fault} kA.</div>`;
+      html += `<div class="table-scroll"><table class="ref-table"><thead><tr><th>Pair</th><th>Fault at downstream</th><th>Selectivity limit</th><th>Method</th><th>Result</th></tr></thead><tbody>`;
+      pairs.forEach(p => {
+        html += `<tr><td>L${p.idx} ${devLabel(p.up)} &#8594; L${p.idx + 1} ${devLabel(p.dn)}</td><td>${p.dn.fault} kA</td><td>${p.selective ? '&#8805; ' : ''}${(p.limitA / 1000).toFixed(2)} kA</td><td>${p.method}</td><td>${p.selective ? 'Total' : 'Partial / none'}${p.bcOK ? '' : ' &mdash; BC FAIL'}</td></tr>`;
+      });
+      html += '</tbody></table></div>';
+      pairs.forEach(p => {
+        html += `<div class="info-box"><strong>L${p.idx} &#8594; L${p.idx + 1}:</strong><ul>${p.notes.map(n => `<li>${n}</li>`).join('')}</ul></div>`;
+      });
+      if (pairs.some(p => !p.selective)) html += `<div class="warn-box">&#8505; Where full discrimination is not achievable, AS/NZS 3000 <a href="as3000viewer.html#cl-2.5.5.3" target="_blank">cl. 2.5.5.3</a> requirements for the installation type (e.g. safety services per AS/NZS 3000 Section 7) must still be met. Consider higher upstream rating, STD with Ii off, or a manufacturer-tested pair.</div>`;
+      out.innerHTML = html;
+      lastResult = { pairs, overall, upBC };
+      drawTCC(pairs);
+    }
 
-      const upTrip = getInstantTrip(upType, upRating, upInstant);
-      const dnTrip = getInstantTrip(dnType, dnRating, dnInstant);
-
-      let overloadOK = false, scOK = false;
-      let notes = [];
-
-      // 1. Overload discrimination: rating ratio
-      const ratingRatio = upRating / dnRating;
-      if (ratingRatio >= 2.0) {
-        overloadOK = true;
-        notes.push(`&#10003; Rating ratio ${ratingRatio.toFixed(1)}:1 (&#8805;2:1) &mdash; overload discrimination likely OK.`);
-      } else if (ratingRatio >= 1.6) {
-        overloadOK = true;
-        notes.push(`&#9888; Rating ratio ${ratingRatio.toFixed(1)}:1 (&#8805;1.6:1 but <2:1) &mdash; overload discrimination marginal. Verify with curves.`);
-      } else {
-        overloadOK = false;
-        notes.push(`&#10005; Rating ratio ${ratingRatio.toFixed(1)}:1 (<1.6:1) &mdash; overload discrimination unlikely.`);
-      }
-
-      // 2. Short-circuit discrimination
-      const faultA = faultLevel * 1000;
-      if (upTrip.low > dnTrip.high) {
-        scOK = true;
-        notes.push(`&#10003; Upstream instantaneous trip (${upTrip.low.toFixed(0)} A) > downstream instantaneous trip (${dnTrip.high.toFixed(0)} A) &mdash; short-circuit discrimination likely up to this level.`);
-      } else {
-        scOK = false;
-        notes.push(`&#10005; Upstream instantaneous trip (${upTrip.low.toFixed(0)} A) overlaps with downstream instantaneous trip (${dnTrip.high.toFixed(0)} A) &mdash; short-circuit discrimination NOT achieved at this fault level.`);
-      }
-
-      // Fuse combination check
-      if ((upType === 'hrc' || upType === 'nh_fuse') && (dnType === 'hrc' || dnType === 'nh_fuse')) {
-        if (ratingRatio >= 1.6) {
-          scOK = true;
-          notes.push(`&#10003; Fuse-fuse combination with &#8805;1.6:1 ratio &mdash; inherently good discrimination.`);
+    // ── TCC plot (log-log SVG) ────────────────────────────────
+    function drawTCC(pairs) {
+      const W = 640, H = 440, L = 58, R = 12, T = 12, B = 42;
+      const devs = chainData.map(deviceModel);
+      const maxF = Math.max(...chainData.map(d => d.fault)) * 1000;
+      const minI = Math.min(...devs.map(m => m.Ir));
+      const xlo = Math.pow(10, Math.floor(Math.log10(minI * 0.8))), xhi = Math.pow(10, Math.ceil(Math.log10(maxF * 1.5)));
+      const ylo = 0.001, yhi = 10000;
+      const X = I => L + (Math.log10(I) - Math.log10(xlo)) / (Math.log10(xhi) - Math.log10(xlo)) * (W - L - R);
+      const Y = t => T + (Math.log10(yhi) - Math.log10(clamp(t, ylo, yhi))) / (Math.log10(yhi) - Math.log10(ylo)) * (H - T - B);
+      let s = `<svg viewBox="0 0 ${W} ${H}" class="tcc-svg" role="img" aria-label="Time-current curves" xmlns="http://www.w3.org/2000/svg">`;
+      s += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="none" stroke="currentColor" stroke-opacity="0.5"/>`;
+      for (let e = Math.log10(xlo); e <= Math.log10(xhi); e++) {
+        for (let m = 1; m < 10; m++) {
+          const I = m * Math.pow(10, e); if (I > xhi) break;
+          s += `<line x1="${X(I)}" x2="${X(I)}" y1="${T}" y2="${H - B}" stroke="currentColor" stroke-opacity="${m === 1 ? 0.25 : 0.08}"/>`;
+          if (m === 1) s += `<text x="${X(I)}" y="${H - B + 14}" font-size="10" text-anchor="middle" fill="currentColor">${I >= 1000 ? I / 1000 + 'k' : I}</text>`;
         }
       }
-      if ((upType === 'hrc' || upType === 'nh_fuse') && dnType.startsWith('mcb')) {
-        notes.push(`&#8505; Fuse upstream / MCB downstream: Generally provides good discrimination due to fuse I&sup2;t characteristics.`);
-        scOK = true;
+      for (let e = -3; e <= 4; e++) {
+        const t = Math.pow(10, e);
+        s += `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="currentColor" stroke-opacity="0.2"/><text x="${L - 4}" y="${Y(t) + 3}" font-size="10" text-anchor="end" fill="currentColor">${t}</text>`;
       }
-
-      // MCCB with short-time delay
-      if (upType === 'mccb') {
-        notes.push(`&#8505; MCCB upstream: Consider enabling Short-Time Delay (STD) on the upstream MCCB to improve discrimination. Zone Selective Interlocking (ZSI) can further enhance selectivity.`);
-      }
-
-      // Backup protection note
-      if (!scOK && faultA > dnTrip.high) {
-        notes.push(`&#8505; If full discrimination is not achievable, backup protection (cascading) per AS/NZS 3000 <a href="as3000viewer.html#cl-2.5.5.3" target="_blank">cl. 2.5.5.3</a> may be acceptable &mdash; both devices operate for high-level faults.`);
-      }
-
-      // Breaking capacity check
-      if (faultLevel > upKA) {
-        notes.push(`&#9888; CRITICAL: Prospective fault current (${faultLevel} kA) exceeds upstream device breaking capacity (${upKA} kA). Device is NOT RATED for this fault level.`);
-      }
-
-      const overall = overloadOK && scOK;
-      let html = `<div class="${overall ? 'pass-box' : 'fail-box'}">
-        <strong>${overall ? '&#10003; DISCRIMINATION LIKELY ACHIEVED' : '&#10005; DISCRIMINATION NOT FULLY ACHIEVED'}</strong>
-        &mdash; ${upType.toUpperCase()} ${upRating}A &#8594; ${dnType.toUpperCase()} ${dnRating}A at ${faultLevel} kA prospective fault
-      </div>`;
-      html += '<div class="info-box"><ul>';
-      notes.forEach(n => { html += `<li>${n}</li>`; });
-      html += '</ul></div>';
-
-      document.getElementById('resultContent').innerHTML = html;
-      document.getElementById('resultSection').style.display = 'block';
+      s += `<text x="${(W + L) / 2}" y="${H - 6}" font-size="11" text-anchor="middle" fill="currentColor">Current (A)</text><text x="14" y="${(H - B) / 2}" font-size="11" text-anchor="middle" fill="currentColor" transform="rotate(-90 14 ${(H - B) / 2})">Time (s)</text>`;
+      devs.forEach((m, i) => {
+        const c = COLORS[i % COLORS.length], N = 240, top = [], bot = [];
+        const Iend = chainData[i].fault * 1000;
+        for (let k = 0; k <= N; k++) {
+          const I = xlo * Math.pow(Iend / xlo, k / N);
+          const a = m.tmin(I), b = m.tmax(I);
+          if (isFinite(b)) top.push(`${X(I).toFixed(1)},${Y(b).toFixed(1)}`);
+          if (isFinite(a)) bot.push(`${X(I).toFixed(1)},${Y(Math.min(a, isFinite(b) ? b : a)).toFixed(1)}`);
+        }
+        // band: min curve from its start, max curve reversed
+        const minPts = bot, maxPts = top.slice().reverse();
+        if (minPts.length && maxPts.length) s += `<polygon points="${minPts.join(' ')} ${maxPts.join(' ')}" fill="${c}" fill-opacity="0.22" stroke="${c}" stroke-width="1.5"/>`;
+        s += `<line x1="${X(Iend)}" x2="${X(Iend)}" y1="${T}" y2="${H - B}" stroke="${c}" stroke-dasharray="4 3"/>`;
+        s += `<rect x="${W - R - 150}" y="${T + 6 + i * 16}" width="10" height="10" fill="${c}"/><text x="${W - R - 135}" y="${T + 15 + i * 16}" font-size="10" fill="currentColor">L${i + 1} ${devLabel(chainData[i])} (${chainData[i].fault} kA)</text>`;
+      });
+      (pairs || []).forEach(p => { if (p.crossing && !p.selective) s += `<circle cx="${X(p.crossing)}" cy="${Y(Math.max(p.md.tmax(p.crossing), 0.001))}" r="5" fill="#dc2626"/>`; });
+      s += '</svg>';
+      document.getElementById('tccWrap').innerHTML = s;
     }
+
+    // ── User selectivity table ─────────────────────────────────
+    function loadSel() { try { return JSON.parse(localStorage.getItem(LS_SEL)) || []; } catch (e) { return []; } }
+    function saveSel(t) { try { localStorage.setItem(LS_SEL, JSON.stringify(t)); } catch (e) { } }
+    function renderSel() {
+      const t = loadSel(), opts = v => Object.keys(TYPES).map(k => `<option value="${k}" ${k === v ? 'selected' : ''}>${SHORT[k]}</option>`).join('');
+      document.querySelector('#selTable tbody').innerHTML = t.length ? t.map((r, i) => `<tr data-i="${i}">
+        <td><input type="text" data-f="src" value="${escapeHtml(r.src || '')}" placeholder="Brand / doc ref" /></td>
+        <td><select data-f="upType">${opts(r.upType)}</select></td><td><input type="number" data-f="upIn" value="${r.upIn ?? ''}" /></td>
+        <td><select data-f="dnType">${opts(r.dnType)}</select></td><td><input type="number" data-f="dnIn" value="${r.dnIn ?? ''}" /></td>
+        <td><input type="number" step="0.1" data-f="limit" value="${r.limit ?? ''}" /></td>
+        <td><button type="button" class="rm-btn" onclick="delSel(${i})" aria-label="Delete">&times;</button></td></tr>`).join('')
+        : '<tr><td colspan="7" style="color:var(--text-secondary)">No entries. Add limits from manufacturer coordination tables.</td></tr>';
+      document.querySelectorAll('#selTable tbody [data-f]').forEach(el => el.addEventListener('change', () => {
+        const tt = loadSel(), i = +el.closest('tr').dataset.i; tt[i][el.dataset.f] = el.value; saveSel(tt);
+      }));
+    }
+    function addSelRow() {
+      readChain(); const t = loadSel();
+      const up = chainData[0], dn = chainData[1] || chainData[0];
+      t.push({ src: '', upType: up.type, upIn: up.In, dnType: dn.type, dnIn: dn.In, limit: '' }); saveSel(t); renderSel();
+    }
+    function delSel(i) { const t = loadSel(); t.splice(i, 1); saveSel(t); renderSel(); }
+    function exportSelTable() {
+      const blob = new Blob([JSON.stringify(loadSel(), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'selectivity-table.json'; a.click(); URL.revokeObjectURL(a.href);
+    }
+    document.getElementById('selImport').addEventListener('change', e => {
+      const f = e.target.files[0]; if (!f) return;
+      f.text().then(txt => {
+        try {
+          const arr = JSON.parse(txt); if (!Array.isArray(arr)) throw 0;
+          const clean = arr.filter(r => r && TYPES[r.upType] && TYPES[r.dnType]).map(r => ({ src: String(r.src || ''), upType: r.upType, upIn: +r.upIn, dnType: r.dnType, dnIn: +r.dnIn, limit: +r.limit }));
+          saveSel(loadSel().concat(clean)); renderSel(); OmniToast.show(`Imported ${clean.length} entries`);
+        } catch (err) { OmniToast.show('Invalid selectivity JSON', 'warn'); }
+        e.target.value = '';
+      });
+    });
+
+    // ── Report export ──────────────────────────────────────────
+    function exportDiscResult() {
+      if (!lastResult) { checkDiscrimination(); if (!lastResult) { OmniToast.show('Fix inputs first', 'warn'); return; } }
+      const strip = h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; };
+      const rows = [['Project', document.getElementById('projName').value], ['Date', new Date().toISOString().slice(0, 10)], ['Reference', 'AS/NZS 3000:2018 cl. 2.5.5; AS/NZS 60898.1; AS/NZS IEC 60947-2; AS 60269.1'], ['', '']];
+      chainData.forEach((d, i) => {
+        const m = deviceModel(d);
+        rows.push([`L${i + 1} device`, TYPES[d.type]], [`L${i + 1} In (A)`, d.In], [`L${i + 1} Effective Ir (A)`, m.Ir.toFixed(0)], [`L${i + 1} Fault at device (kA)`, d.fault], [`L${i + 1} Icu (kA)`, d.icu]);
+        if (d.type === 'mccb') rows.push([`L${i + 1} Im (xIn)`, d.im], [`L${i + 1} Magnetic band (A)`, `${m.inst[0].toFixed(0)}-${m.inst[1].toFixed(0)}`]);
+        if (isMCB(d.type)) rows.push([`L${i + 1} Magnetic band (A)`, `${m.inst[0].toFixed(0)}-${m.inst[1].toFixed(0)}`]);
+        if (d.type === 'mccb_e') rows.push([`L${i + 1} Ir/tr/Isd/tsd/I2t/Ii/ZSI`, `${d.ir} / ${d.tr}s / ${d.isd}xIr / ${d.tsd}s / ${d.i2t ? 'ON' : 'OFF'} / ${d.ii || 'OFF'} / ${d.zsi ? 'ON' : 'OFF'}`]);
+        if (isFuse(d.type)) rows.push([`L${i + 1} Pre-arc I2t (A2s)`, d.preI2t || `${fusePreI2t(d.In).toFixed(0)} (generic)`]);
+        if (i > 0) rows.push([`L${i + 1} Cascade rating (kA)`, d.backup || 'none']);
+      });
+      rows.push(['', '']);
+      lastResult.pairs.forEach(p => {
+        rows.push([`Pair L${p.idx}-L${p.idx + 1}`, `${p.selective ? 'Total selectivity' : 'Partial/none'}; limit ${(p.limitA / 1000).toFixed(2)} kA; method ${strip(p.method)}; BC ${p.bcOK ? 'OK' : 'FAIL'}`]);
+        p.notes.forEach(n => rows.push(['  note', strip(n)]));
+      });
+      rows.push(['Overall', lastResult.overall ? 'Discrimination achieved (generic bands)' : 'Discrimination NOT fully achieved']);
+      rows.push(['Limitation', 'Generic bands; verify with manufacturer curves and selectivity tables']);
+      OmniExport.toCSV(['Parameter', 'Value'], rows, 'discrimination-report');
+    }
+    function printReport() { if (!lastResult) checkDiscrimination(); window.print(); }
+
+    // ── init ──────────────────────────────────────────────────
+    (function init() {
+      let st = null; try { st = JSON.parse(localStorage.getItem(LS_KEY)); } catch (e) { }
+      chainData = st && Array.isArray(st.chain) && st.chain.length >= 2 ? st.chain.filter(d => TYPES[d.type]) : JSON.parse(JSON.stringify(DEFAULTS));
+      if (chainData.length < 2) chainData = JSON.parse(JSON.stringify(DEFAULTS));
+      if (st && st.proj) document.getElementById('projName').value = st.proj;
+      document.getElementById('projName').addEventListener('change', saveState);
+      renderChain(); renderSel();
+    })();
   </script>
   <script src="omni-utils.js"></script></body>
 </html>

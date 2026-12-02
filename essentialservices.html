@@ -35,6 +35,21 @@
         .filter-row { display: flex; gap: 12px; margin: 12px 0; align-items: center; flex-wrap: wrap; }
         .filter-row label { font-weight: bold; font-size: 0.9em; }
         .filter-row select, .filter-row input { padding: 5px 8px; font-size: 0.9em; background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border-input); }
+        .site-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0 4px; }
+        .site-bar select { padding: 6px 8px; font-size: 0.95em; background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border-input); max-width: 100%; }
+        .bldg-details { margin: 8px 0 12px; }
+        .bldg-details summary { cursor: pointer; font-weight: bold; color: var(--accent); }
+        .row-btn { padding: 2px 6px; font-size: 0.85em; cursor: pointer; border: 1px solid var(--border-input); background: var(--bg-input); color: var(--text-primary); border-radius: 3px; white-space: nowrap; }
+        .defect-badge { display: inline-block; min-width: 18px; padding: 1px 5px; border-radius: 9px; font-weight: bold; text-align: center; }
+        .defect-badge.crit { background: var(--bg-fail); color: #dc2626; }
+        .defect-badge.minor { background: var(--bg-warn); color: #d97706; }
+        #histPanel { display: none; margin-top: 16px; padding: 12px; border: 1px solid var(--accent); border-radius: 4px; }
+        .hist-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; align-items: end; }
+        .hist-form label { font-size: 0.8em; font-weight: bold; display: block; }
+        .hist-form input, .hist-form select { width: 100%; box-sizing: border-box; padding: 5px; background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border-input); }
+        .tmpl-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+        .tmpl-row select { padding: 5px 8px; max-width: 100%; background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border-input); }
+        .tabs { flex-wrap: wrap; }
         @media (max-width: 768px) { .summary-grid { grid-template-columns: 1fr 1fr; } }
         @media print { .top-tabs, .calc-button, .btn-row, .tabs, .filter-row { display: none !important; } .tab-content { display: block !important; border: none !important; } .register-table input, .register-table select { border: none !important; background: transparent !important; } }
   </style>
@@ -45,6 +60,25 @@
     <h1>Essential Services Register</h1>
     <p>Register of essential safety measures per NCC Section E (Vol. 1) and relevant state building regulations. Track maintenance, inspection and compliance status.</p>
 
+    <div class="site-bar btn-row">
+      <label for="siteSel"><strong>Building:</strong></label>
+      <select id="siteSel" onchange="switchBuilding(this.value)"></select>
+      <button class="calc-button sm" onclick="newBuilding()">+ New Building</button>
+      <button class="calc-button sm" onclick="dupBuilding()">Duplicate</button>
+      <button class="calc-button sm red" onclick="deleteBuilding()">Delete Building</button>
+    </div>
+    <details class="bldg-details" id="bldgDetails">
+      <summary>Building details (used in annual report)</summary>
+      <div class="input-row three" style="margin-top:8px;">
+        <div class="input-group"><label>Building name</label><input id="bName" data-b="name" /></div>
+        <div class="input-group"><label>Address</label><input id="bAddr" data-b="address" /></div>
+        <div class="input-group"><label>Owner / agent</label><input id="bOwner" data-b="owner" /></div>
+        <div class="input-group"><label>NCC building class</label><input id="bClass" data-b="bclass" placeholder="e.g. 5, 7a" /></div>
+        <div class="input-group"><label>Occupancy permit / certificate no.</label><input id="bPermit" data-b="permit" /></div>
+        <div class="input-group"><label>ESM determination / schedule ref.</label><input id="bEsm" data-b="esmRef" /></div>
+      </div>
+    </details>
+
     <div class="summary-grid" id="summaryGrid">
       <div class="summary-item blue"><div class="value" id="totalMeasures">0</div><div class="label">Total Measures</div></div>
       <div class="summary-item green"><div class="value" id="compliantCount">0</div><div class="label">Compliant</div></div>
@@ -53,9 +87,10 @@
     </div>
 
     <div class="tabs">
-      <button class="tab-btn active" onclick="showTab('register')">Register</button>
-      <button class="tab-btn" onclick="showTab('ncc')">NCC Requirements</button>
-      <button class="tab-btn" onclick="showTab('maintenance')">Maintenance Schedule</button>
+      <button class="tab-btn active" onclick="showTab('register', this)">Register</button>
+      <button class="tab-btn" onclick="showTab('portfolio', this)">Portfolio</button>
+      <button class="tab-btn" onclick="showTab('ncc', this)">NCC Requirements</button>
+      <button class="tab-btn" onclick="showTab('maintenance', this)">Maintenance Schedule</button>
     </div>
 
     <!-- Register Tab -->
@@ -88,7 +123,18 @@
         <button class="calc-button sm red" onclick="deleteLast()">- Delete Last</button>
         <button class="btn-export" onclick="exportCSV()">Export CSV</button>
         <button class="calc-button sm" onclick="window.print()">Print</button>
+        <button class="btn-export" onclick="exportJSON()">Save JSON</button>
+        <button class="calc-button sm" onclick="document.getElementById('importFile').click()">Import JSON / CSV</button>
+        <input type="file" id="importFile" accept=".json,.csv,application/json,text/csv" style="display:none" onchange="importFile(this)" />
+        <button class="btn-export" onclick="exportICS()">Export .ics</button>
+        <button class="calc-button sm green" onclick="annualReport()">Annual ESM Report</button>
       </div>
+      <div class="tmpl-row btn-row">
+        <label for="tmplSel"><strong>AS 1851 / AS 2293.2 template:</strong></label>
+        <select id="tmplSel"></select>
+        <button class="calc-button sm" onclick="addTemplate()">+ Add Template Tasks</button>
+      </div>
+      <p style="font-size:0.8em;color:var(--text-secondary);margin:4px 0 8px;">Register auto-saves in this browser (per building). Use Save JSON to keep a copy between devices or inspections. Template frequencies summarise AS 1851-2012 / AS/NZS 2293.2 routine service intervals &mdash; confirm against the current edition and any building-specific ESM determination.</p>
       <div style="overflow-x:auto;">
         <table class="register-table" id="registerTable">
           <thead>
@@ -104,16 +150,39 @@
               <th>Status</th>
               <th>Responsible Party</th>
               <th>Notes</th>
+              <th>Open Defects</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody id="registerBody"></tbody>
         </table>
       </div>
+      <div id="histPanel">
+        <h3 style="color:var(--accent);margin-top:0;">Inspection history &amp; defect log: <span id="histTitle"></span></h3>
+        <div class="hist-form">
+          <div><label>Date</label><input type="date" id="hDate" /></div>
+          <div><label>Result</label><select id="hResult"><option>Pass</option><option>Defect</option><option>Fail</option></select></div>
+          <div><label>Defect class</label><select id="hSev"><option value="">&mdash;</option><option>Critical</option><option>Non-critical</option><option>Non-conformance</option></select></div>
+          <div style="min-width:0;"><label>Description / findings</label><input id="hDesc" /></div>
+          <div><label>Inspector</label><input id="hBy" /></div>
+          <div><button class="calc-button sm" onclick="addHistory()">+ Record</button></div>
+        </div>
+        <p style="font-size:0.8em;color:var(--text-secondary);">Defect classes follow AS 1851-2012 terminology: <em>critical defect</em> (likely to render the system inoperative), <em>non-critical defect</em>, <em>non-conformance</em>. Recording a Pass or Defect inspection updates Last Inspected and Next Due; a Fail does not.</p>
+        <div style="overflow-x:auto;"><table class="register-table"><thead><tr><th>Date</th><th>Result</th><th>Class</th><th>Description</th><th>Inspector</th><th>Closed out</th><th></th></tr></thead><tbody id="histBody"></tbody></table></div>
+        <div class="btn-row" style="margin-top:8px;"><button class="calc-button sm" onclick="closeHist()">Close</button></div>
+      </div>
+    </div>
+
+    <!-- Portfolio Tab -->
+    <div class="tab-content" id="tab-portfolio">
+      <h3 style="color:var(--accent);">Portfolio summary</h3>
+      <div style="overflow-x:auto;"><table class="register-table"><thead><tr><th>Building</th><th>Address</th><th>Measures</th><th>Compliant</th><th>Due Soon</th><th>Overdue</th><th>Open Defects</th><th>Critical</th><th></th></tr></thead><tbody id="portBody"></tbody></table></div>
     </div>
 
     <!-- NCC Requirements Tab -->
     <div class="tab-content" id="tab-ncc">
       <h3 style="color:var(--accent);">NCC Essential Safety Measures &mdash; Electrical Requirements</h3>
+      <p style="font-size:0.85em;color:var(--text-secondary);">Clause numbers below use NCC 2019 numbering. NCC 2022 equivalents include E1D4 (sprinklers), E4D2 (emergency lighting), E4D5 (exit signs) and Specification 20 (smoke detection and alarm).</p>
       <table class="register-table">
         <thead>
           <tr><th>NCC Clause</th><th>Essential Safety Measure</th><th>Electrical Requirement</th><th>Inspection Frequency</th></tr>
@@ -166,161 +235,536 @@
     </div>
   </div>
   <script>
-    let entryCount = 0;
+    const STORE_KEY = 'omni_esm_register_v1';
     const categories = ['Fire Detection', 'Fire Suppression', 'Emergency Lighting', 'Exit Signs', 'Smoke Control', 'Fire Doors', 'Emergency Power', 'Lifts', 'Other'];
-    const frequencies = ['Weekly', 'Monthly', '6-Monthly', 'Annually', '2-Yearly', '5-Yearly'];
+    const frequencies = ['Weekly', 'Monthly', 'Quarterly', '6-Monthly', 'Annually', '2-Yearly', '3-Yearly', '5-Yearly', '10-Yearly'];
+    const FREQ_MONTHS = { 'Monthly': 1, 'Quarterly': 3, '6-Monthly': 6, 'Annually': 12, '2-Yearly': 24, '3-Yearly': 36, '5-Yearly': 60, '10-Yearly': 120 };
+    const FIELDS = ['measure', 'cat', 'location', 'standard', 'freq', 'lastInsp', 'nextDue', 'responsible', 'notes'];
 
-    function showTab(tabName) {
+    // Routine service templates. Frequencies are the routine service intervals of AS 1851-2012
+    // (section references given) and AS/NZS 2293.2:2019 for emergency lighting. Task wording is a
+    // summary only - the full activity schedules are in the standards and must be followed.
+    const TEMPLATES = {
+      'Fire detection & alarm system (AS 1851 Sect. 6)': { cat: 'Fire Detection', resp: 'Fire Services Contractor', tasks: [
+        ['FDAS - monthly: FIP/indicators, alarm signalling to monitoring service, fault check', 'Monthly', 'AS 1851-2012 Sect. 6 / AS 1670.1'],
+        ['FDAS - 6-monthly: battery checks, ancillary control functions, occupant warning', '6-Monthly', 'AS 1851-2012 Sect. 6'],
+        ['FDAS - yearly: detector & MCP functional tests, interface tests', 'Annually', 'AS 1851-2012 Sect. 6'],
+        ['FDAS - 5-yearly: smoke detector sensitivity/replacement review, survey', '5-Yearly', 'AS 1851-2012 Sect. 6']]},
+      'Automatic sprinkler system (AS 1851 Sect. 2)': { cat: 'Fire Suppression', resp: 'Fire Services Contractor', tasks: [
+        ['Sprinklers - monthly: valve set, alarm test, pressures', 'Monthly', 'AS 1851-2012 Sect. 2 / AS 2118.1'],
+        ['Sprinklers - 6-monthly: flow switches, valve operation', '6-Monthly', 'AS 1851-2012 Sect. 2'],
+        ['Sprinklers - yearly: flow test, sprinkler head survey, block plan', 'Annually', 'AS 1851-2012 Sect. 2'],
+        ['Sprinklers - 5-yearly: valve overhaul, pipework inspection', '5-Yearly', 'AS 1851-2012 Sect. 2'],
+        ['Sprinklers - 10-yearly (approx.): head sampling/replacement per standard', '10-Yearly', 'AS 1851-2012 Sect. 2']]},
+      'Fire pumpset (AS 1851 Sect. 3)': { cat: 'Fire Suppression', resp: 'Fire Services Contractor', tasks: [
+        ['Fire pumpset - weekly: automatic start & run test', 'Weekly', 'AS 1851-2012 Sect. 3'],
+        ['Fire pumpset - monthly', 'Monthly', 'AS 1851-2012 Sect. 3'],
+        ['Fire pumpset - yearly: flow/performance test', 'Annually', 'AS 1851-2012 Sect. 3'],
+        ['Fire pumpset - 5-yearly', '5-Yearly', 'AS 1851-2012 Sect. 3']]},
+      'Fire hydrant system (AS 1851 Sect. 4)': { cat: 'Fire Suppression', resp: 'Fire Services Contractor', tasks: [
+        ['Hydrants - 6-monthly: visual, valve operation', '6-Monthly', 'AS 1851-2012 Sect. 4 / AS 2419.1'],
+        ['Hydrants - yearly: flow & pressure test', 'Annually', 'AS 1851-2012 Sect. 4'],
+        ['Hydrants - 5-yearly: hydrostatic test / overhaul', '5-Yearly', 'AS 1851-2012 Sect. 4']]},
+      'Fire hose reels (AS 1851 Sect. 5)': { cat: 'Fire Suppression', resp: 'Fire Services Contractor', tasks: [
+        ['Hose reels - 6-monthly: inspection & flow check', '6-Monthly', 'AS 1851-2012 Sect. 5 / AS 2441'],
+        ['Hose reels - yearly', 'Annually', 'AS 1851-2012 Sect. 5']]},
+      'Portable extinguishers & blankets (AS 1851 Sect. 10)': { cat: 'Fire Suppression', resp: 'Fire Services Contractor', tasks: [
+        ['Extinguishers/blankets - 6-monthly inspection', '6-Monthly', 'AS 1851-2012 Sect. 10 / AS 2444'],
+        ['Extinguishers - 5-yearly pressure test / recharge (per type)', '5-Yearly', 'AS 1851-2012 Sect. 10']]},
+      'Emergency lighting & exit signs (AS/NZS 2293.2)': { cat: 'Emergency Lighting', resp: 'Electrical Contractor', tasks: [
+        ['Emergency lighting & exit signs - 6-monthly: full discharge test (min. 90 min / rated duration), visual, log book', '6-Monthly', 'AS/NZS 2293.2 / NCC E4D2, E4D5'],
+        ['Emergency lighting & exit signs - yearly: 6-monthly tasks + clean, check charging & labels', 'Annually', 'AS/NZS 2293.2']]},
+      'Fire & smoke doors (AS 1851)': { cat: 'Fire Doors', resp: 'Fire Services Contractor', tasks: [
+        ['Fire/smoke doors - 6-monthly: self-closing, latching, seals, hold-open release', '6-Monthly', 'AS 1851-2012 / AS 1905.1'],
+        ['Fire/smoke doors - yearly inspection & tag', 'Annually', 'AS 1851-2012 / AS 1905.1']]},
+      'Mechanical smoke control (AS 1851)': { cat: 'Smoke Control', resp: 'Mechanical Contractor', tasks: [
+        ['Smoke control - monthly: fan/damper status at FFCP', 'Monthly', 'AS 1851-2012 / AS 1668.1'],
+        ['Smoke control - 6-monthly: activation & cause-and-effect test', '6-Monthly', 'AS 1851-2012 / AS 1668.1'],
+        ['Smoke control - yearly: pressure/airflow test against design', 'Annually', 'AS 1851-2012 / AS 1668.1']]},
+      'Emergency warning & intercom (AS 1851 / AS 1670.4)': { cat: 'Fire Detection', resp: 'Fire Services Contractor', tasks: [
+        ['EWIS - monthly: tone & PA test, fault check', 'Monthly', 'AS 1851-2012 / AS 1670.4'],
+        ['EWIS - 6-monthly: battery & amplifier checks', '6-Monthly', 'AS 1851-2012'],
+        ['EWIS - yearly: audibility/intelligibility, WIP tests', 'Annually', 'AS 1851-2012']]},
+      'Essential generator (typical - check manufacturer)': { cat: 'Emergency Power', resp: 'Generator Contractor', tasks: [
+        ['Generator - monthly start & run (typical)', 'Monthly', 'AS/NZS 3010 (typical practice)'],
+        ['Generator - yearly load bank / full-load test (typical)', 'Annually', 'AS/NZS 3010 (typical practice)']]}
+    };
+
+    let state = null;
+    let histIdx = -1;
+
+    function uid() { return 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+    function cur() { return state.buildings.find(b => b.id === state.current) || state.buildings[0]; }
+    function items() { return cur().items; }
+
+    function showTab(tabName, btn) {
       document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.getElementById('tab-' + tabName).classList.add('active');
-      event.target.classList.add('active');
+      if (btn) btn.classList.add('active');
+      if (tabName === 'portfolio') renderPortfolio();
     }
 
+    function parseLocalDate(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+    function escAttr(v) {
+      return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    const esc = escAttr;
+    function csvCell(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+    function fmt(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function validDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s || ''); }
+
     function getStatus(nextDueStr) {
-      if (!nextDueStr) return { text: '&mdash;', cls: '' };
-      const due = new Date(nextDueStr);
+      if (!validDate(nextDueStr)) return { text: '\u2014', cls: '' };
+      const due = parseLocalDate(nextDueStr);
       const today = new Date();
       today.setHours(0,0,0,0);
-      const diff = (due - today) / (1000 * 60 * 60 * 24);
+      const diff = Math.round((due - today) / (1000 * 60 * 60 * 24));
       if (diff < 0) return { text: 'OVERDUE', cls: 'status-overdue' };
       if (diff <= 30) return { text: 'DUE SOON', cls: 'status-due' };
       return { text: 'COMPLIANT', cls: 'status-compliant' };
     }
 
-    function addEntry(data) {
-      entryCount++;
-      const d = data || {};
-      const tr = document.createElement('tr');
-      const catSel = categories.map(c => `<option${c===(d.cat||'')?' selected':''}>${c}</option>`).join('');
-      const freqSel = frequencies.map(f => `<option${f===(d.freq||'Annually')?' selected':''}>${f}</option>`).join('');
-      tr.innerHTML = `
-        <td style="text-align:center;font-weight:bold;color:var(--text-secondary);">${entryCount}</td>
-        <td><input type="text" value="${d.measure || ''}" placeholder="e.g. Fire Detection Panel" /></td>
-        <td><select onchange="filterTable()">${catSel}</select></td>
-        <td><input type="text" value="${d.location || ''}" placeholder="e.g. Level 1" /></td>
-        <td><input type="text" value="${d.standard || ''}" placeholder="e.g. AS 1670.1 / E1.4" /></td>
-        <td><select>${freqSel}</select></td>
-        <td><input type="date" value="${d.lastInsp || ''}" onchange="updateDueDate(this)" /></td>
-        <td><input type="date" value="${d.nextDue || ''}" onchange="updateStatuses()" /></td>
+    function calcNextDue(last, freq) {
+      if (!validDate(last)) return '';
+      const next = parseLocalDate(last);
+      if (freq === 'Weekly') { next.setDate(next.getDate() + 7); return fmt(next); }
+      const n = FREQ_MONTHS[freq] || 12;
+      const day = next.getDate();
+      next.setDate(1); next.setMonth(next.getMonth() + n);
+      next.setDate(Math.min(day, new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()));
+      return fmt(next);
+    }
+
+    function openDefects(it) { return (it.history || []).filter(h => (h.result === 'Defect' || h.result === 'Fail') && !h.closed); }
+
+    function newItem(d) {
+      const it = { measure: '', cat: 'Fire Detection', location: '', standard: '', freq: 'Annually', lastInsp: '', nextDue: '', responsible: '', notes: '', history: [] };
+      Object.assign(it, d || {});
+      if (!frequencies.includes(it.freq)) it.freq = 'Annually';
+      if (!categories.includes(it.cat)) it.cat = 'Other';
+      if (!Array.isArray(it.history)) it.history = [];
+      if (!it.nextDue && it.lastInsp) it.nextDue = calcNextDue(it.lastInsp, it.freq);
+      return it;
+    }
+
+    // ---- persistence ----
+    let saveTimer = null;
+    function save() {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} }, 250);
+    }
+    function load() {
+      try {
+        const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+        if (s && Array.isArray(s.buildings) && s.buildings.length) {
+          s.buildings.forEach(b => { b.items = (b.items || []).map(newItem); });
+          return s;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    // ---- rendering ----
+    function rowHTML(it, i) {
+      const catSel = categories.map(c => `<option${c === it.cat ? ' selected' : ''}>${c}</option>`).join('');
+      const freqSel = frequencies.map(f => `<option${f === it.freq ? ' selected' : ''}>${f}</option>`).join('');
+      return `
+        <td style="text-align:center;font-weight:bold;color:var(--text-secondary);">${i + 1}</td>
+        <td><input type="text" data-f="measure" value="${esc(it.measure)}" placeholder="e.g. Fire Detection Panel" /></td>
+        <td><select data-f="cat">${catSel}</select></td>
+        <td><input type="text" data-f="location" value="${esc(it.location)}" placeholder="e.g. Level 1" /></td>
+        <td><input type="text" data-f="standard" value="${esc(it.standard)}" placeholder="e.g. AS 1851-2012 Sect. 6" /></td>
+        <td><select data-f="freq">${freqSel}</select></td>
+        <td><input type="date" data-f="lastInsp" value="${esc(it.lastInsp)}" /></td>
+        <td><input type="date" data-f="nextDue" value="${esc(it.nextDue)}" /></td>
         <td class="status-cell">&mdash;</td>
-        <td><input type="text" value="${d.responsible || ''}" placeholder="Contractor" /></td>
-        <td><input type="text" value="${d.notes || ''}" /></td>`;
-      document.getElementById('registerBody').appendChild(tr);
-      updateStatuses();
+        <td><input type="text" data-f="responsible" value="${esc(it.responsible)}" placeholder="Contractor" /></td>
+        <td><input type="text" data-f="notes" value="${esc(it.notes)}" /></td>
+        <td class="defect-cell" style="text-align:center;"></td>
+        <td style="white-space:nowrap;"><button class="row-btn" data-act="hist" title="Inspection history / defects">Log</button> <button class="row-btn" data-act="del" title="Delete row">&times;</button></td>`;
     }
 
-    function addMultiple(n) { for (let i = 0; i < n; i++) addEntry(); }
-
-    function deleteLast() {
+    function render() {
       const body = document.getElementById('registerBody');
-      if (body.lastChild) { body.removeChild(body.lastChild); entryCount--; updateStatuses(); }
-    }
-
-    function updateDueDate(dateInput) {
-      const row = dateInput.closest('tr');
-      const lastDate = new Date(dateInput.value);
-      const freqSelect = row.querySelectorAll('select')[1]; // frequency select
-      const freq = freqSelect.value;
-      const nextInput = row.querySelectorAll('input[type="date"]')[1];
-
-      if (!dateInput.value) return;
-      let nextDate = new Date(lastDate);
-      switch(freq) {
-        case 'Weekly': nextDate.setDate(nextDate.getDate() + 7); break;
-        case 'Monthly': nextDate.setMonth(nextDate.getMonth() + 1); break;
-        case '6-Monthly': nextDate.setMonth(nextDate.getMonth() + 6); break;
-        case 'Annually': nextDate.setFullYear(nextDate.getFullYear() + 1); break;
-        case '2-Yearly': nextDate.setFullYear(nextDate.getFullYear() + 2); break;
-        case '5-Yearly': nextDate.setFullYear(nextDate.getFullYear() + 5); break;
-      }
-      nextInput.value = nextDate.toISOString().split('T')[0];
+      body.innerHTML = '';
+      items().forEach((it, i) => {
+        const tr = document.createElement('tr');
+        tr.dataset.idx = i;
+        tr.innerHTML = rowHTML(it, i);
+        body.appendChild(tr);
+      });
       updateStatuses();
+      renderSiteBar();
     }
 
     function updateStatuses() {
       const rows = document.querySelectorAll('#registerBody tr');
       let total = 0, compliant = 0, due = 0, overdue = 0;
       rows.forEach(row => {
-        const nextDueInput = row.querySelectorAll('input[type="date"]')[1];
-        const statusCell = row.querySelector('.status-cell') || row.cells[8];
-        if (statusCell) {
-          const s = getStatus(nextDueInput ? nextDueInput.value : '');
-          statusCell.textContent = s.text;
-          statusCell.className = 'status-cell ' + s.cls;
-          total++;
-          if (s.text === 'COMPLIANT') compliant++;
-          else if (s.text === 'DUE SOON') due++;
-          else if (s.text === 'OVERDUE') overdue++;
-        }
+        const it = items()[+row.dataset.idx];
+        if (!it) return;
+        const s = getStatus(it.nextDue);
+        const cell = row.querySelector('.status-cell');
+        cell.textContent = s.text;
+        cell.className = 'status-cell ' + s.cls;
+        const od = openDefects(it);
+        const crit = od.filter(h => h.sev === 'Critical').length;
+        row.querySelector('.defect-cell').innerHTML = od.length ? `<span class="defect-badge ${crit ? 'crit' : 'minor'}" title="${crit} critical">${od.length}</span>` : '';
+        total++;
+        if (s.text === 'COMPLIANT') compliant++;
+        else if (s.text === 'DUE SOON') due++;
+        else if (s.text === 'OVERDUE') overdue++;
       });
       document.getElementById('totalMeasures').textContent = total;
       document.getElementById('compliantCount').textContent = compliant;
       document.getElementById('dueCount').textContent = due;
       document.getElementById('overdueCount').textContent = overdue;
+      filterTable();
     }
 
     function filterTable() {
       const catFilter = document.getElementById('filterCat').value;
       const statusFilter = document.getElementById('filterStatus').value;
-      const rows = document.querySelectorAll('#registerBody tr');
-      rows.forEach(row => {
-        const cat = row.querySelectorAll('select')[0].value;
-        const statusCell = row.querySelector('.status-cell') || row.cells[8];
-        const statusText = statusCell ? statusCell.textContent : '';
-        let show = true;
-        if (catFilter !== 'all' && cat !== catFilter) show = false;
-        if (statusFilter !== 'all') {
-          if (statusFilter === 'Compliant' && statusText !== 'COMPLIANT') show = false;
-          if (statusFilter === 'Due' && statusText !== 'DUE SOON') show = false;
-          if (statusFilter === 'Overdue' && statusText !== 'OVERDUE') show = false;
-        }
+      const map = { Compliant: 'COMPLIANT', Due: 'DUE SOON', Overdue: 'OVERDUE' };
+      document.querySelectorAll('#registerBody tr').forEach(row => {
+        const it = items()[+row.dataset.idx];
+        let show = !!it;
+        if (it && catFilter !== 'all' && it.cat !== catFilter) show = false;
+        if (it && statusFilter !== 'all' && getStatus(it.nextDue).text !== map[statusFilter]) show = false;
         row.style.display = show ? '' : 'none';
       });
     }
 
-    function exportCSV() {
-      const headers = ['#', 'Essential Safety Measure', 'Category', 'Location', 'Standard/NCC', 'Frequency', 'Last Inspected', 'Next Due', 'Status', 'Responsible', 'Notes'];
-      let csv = headers.join(',') + '\n';
-      const rows = document.querySelectorAll('#registerBody tr');
-      rows.forEach((row, i) => {
-        const inputs = row.querySelectorAll('input, select');
-        const statusCell = row.querySelector('.status-cell') || row.cells[8];
-        csv += [
-          i + 1,
-          '"' + (inputs[0].value || '') + '"',
-          '"' + (inputs[1].value || '') + '"',
-          '"' + (inputs[2].value || '') + '"',
-          '"' + (inputs[3].value || '') + '"',
-          '"' + (inputs[4].value || '') + '"',
-          inputs[5].value || '',
-          inputs[6].value || '',
-          '"' + (statusCell ? statusCell.textContent : '') + '"',
-          '"' + (inputs[7].value || '') + '"',
-          '"' + (inputs[8].value || '') + '"'
-        ].join(',') + '\n';
-      });
-      const blob = new Blob([csv], { type: 'text/csv' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'essential_services_register.csv';
-      a.click();
+    // Delegated editing
+    function onEdit(e) {
+      const el = e.target;
+      const f = el.dataset.f;
+      const row = el.closest('tr');
+      if (!f || !row) return;
+      const it = items()[+row.dataset.idx];
+      it[f] = el.value;
+      if ((f === 'lastInsp' || f === 'freq') && validDate(it.lastInsp)) {
+        it.nextDue = calcNextDue(it.lastInsp, it.freq);
+        row.querySelector('[data-f="nextDue"]').value = it.nextDue;
+      }
+      if (e.type === 'change' || f === 'nextDue') updateStatuses();
+      save();
     }
 
-    // Pre-populate with common essential services
-    const today = new Date();
-    const sixMonthsAgo = new Date(today); sixMonthsAgo.setMonth(today.getMonth() - 6);
-    const threeMonthsAgo = new Date(today); threeMonthsAgo.setMonth(today.getMonth() - 3);
-    const fmt = d => d.toISOString().split('T')[0];
+    function addEntry(data) { items().push(newItem(data)); render(); save(); }
+    function addMultiple(n) { for (let i = 0; i < n; i++) items().push(newItem()); render(); save(); }
+    function deleteLast() { if (items().length) { items().pop(); closeHist(); render(); save(); } }
+    function deleteRow(i) {
+      const it = items()[i];
+      if ((it.measure || it.history.length) && !confirm('Delete "' + (it.measure || 'row ' + (i + 1)) + '" and its history?')) return;
+      items().splice(i, 1); closeHist(); render(); save();
+    }
 
-    addEntry({ measure: 'Fire Detection & Alarm System (FDAS)', cat: 'Fire Detection', location: 'Whole Building', standard: 'AS 1670.1 / NCC E1.4', freq: 'Monthly', lastInsp: fmt(threeMonthsAgo), responsible: 'Fire Services Co.' });
-    addEntry({ measure: 'Sprinkler System', cat: 'Fire Suppression', location: 'Whole Building', standard: 'AS 2118 / NCC E1.5', freq: 'Monthly', lastInsp: fmt(threeMonthsAgo), responsible: 'Fire Services Co.' });
-    addEntry({ measure: 'Emergency Lighting', cat: 'Emergency Lighting', location: 'All Levels', standard: 'AS 2293.1 / NCC E4.2', freq: 'Monthly', lastInsp: fmt(threeMonthsAgo), responsible: 'Electrical Contractor' });
-    addEntry({ measure: 'Exit Signs', cat: 'Exit Signs', location: 'All Levels', standard: 'AS 2293.1 / NCC E4.5', freq: 'Monthly', lastInsp: fmt(threeMonthsAgo), responsible: 'Electrical Contractor' });
-    addEntry({ measure: 'Smoke Exhaust System', cat: 'Smoke Control', location: 'Basement & Stairwells', standard: 'AS 1668.1 / NCC E2.2', freq: 'Monthly', lastInsp: fmt(sixMonthsAgo), responsible: 'Mechanical Contractor' });
-    addEntry({ measure: 'Fire/Smoke Doors', cat: 'Fire Doors', location: 'All Levels', standard: 'AS 1905 / NCC C3.4', freq: 'Annually', lastInsp: fmt(sixMonthsAgo), responsible: 'Fire Services Co.' });
-    addEntry({ measure: 'Essential Generator', cat: 'Emergency Power', location: 'Plant Room L0', standard: 'AS/NZS 3010 / NCC EP2.1', freq: 'Monthly', lastInsp: fmt(threeMonthsAgo), responsible: 'Generator Contractor' });
-    addEntry({ measure: 'Lift Fire Service Recall', cat: 'Lifts', location: 'All Lifts', standard: 'AS 1735 / NCC G3.8', freq: 'Monthly', lastInsp: fmt(threeMonthsAgo), responsible: 'Lift Contractor' });
+    // ---- templates ----
+    function addTemplate() {
+      const t = TEMPLATES[document.getElementById('tmplSel').value];
+      if (!t) return;
+      const loc = prompt('Location / zone for these tasks:', 'Whole Building');
+      if (loc === null) return;
+      t.tasks.forEach(([measure, freq, standard]) => items().push(newItem({ measure, freq, standard, cat: t.cat, location: loc, responsible: t.resp })));
+      render(); save();
+      if (typeof OmniToast !== 'undefined') OmniToast.show(t.tasks.length + ' template tasks added', 'success');
+    }
+
+    // ---- buildings ----
+    function blankBuilding(name) { return { id: uid(), name: name || 'New Building', address: '', owner: '', bclass: '', permit: '', esmRef: '', items: [] }; }
+    function renderSiteBar() {
+      const sel = document.getElementById('siteSel');
+      sel.innerHTML = state.buildings.map(b => `<option value="${esc(b.id)}"${b.id === state.current ? ' selected' : ''}>${esc(b.name || '(unnamed)')}</option>`).join('');
+      const b = cur();
+      document.querySelectorAll('[data-b]').forEach(el => { el.value = b[el.dataset.b] || ''; });
+    }
+    function switchBuilding(id) { state.current = id; closeHist(); render(); save(); }
+    function newBuilding() {
+      const name = prompt('Building name:', 'Building ' + (state.buildings.length + 1));
+      if (name === null) return;
+      const b = blankBuilding(name); state.buildings.push(b); switchBuilding(b.id);
+      document.getElementById('bldgDetails').open = true;
+    }
+    function dupBuilding() {
+      const b = JSON.parse(JSON.stringify(cur()));
+      b.id = uid(); b.name = (b.name || 'Building') + ' (copy)';
+      b.items.forEach(it => { it.history = []; });
+      state.buildings.push(b); switchBuilding(b.id);
+    }
+    function deleteBuilding() {
+      if (state.buildings.length < 2) { alert('At least one building is required.'); return; }
+      if (!confirm('Delete building "' + cur().name + '" and its whole register?')) return;
+      state.buildings = state.buildings.filter(b => b.id !== state.current);
+      switchBuilding(state.buildings[0].id);
+    }
+
+    function buildingStats(b) {
+      const s = { total: b.items.length, compliant: 0, due: 0, overdue: 0, defects: 0, critical: 0 };
+      b.items.forEach(it => {
+        const t = getStatus(it.nextDue).text;
+        if (t === 'COMPLIANT') s.compliant++; else if (t === 'DUE SOON') s.due++; else if (t === 'OVERDUE') s.overdue++;
+        const od = openDefects(it); s.defects += od.length; s.critical += od.filter(h => h.sev === 'Critical').length;
+      });
+      return s;
+    }
+    function renderPortfolio() {
+      const tot = { total: 0, compliant: 0, due: 0, overdue: 0, defects: 0, critical: 0 };
+      let html = state.buildings.map(b => {
+        const s = buildingStats(b);
+        Object.keys(tot).forEach(k => tot[k] += s[k]);
+        return `<tr><td>${esc(b.name)}</td><td>${esc(b.address)}</td><td style="text-align:center">${s.total}</td><td class="${s.compliant ? 'status-compliant' : ''}">${s.compliant}</td><td class="${s.due ? 'status-due' : ''}">${s.due}</td><td class="${s.overdue ? 'status-overdue' : ''}">${s.overdue}</td><td style="text-align:center">${s.defects}</td><td class="${s.critical ? 'status-overdue' : ''}" style="text-align:center">${s.critical}</td><td><button class="row-btn" onclick="switchBuilding('${esc(b.id)}');showTab('register', document.querySelector('.tab-btn'))">Open</button></td></tr>`;
+      }).join('');
+      html += `<tr style="font-weight:bold"><td colspan="2">Portfolio total (${state.buildings.length} buildings)</td><td style="text-align:center">${tot.total}</td><td>${tot.compliant}</td><td>${tot.due}</td><td>${tot.overdue}</td><td style="text-align:center">${tot.defects}</td><td style="text-align:center">${tot.critical}</td><td></td></tr>`;
+      document.getElementById('portBody').innerHTML = html;
+    }
+
+    // ---- history / defect log ----
+    function openHist(i) {
+      histIdx = i;
+      const it = items()[i];
+      document.getElementById('histTitle').textContent = (i + 1) + '. ' + (it.measure || '(unnamed)');
+      document.getElementById('hDate').value = fmt(new Date());
+      document.getElementById('hDesc').value = '';
+      document.getElementById('hBy').value = it.responsible || '';
+      renderHist();
+      const p = document.getElementById('histPanel');
+      p.style.display = 'block';
+      p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    function closeHist() { histIdx = -1; document.getElementById('histPanel').style.display = 'none'; }
+    function renderHist() {
+      const it = items()[histIdx]; if (!it) return;
+      const rows = it.history.map((h, k) => ({ h, k })).sort((a, b) => (b.h.date || '').localeCompare(a.h.date || ''));
+      document.getElementById('histBody').innerHTML = rows.length ? rows.map(({ h, k }) => {
+        const isDef = h.result !== 'Pass';
+        const cls = h.result === 'Pass' ? 'status-compliant' : (h.sev === 'Critical' || h.result === 'Fail' ? 'status-overdue' : 'status-due');
+        const close = !isDef ? '&mdash;' : (h.closed ? esc(h.closed) + ' <button class="row-btn" onclick="reopenDefect(' + k + ')">Reopen</button>' : '<button class="row-btn" onclick="closeDefect(' + k + ')">Close out</button>');
+        return `<tr><td>${esc(h.date)}</td><td class="${cls}">${esc(h.result)}</td><td>${esc(h.sev || '')}</td><td>${esc(h.desc)}</td><td>${esc(h.by)}</td><td>${close}</td><td><button class="row-btn" onclick="delHistory(${k})">&times;</button></td></tr>`;
+      }).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--text-secondary)">No inspections recorded</td></tr>';
+    }
+    function addHistory() {
+      const it = items()[histIdx]; if (!it) return;
+      const date = document.getElementById('hDate').value;
+      if (!validDate(date)) { alert('Enter an inspection date.'); return; }
+      const result = document.getElementById('hResult').value;
+      let sev = document.getElementById('hSev').value;
+      if (result === 'Pass') sev = '';
+      else if (!sev) sev = result === 'Fail' ? 'Critical' : 'Non-critical';
+      it.history.push({ date, result, sev, desc: document.getElementById('hDesc').value, by: document.getElementById('hBy').value, closed: '' });
+      // An inspection was carried out (pass or with defects) - routine service is recorded as done
+      if (result !== 'Fail' && (!it.lastInsp || date >= it.lastInsp)) {
+        it.lastInsp = date; it.nextDue = calcNextDue(date, it.freq);
+      }
+      document.getElementById('hDesc').value = '';
+      afterHistChange();
+    }
+    function closeDefect(k) {
+      const d = prompt('Close-out date (YYYY-MM-DD):', fmt(new Date()));
+      if (d === null) return;
+      if (!validDate(d)) { alert('Invalid date.'); return; }
+      items()[histIdx].history[k].closed = d; afterHistChange();
+    }
+    function reopenDefect(k) { items()[histIdx].history[k].closed = ''; afterHistChange(); }
+    function delHistory(k) { if (confirm('Delete this record?')) { items()[histIdx].history.splice(k, 1); afterHistChange(); } }
+    function afterHistChange() {
+      const it = items()[histIdx];
+      const row = document.querySelector(`#registerBody tr[data-idx="${histIdx}"]`);
+      if (row) { row.querySelector('[data-f="lastInsp"]').value = it.lastInsp; row.querySelector('[data-f="nextDue"]').value = it.nextDue; }
+      renderHist(); updateStatuses(); save();
+    }
+
+    // ---- export / import ----
+    function download(name, text, type) {
+      const blob = new Blob([text], { type });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    function fileBase() { return (cur().name || 'register').replace(/[^\w\-]+/g, '_'); }
+
+    const CSV_HEAD = ['#', 'Essential Safety Measure', 'Category', 'Location', 'Standard/NCC', 'Frequency', 'Last Inspected', 'Next Due', 'Status', 'Responsible', 'Notes', 'Open Defects'];
+    function exportCSV() {
+      let csv = CSV_HEAD.join(',') + '\n';
+      items().forEach((it, i) => {
+        csv += [i + 1, csvCell(it.measure), csvCell(it.cat), csvCell(it.location), csvCell(it.standard), csvCell(it.freq),
+          it.lastInsp || '', it.nextDue || '', csvCell(getStatus(it.nextDue).text), csvCell(it.responsible), csvCell(it.notes), openDefects(it).length].join(',') + '\n';
+      });
+      download(fileBase() + '_essential_services_register.csv', csv, 'text/csv');
+    }
+    function exportJSON() {
+      download('essential_services_' + fmt(new Date()) + '.json', JSON.stringify({ app: 'omni-esm-register', version: 1, exported: new Date().toISOString(), ...state }, null, 2), 'application/json');
+    }
+    function parseCSV(text) {
+      const rows = []; let row = [], cell = '', q = false;
+      text = text.replace(/^\uFEFF/, '');
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+        else if (c === '"') q = true;
+        else if (c === ',') { row.push(cell); cell = ''; }
+        else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+        else cell += c;
+      }
+      if (cell || row.length) { row.push(cell); rows.push(row); }
+      return rows.filter(r => r.some(x => x.trim() !== ''));
+    }
+    function importFile(input) {
+      const f = input.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          if (/\.csv$/i.test(f.name) || !/^\s*[\[{]/.test(r.result)) importCSV(r.result, f.name);
+          else importJSON(JSON.parse(r.result));
+        } catch (e) { alert('Import failed: ' + e.message); }
+        input.value = '';
+      };
+      r.readAsText(f);
+    }
+    function importJSON(obj) {
+      let blds;
+      if (Array.isArray(obj.buildings)) blds = obj.buildings;
+      else if (Array.isArray(obj.items)) blds = [obj];
+      else if (Array.isArray(obj)) blds = [{ name: 'Imported', items: obj }];
+      else throw new Error('Unrecognised JSON format');
+      blds = blds.map(b => Object.assign(blankBuilding(b.name || 'Imported'), b, { items: (b.items || []).map(newItem) }));
+      const replace = confirm('OK = replace all buildings with the imported file.\nCancel = add imported buildings alongside existing ones.');
+      if (replace) state.buildings = blds;
+      else blds.forEach(b => { if (state.buildings.some(x => x.id === b.id)) b.id = uid(); state.buildings.push(b); });
+      state.current = blds[0].id;
+      closeHist(); render(); save();
+    }
+    function importCSV(text, name) {
+      const rows = parseCSV(text);
+      if (rows.length < 2) throw new Error('No data rows');
+      const h = rows[0].map(x => x.trim().toLowerCase());
+      const col = (...keys) => h.findIndex(x => keys.some(k => x.startsWith(k)));
+      const ix = { measure: col('essential', 'measure'), cat: col('category'), location: col('location'), standard: col('standard'), freq: col('freq', 'inspection freq'), lastInsp: col('last'), nextDue: col('next'), responsible: col('responsible'), notes: col('notes') };
+      if (ix.measure < 0) throw new Error('CSV needs an "Essential Safety Measure" column');
+      const list = rows.slice(1).map(r => { const d = {}; for (const k in ix) if (ix[k] >= 0) d[k] = (r[ix[k]] || '').trim(); return newItem(d); });
+      const replace = confirm('Import ' + list.length + ' rows into "' + cur().name + '".\nOK = replace this building\'s register. Cancel = append.');
+      if (replace) cur().items = list; else cur().items.push(...list);
+      closeHist(); render(); save();
+    }
+
+    function icsEsc(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+    function icsFold(line) { const enc = new TextEncoder(), out = []; let curr = '', lim = 75; for (const ch of line) { if (enc.encode(curr + ch).length > lim) { out.push(curr); curr = ' '; lim = 75; } curr += ch; } out.push(curr); return out.join('\r\n'); }
+    function exportICS() {
+      const b = cur();
+      const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OMNI//Essential Services Register//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc('ESM - ' + b.name)];
+      let n = 0;
+      b.items.forEach((it, i) => {
+        if (!validDate(it.nextDue)) return;
+        const d0 = parseLocalDate(it.nextDue), d1 = new Date(d0); d1.setDate(d1.getDate() + 1);
+        n++;
+        lines.push('BEGIN:VEVENT', 'UID:' + b.id + '-' + i + '-' + it.nextDue.replace(/-/g, '') + '@omni-esm', 'DTSTAMP:' + stamp,
+          'DTSTART;VALUE=DATE:' + it.nextDue.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + fmt(d1).replace(/-/g, ''),
+          'SUMMARY:' + icsEsc('ESM due: ' + (it.measure || 'Item ' + (i + 1)) + ' (' + it.freq + ')'),
+          'LOCATION:' + icsEsc([b.name, b.address, it.location].filter(Boolean).join(', ')),
+          'DESCRIPTION:' + icsEsc('Standard: ' + it.standard + '\nResponsible: ' + it.responsible + '\nLast inspected: ' + (it.lastInsp || '-') + (it.notes ? '\nNotes: ' + it.notes : '')),
+          'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc('ESM inspection due in 7 days'), 'TRIGGER:-P7D', 'END:VALARM', 'END:VEVENT');
+      });
+      lines.push('END:VCALENDAR');
+      if (!n) { alert('No items have a Next Due date.'); return; }
+      download(fileBase() + '_esm_due_dates.ics', lines.map(icsFold).join('\r\n') + '\r\n', 'text/calendar');
+    }
+
+    // ---- annual report ----
+    function annualReport() {
+      const b = cur();
+      const end = new Date(); const start = new Date(end); start.setFullYear(end.getFullYear() - 1); start.setDate(start.getDate() + 1);
+      const ps = prompt('Report period start (YYYY-MM-DD). Period runs 12 months.', fmt(start));
+      if (ps === null) return;
+      if (!validDate(ps)) { alert('Invalid date.'); return; }
+      const pStart = ps, pe = parseLocalDate(ps); pe.setFullYear(pe.getFullYear() + 1); pe.setDate(pe.getDate() - 1);
+      const pEnd = fmt(pe);
+      const s = buildingStats(b);
+      const inPeriod = h => h.date >= pStart && h.date <= pEnd;
+      const itemRows = b.items.map((it, i) => {
+        const hs = it.history.filter(inPeriod);
+        const st = getStatus(it.nextDue);
+        return `<tr><td>${i + 1}</td><td>${esc(it.measure)}</td><td>${esc(it.location)}</td><td>${esc(it.standard)}</td><td>${esc(it.freq)}</td><td>${esc(it.lastInsp)}</td><td>${esc(it.nextDue)}</td><td>${hs.length}</td><td class="${st.cls}">${st.text}</td><td>${esc(it.responsible)}</td></tr>`;
+      }).join('');
+      const defects = [];
+      b.items.forEach(it => it.history.forEach(h => { if (h.result !== 'Pass' && (inPeriod(h) || !h.closed)) defects.push({ it, h }); }));
+      defects.sort((a, c) => (a.h.closed ? 1 : 0) - (c.h.closed ? 1 : 0) || a.h.date.localeCompare(c.h.date));
+      const defRows = defects.length ? defects.map(({ it, h }) => `<tr><td>${esc(h.date)}</td><td>${esc(it.measure)}</td><td>${esc(h.sev)}</td><td>${esc(h.desc)}</td><td>${h.closed ? 'Closed ' + esc(h.closed) : '<b>OPEN</b>'}</td></tr>`).join('') : '<tr><td colspan="5">No defects recorded.</td></tr>';
+      const over = b.items.filter(it => getStatus(it.nextDue).text === 'OVERDUE');
+      const overRows = over.length ? over.map(it => `<tr><td>${esc(it.measure)}</td><td>${esc(it.location)}</td><td>${esc(it.nextDue)}</td><td>${esc(it.responsible)}</td></tr>`).join('') : '<tr><td colspan="4">No overdue items.</td></tr>';
+      const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Annual ESM Report - ${esc(b.name)}</title><style>
+        body{font-family:Arial,Helvetica,sans-serif;font-size:11pt;color:#111;margin:20mm;} h1{font-size:16pt;margin:0 0 4px} h2{font-size:12pt;border-bottom:2px solid #333;margin-top:18px}
+        table{width:100%;border-collapse:collapse;font-size:9pt;margin-top:6px} th,td{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top} th{background:#eee}
+        .meta td:first-child{width:35%;font-weight:bold;background:#f7f7f7} .status-overdue{color:#b91c1c;font-weight:bold}.status-due{color:#b45309;font-weight:bold}.status-compliant{color:#15803d;font-weight:bold}
+        .sign td{height:34px} .note{font-size:8.5pt;color:#444} @media print{body{margin:10mm}.noprint{display:none}}
+      </style></head><body>
+        <p class="noprint"><button onclick="window.print()">Print / Save PDF</button></p>
+        <h1>Annual Essential Safety Measures Report</h1>
+        <div class="note">Report period ${esc(pStart)} to ${esc(pEnd)} &middot; generated ${esc(fmt(new Date()))}</div>
+        <h2>1. Building details</h2>
+        <table class="meta"><tr><td>Building name</td><td>${esc(b.name)}</td></tr><tr><td>Address</td><td>${esc(b.address)}</td></tr><tr><td>Owner / agent</td><td>${esc(b.owner)}</td></tr><tr><td>NCC building class</td><td>${esc(b.bclass)}</td></tr><tr><td>Occupancy permit / certificate no.</td><td>${esc(b.permit)}</td></tr><tr><td>ESM determination / schedule ref.</td><td>${esc(b.esmRef)}</td></tr></table>
+        <h2>2. Summary</h2>
+        <table><tr><th>Measures</th><th>Compliant</th><th>Due within 30 days</th><th>Overdue</th><th>Open defects</th><th>Open critical defects</th></tr><tr><td>${s.total}</td><td>${s.compliant}</td><td>${s.due}</td><td>${s.overdue}</td><td>${s.defects}</td><td>${s.critical}</td></tr></table>
+        <h2>3. Essential safety measures</h2>
+        <table><tr><th>#</th><th>Measure</th><th>Location</th><th>Standard</th><th>Freq.</th><th>Last inspected</th><th>Next due</th><th>Inspections in period</th><th>Status</th><th>Responsible</th></tr>${itemRows}</table>
+        <h2>4. Defects (raised in period, or still open)</h2>
+        <table><tr><th>Date</th><th>Measure</th><th>Class</th><th>Description</th><th>Close-out</th></tr>${defRows}</table>
+        <h2>5. Overdue items</h2>
+        <table><tr><th>Measure</th><th>Location</th><th>Was due</th><th>Responsible</th></tr>${overRows}</table>
+        <h2>6. Declaration</h2>
+        <p>I declare that each essential safety measure listed above has been maintained and inspected at the required frequency and is capable of performing to the standard required, except as noted in sections 4 and 5.</p>
+        <table class="sign"><tr><th style="width:30%">Owner / agent name</th><td></td></tr><tr><th>Signature</th><td></td></tr><tr><th>Date</th><td></td></tr><tr><th>Competent person / company</th><td></td></tr></table>
+        <p class="note">Format and declaration wording are generic. Use the prescribed form for your jurisdiction where one exists (e.g. VIC Building Regulations 2018 Part 15 AESMR; NSW EP&amp;A (Development Certification and Fire Safety) Regulation 2021 Annual Fire Safety Statement; QLD Building Fire Safety Regulation 2008 occupier's statement), and have it signed by the appropriate accredited/competent person.</p>
+      </body></html>`;
+      const w = window.open('', '_blank');
+      if (!w) { download(fileBase() + '_annual_esm_report.html', html, 'text/html'); return; }
+      w.document.open(); w.document.write(html); w.document.close();
+    }
+
+    // ---- init ----
+    function seedState() {
+      const today = new Date();
+      const sixMonthsAgo = new Date(today); sixMonthsAgo.setMonth(today.getMonth() - 6);
+      const threeMonthsAgo = new Date(today); threeMonthsAgo.setMonth(today.getMonth() - 3);
+      const b = blankBuilding('Example Building');
+      b.items = [
+        { measure: 'Fire Detection & Alarm System (FDAS)', cat: 'Fire Detection', location: 'Whole Building', standard: 'AS 1670.1 / AS 1851-2012 Sect. 6', freq: 'Monthly', lastInsp: fmt(threeMonthsAgo), responsible: 'Fire Services Co.' },
+        { measure: 'Sprinkler System', cat: 'Fire Suppression', location: 'Whole Building', standard: 'AS 2118.1 / NCC E1D4', freq: 'Monthly', lastInsp: fmt(threeMonthsAgo), responsible: 'Fire Services Co.' },
+        { measure: 'Emergency Lighting', cat: 'Emergency Lighting', location: 'All Levels', standard: 'AS/NZS 2293.2 / NCC E4D2', freq: '6-Monthly', lastInsp: fmt(sixMonthsAgo), responsible: 'Electrical Contractor' },
+        { measure: 'Exit Signs', cat: 'Exit Signs', location: 'All Levels', standard: 'AS/NZS 2293.2 / NCC E4D5', freq: '6-Monthly', lastInsp: fmt(threeMonthsAgo), responsible: 'Electrical Contractor' },
+        { measure: 'Smoke Exhaust System', cat: 'Smoke Control', location: 'Basement & Stairwells', standard: 'AS 1668.1 / NCC Part E2', freq: 'Monthly', lastInsp: fmt(sixMonthsAgo), responsible: 'Mechanical Contractor' },
+        { measure: 'Fire/Smoke Doors', cat: 'Fire Doors', location: 'All Levels', standard: 'AS 1905.1 / AS 1851-2012', freq: 'Annually', lastInsp: fmt(sixMonthsAgo), responsible: 'Fire Services Co.' },
+        { measure: 'Essential Generator', cat: 'Emergency Power', location: 'Plant Room L0', standard: 'AS/NZS 3010', freq: 'Monthly', lastInsp: fmt(threeMonthsAgo), responsible: 'Generator Contractor' },
+        { measure: 'Lift Fire Service Recall', cat: 'Lifts', location: 'All Lifts', standard: 'AS 1735 / NCC Part E3', freq: 'Monthly', lastInsp: fmt(threeMonthsAgo), responsible: 'Lift Contractor' }
+      ].map(newItem);
+      return { current: b.id, buildings: [b] };
+    }
+
+    document.getElementById('tmplSel').innerHTML = Object.keys(TEMPLATES).map(k => `<option>${esc(k)}</option>`).join('');
+    const regBody = document.getElementById('registerBody');
+    regBody.addEventListener('input', onEdit);
+    regBody.addEventListener('change', onEdit);
+    regBody.addEventListener('click', e => {
+      const btn = e.target.closest('[data-act]'); if (!btn) return;
+      const i = +btn.closest('tr').dataset.idx;
+      if (btn.dataset.act === 'hist') openHist(i); else if (btn.dataset.act === 'del') deleteRow(i);
+    });
+    document.querySelectorAll('[data-b]').forEach(el => el.addEventListener('input', () => {
+      cur()[el.dataset.b] = el.value;
+      if (el.dataset.b === 'name') { const o = document.querySelector('#siteSel option:checked'); if (o) o.textContent = el.value || '(unnamed)'; }
+      save();
+    }));
+    window.addEventListener('beforeunload', () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {} });
+
+    state = load() || seedState();
+    if (!state.buildings.some(b => b.id === state.current)) state.current = state.buildings[0].id;
+    render();
   </script>
   <script src="omni-utils.js"></script></body>
 </html>

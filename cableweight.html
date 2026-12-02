@@ -13,7 +13,7 @@
     <div class="calc-section">
       <h2>Cable Weight Calculator</h2>
       <p style="background:var(--bg-info); padding:12px; border-left:4px solid var(--accent); margin-bottom:20px; font-size:0.95em;">
-        <strong>Data Sources:</strong> Cable weights sourced from manufacturer technical datasheets including Olex, Prysmian, and Nexans. 
+        <strong>Data Basis:</strong> Generic typical cable weights for planning (not a specific manufacturer's datasheet). 
         Weights are for XLPE/PVC insulated cables at 20&deg;C. Actual weights may vary &plusmn;5% depending on manufacturing tolerances and specific product variants.
       </p>
       
@@ -54,7 +54,7 @@
       <div class="input-row">
         <div class="input-group">
           <label for="cableLength">Cable Length (m)</label>
-          <input type="number" id="cableLength" value="100" min="1" step="1" />
+          <input type="number" id="cableLength" value="100" min="1" max="100000" step="1" />
         </div>
         <div class="input-group">
           <label for="conductor">Conductor Material</label>
@@ -65,12 +65,36 @@
         </div>
       </div>
 
-      <div class="input-group">
-        <label for="armoured">Cable Type</label>
-        <select id="armoured">
-          <option value="false">Unarmoured (V90)</option>
-          <option value="true" selected>Armoured (NYY / SWA)</option>
-        </select>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="armoured">Cable Type</label>
+          <select id="armoured">
+            <option value="false">Unarmoured</option>
+            <option value="true" selected>Armoured (SWA / AWA 1C)</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label for="variant">Insulation / Construction Variant</label>
+          <select id="variant">
+            <option value="xlpe" selected>XLPE/PVC (X-90)</option>
+            <option value="pvc">PVC/PVC (V-90)</option>
+            <option value="lszh">XLPE/LSZH sheath</option>
+            <option value="flex">Flexible (Class 5)</option>
+          </select>
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="withEarth">Integral Earth Core</label>
+          <select id="withEarth">
+            <option value="0" selected>No earth core</option>
+            <option value="1">Add earth core (e.g. 4C+E)</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label for="odOverride">Overall Diameter Override (mm, optional)</label>
+          <input type="number" id="odOverride" min="0" step="0.1" placeholder="estimated if blank" />
+        </div>
       </div>
 
       <button class="calc-button" onclick="calculateWeight()">Calculate Weight</button>
@@ -84,11 +108,135 @@
         </div>
       </div>
 
+      <h3 style="margin-top:28px;">Conductor Mass &amp; Scrap / Cost Value</h3>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="priceCu">Copper price ($/kg)</label>
+          <input type="number" id="priceCu" value="12" min="0" step="0.1" />
+        </div>
+        <div class="input-group">
+          <label for="priceAl">Aluminium price ($/kg)</label>
+          <input type="number" id="priceAl" value="2.5" min="0" step="0.1" />
+        </div>
+      </div>
+      <div class="input-group">
+        <label for="recovery">Recovery / scrap yield (% of new metal price)</label>
+        <input type="number" id="recovery" value="100" min="0" max="100" step="1" />
+      </div>
+      <div id="scrapResult" class="info-box" style="display:none;"></div>
+
+      <h3 style="margin-top:28px;">Drum Selection &amp; Lifting Weight</h3>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="bendFactor">Min. barrel diameter (&times; OD)</label>
+          <input type="number" id="bendFactor" value="15" min="5" step="1" />
+        </div>
+        <div class="input-group">
+          <label for="drumClear">Flange clearance (mm)</label>
+          <input type="number" id="drumClear" value="50" min="0" step="5" />
+        </div>
+      </div>
+      <button class="calc-button" onclick="selectDrum()">Select Drum</button>
+      <div id="drumResult" style="display:none;"></div>
+
+      <h3 style="margin-top:28px;">Pulling Tension &amp; Sidewall Pressure</h3>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="mu">Friction coefficient &mu;</label>
+          <input type="number" id="mu" value="0.35" min="0.05" max="1" step="0.05" />
+        </div>
+        <div class="input-group">
+          <label for="pullMethod">Pulling method</label>
+          <select id="pullMethod">
+            <option value="eye" selected>Pulling eye on conductors</option>
+            <option value="sock">Cable stocking / basket grip</option>
+          </select>
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="maxStress">Max conductor stress (N/mm&sup2;) Cu / Al</label>
+          <input type="text" id="maxStress" value="50 / 30" />
+        </div>
+        <div class="input-group">
+          <label for="maxSwp">Max sidewall pressure (N/m)</label>
+          <input type="number" id="maxSwp" value="3000" min="100" step="100" />
+        </div>
+      </div>
+      <div class="input-group">
+        <label for="sockMax">Max stocking grip tension (N, sock method)</label>
+        <input type="number" id="sockMax" value="5000" min="100" step="100" />
+      </div>
+      <div id="pullSegs"></div>
+      <button class="btn-export" onclick="addSeg('straight')">+ Straight</button>
+      <button class="btn-export" onclick="addSeg('bend')">+ Bend</button>
+      <button class="calc-button" onclick="calcPull()">Calculate Pull</button>
+      <div id="pullResult" style="display:none;"></div>
+
+      <h3 style="margin-top:28px;">Vertical Riser Support Load</h3>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="riserH">Riser height (m)</label>
+          <input type="number" id="riserH" value="30" min="0.1" step="0.5" />
+        </div>
+        <div class="input-group">
+          <label for="cleatSp">Cleat spacing (m)</label>
+          <input type="number" id="cleatSp" value="1.5" min="0.1" step="0.1" />
+        </div>
+      </div>
+      <div class="input-group">
+        <label for="riserSf">Safety factor on support</label>
+        <input type="number" id="riserSf" value="2" min="1" step="0.5" />
+      </div>
+      <button class="calc-button" onclick="calcRiser()">Calculate Riser Load</button>
+      <div id="riserResult" style="display:none;"></div>
+
+      <h3 style="margin-top:28px;">Multi-Cable Schedule &amp; Tray Loading</h3>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="runQty">Quantity of this cable in tray</label>
+          <input type="number" id="runQty" value="1" min="1" step="1" />
+        </div>
+        <div class="input-group">
+          <label for="runTag">Run tag (optional)</label>
+          <input type="text" id="runTag" placeholder="e.g. SMSB-DB1" />
+        </div>
+      </div>
+      <button class="btn-export" onclick="addRun()">+ Add current cable to schedule</button>
+      <button class="btn-export" onclick="clearRuns()">Clear schedule</button>
+      <div id="runTable" style="overflow-x:auto;"></div>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="trayRated">Tray rated load (kg/m) at rated span</label>
+          <input type="number" id="trayRated" value="60" min="1" step="1" />
+        </div>
+        <div class="input-group">
+          <label for="trayRatedSpan">Rated span (m)</label>
+          <input type="number" id="trayRatedSpan" value="3" min="0.3" step="0.1" />
+        </div>
+      </div>
+      <div class="input-row">
+        <div class="input-group">
+          <label for="traySpan">Actual support spacing (m)</label>
+          <input type="number" id="traySpan" value="2" min="0.3" step="0.1" />
+        </div>
+        <div class="input-group">
+          <label for="trayWidth">Tray width (mm)</label>
+          <input type="number" id="trayWidth" value="300" min="50" step="50" />
+        </div>
+      </div>
+      <div class="input-group">
+        <label for="trayAllow">Allowance for future cables / accessories (%)</label>
+        <input type="number" id="trayAllow" value="25" min="0" step="5" />
+      </div>
+      <button class="calc-button" onclick="calcTray()">Check Tray Loading</button>
+      <div id="trayResult" style="display:none;"></div>
+
       <div class="info-box">
         <strong>Notes:</strong>
         <ul style="margin:8px 0 0 20px; padding:0;">
           <li>Cable weights are approximate and vary by manufacturer</li>
-          <li>Armoured cables include steel wire armour (SWA) or aluminium wire armour</li>
+          <li>Armoured cables include steel wire armour (SWA, multicore) or aluminium wire armour (AWA, single-core AC)</li>
           <li>Values based on XLPE/PVC insulated cables with PVC outer sheath</li>
           <li>Use for ordering, transport planning, and cable support design</li>
           <li>Actual weights should be confirmed with manufacturer datasheets</li>
@@ -99,7 +247,7 @@
         <strong>Typical Applications:</strong>
         <ul style="margin:8px 0 0 20px; padding:0;">
           <li><strong>Material Ordering:</strong> Calculate total cable weight for procurement and delivery logistics</li>
-          <li><strong>Cable Support Design:</strong> Determine support spacing and capacity per AS/NZS 3000 Table 4.1</li>
+          <li><strong>Cable Support Design:</strong> Determine support loads (support requirements: AS/NZS 3000 Clause 3.9.3; spacing per manufacturer)</li>
           <li><strong>Transport & Handling:</strong> Plan lifting equipment and drum sizes for installation</li>
           <li><strong>Cable Tray Loading:</strong> Calculate tray loading to ensure compliance with manufacturer specifications</li>
           <li><strong>Cost Estimation:</strong> Weight-based freight calculations for project budgeting</li>
@@ -109,7 +257,7 @@
       <div class="info-box">
         <strong>Reference Standards:</strong>
         <ul style="margin:8px 0 0 20px; padding:0;">
-          <li>AS/NZS 3000 - Electrical installations (Wiring Rules) - Table 4.1: Cable support spacing</li>
+          <li>AS/NZS 3000 - Wiring Rules - Clause 3.9.3 (support of wiring systems)</li>
           <li>AS/NZS 3008.1.1 - Electrical installations - Selection of cables (cable specifications)</li>
           <li>AS/NZS 5000.1 - Electric cables - Polymeric insulated (cable construction standards)</li>
           <li>Manufacturer datasheets for specific cable products and exact weights</li>
@@ -190,7 +338,65 @@
       }
     };
 
+    const RHO = { cu: 8.89, al: 2.70 }; // conductor density g/cm³ = kg/m per 1000 mm²
+    const G = 9.81;
+    const MAX_LEN = 100000;
+    // Typical earth conductor size per AS/NZS 3000 Table 5.1 (Cu active ≥ 16 mm² ~ half size)
+    const EARTH_SIZE = { 1.5: 1.5, 2.5: 2.5, 4: 2.5, 6: 2.5, 10: 4, 16: 6, 25: 6, 35: 10, 50: 16, 70: 25, 95: 25, 120: 35, 150: 50, 185: 70, 240: 95, 300: 120 };
+    // Generic weight multipliers for construction variants (labelled estimates)
+    const VARIANT = {
+      xlpe: { name: 'XLPE/PVC', wf: 1.00, odf: 1.00 },
+      pvc:  { name: 'PVC/PVC (V-90)', wf: 1.04, odf: 1.05 },
+      lszh: { name: 'XLPE/LSZH', wf: 1.05, odf: 1.02 },
+      flex: { name: 'Flexible Class 5', wf: 1.03, odf: 1.08 }
+    };
+    // Generic timber/steel drums (typical industry sizes, NOT a specific manufacturer). Dimensions mm, tare kg.
+    const DRUMS = [
+      { id: 'D-0.8', F: 800,  B: 400,  T: 450,  tare: 30 },
+      { id: 'D-1.0', F: 1000, B: 500,  T: 550,  tare: 55 },
+      { id: 'D-1.2', F: 1200, B: 600,  T: 650,  tare: 90 },
+      { id: 'D-1.4', F: 1400, B: 750,  T: 750,  tare: 140 },
+      { id: 'D-1.6', F: 1600, B: 900,  T: 850,  tare: 200 },
+      { id: 'D-1.8', F: 1800, B: 1000, T: 1000, tare: 280 },
+      { id: 'D-2.0', F: 2000, B: 1200, T: 1100, tare: 380 },
+      { id: 'D-2.2', F: 2200, B: 1300, T: 1200, tare: 480 },
+      { id: 'D-2.4', F: 2400, B: 1400, T: 1300, tare: 620 },
+      { id: 'D-2.8', F: 2800, B: 1600, T: 1500, tare: 900 }
+    ];
+
     let lastWeightResult = null;
+    let current = null;
+    const fmt = (v, d = 2) => Number(v).toLocaleString('en-AU', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const num = (id, d) => OmniValidate.parseNum(id, d);
+    const grid = rows => '<div style="display:grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin:12px 0;">' +
+      rows.map(r => '<strong>' + r[0] + '</strong><span>' + r[1] + '</span>').join('') + '</div>';
+    const status = (ok, txt) => '<span style="color:' + (ok ? 'var(--success, #16a34a)' : 'var(--danger, #dc2626)') + '; font-weight:600;">' + (ok ? '&#10003; ' : '&#10007; ') + txt + '</span>';
+
+    // Estimated overall diameter (mm) – generic geometric model, user override available
+    function estimateOD(size, cores, conductor, armoured, variantKey, withEarth) {
+      const dc = Math.sqrt(4 * size / Math.PI) * (variantKey === 'flex' ? 1.20 : 1.12);
+      const ins = size <= 6 ? 0.8 : size <= 35 ? 1.0 : size <= 95 ? 1.2 : size <= 185 ? 1.6 : 1.8;
+      const dcore = dc + 2 * ins;
+      const layup = { 1: 1, 2: 2, 3: 2.16, 4: 2.42, 5: 2.70 }[cores + (withEarth && cores < 5 ? 1 : 0)] || 2.7;
+      let d = dcore * layup;
+      if (cores > 1) d += 2 * 0.8; // bedding/inner sheath
+      if (armoured) d += 2 * (d < 15 ? 0.9 : d < 30 ? 1.25 : d < 60 ? 1.6 : 2.0);
+      d += 2 * Math.max(1.4, 0.035 * d + 1.0); // outer sheath
+      return d * VARIANT[variantKey].odf;
+    }
+
+    function syncSizes() {
+      const isAl = document.getElementById('conductor').value === 'al';
+      const sel = document.getElementById('cableSize');
+      [...sel.options].forEach(o => { o.disabled = isAl && parseFloat(o.value) < 16; o.hidden = o.disabled; });
+      if (sel.selectedOptions[0].disabled) sel.value = '16';
+    }
+
+    function hideResults() {
+      ['resultBox', 'scrapResult', 'drumResult', 'pullResult', 'riserResult'].forEach(id => document.getElementById(id).style.display = 'none');
+      current = null; lastWeightResult = null;
+    }
 
     function exportWeightResult() {
       if (!lastWeightResult) { OmniToast.show('Calculate first', 'warn'); return; }
@@ -200,79 +406,235 @@
         [
           ['Cable Spec', r.spec],
           ['Weight per meter', r.wpm + ' kg/m'],
+          ['Overall diameter', r.od + ' mm'],
           ['Cable Length', r.length + ' m'],
-          ['Total Weight', r.total + ' kg']
+          ['Total Weight', r.total + ' kg'],
+          ['Conductor mass', r.condMass + ' kg']
         ],
         'cable-weight-result'
       );
     }
 
-    function calculateWeight() {
+    function readCable(quiet) {
       OmniValidate.clearErrors();
-      const length = OmniValidate.parseNum('cableLength', 100);
-      if (length <= 0) { OmniToast.show('Cable length must be > 0', 'warn'); return; }
+      const lenEl = document.getElementById('cableLength');
+      const length = parseFloat(lenEl.value);
+      if (!(length > 0) || length > MAX_LEN) {
+        lenEl.classList.add('input-error');
+        if (!quiet) OmniToast.show('Cable length must be greater than 0 and at most ' + MAX_LEN.toLocaleString('en-AU') + ' m', 'warn');
+        hideResults(); return null;
+      }
       const size = parseFloat(document.getElementById('cableSize').value);
       const cores = parseInt(document.getElementById('cores').value);
-      const length = parseFloat(document.getElementById('cableLength').value);
       const conductor = document.getElementById('conductor').value;
       const isArmoured = document.getElementById('armoured').value === 'true';
-
+      const variantKey = document.getElementById('variant').value;
+      const withEarth = document.getElementById('withEarth').value === '1' && cores > 1;
       const type = isArmoured ? 'armoured' : 'unarmoured';
-      
-      let weightPerMeter = 0;
-      
-      if (CABLE_WEIGHTS[conductor] && CABLE_WEIGHTS[conductor][type] && 
-          CABLE_WEIGHTS[conductor][type][size] && CABLE_WEIGHTS[conductor][type][size][cores]) {
-        weightPerMeter = CABLE_WEIGHTS[conductor][type][size][cores];
-      } else {
-        alert('Cable configuration not available in database');
-        return;
+      const base = CABLE_WEIGHTS[conductor]?.[type]?.[size]?.[cores];
+      if (!base) {
+        if (!quiet) OmniToast.show('Cable configuration not available (aluminium starts at 16 mm²)', 'warn');
+        hideResults(); return null;
       }
-
-      const totalWeight = weightPerMeter * length;
+      const v = VARIANT[variantKey];
+      const eSize = withEarth ? EARTH_SIZE[size] : 0;
+      // Earth core always copper; ~35% extra for insulation/filler
+      const earthKgM = withEarth ? eSize * RHO.cu / 1000 * 1.35 : 0;
+      const wpm = base * v.wf + earthKgM;
+      const odUser = parseFloat(document.getElementById('odOverride').value);
+      const odEst = estimateOD(size, cores, conductor, isArmoured, variantKey, withEarth);
+      const od = odUser > 0 ? odUser : odEst;
+      // Conductor mass: cores × A × ρ × 1.02 lay-up allowance (+ Cu earth)
+      const condKgM = cores * size * RHO[conductor] / 1000 * 1.02;
+      const earthCondKgM = withEarth ? eSize * RHO.cu / 1000 * 1.02 : 0;
       const conductorName = conductor === 'cu' ? 'Copper' : 'Aluminium';
-      const armouredType = isArmoured ? 'SWA (Steel Wire Armoured)' : 'Unarmoured';
-      lastWeightResult = {
-        spec: cores + 'C x ' + size + 'mm² ' + conductorName + ' ' + armouredType,
-        wpm: weightPerMeter.toFixed(3), length, total: totalWeight.toFixed(2)
-      };
-      let referenceSource = '';
-      let referenceLink = '';
-      
-      if (conductor === 'cu' && isArmoured) {
-        referenceSource = 'Olex Australia - Steel Wire Armoured Cables';
-        referenceLink = 'https://www.olex.com.au/products';
-      } else if (conductor === 'cu' && !isArmoured) {
-        referenceSource = 'Prysmian Group Australia - Cable Technical Data';
-        referenceLink = 'https://au.prysmiangroup.com/en/business-markets/markets/installers';
-      } else if (conductor === 'al' && isArmoured) {
-        referenceSource = 'Nexans Australia - LV Power Cables';
-        referenceLink = 'https://www.nexans.com.au/products.html';
-      } else {
-        referenceSource = 'Prysmian Group Australia - Cable Technical Data';
-        referenceLink = 'https://au.prysmiangroup.com/en/business-markets/markets/installers';
-      }
-
-      document.getElementById('totalWeight').textContent = totalWeight.toFixed(2) + ' kg';
-      document.getElementById('resultDetails').innerHTML = `
-        <div style="display:grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin-bottom:16px;">
-          <strong>Cable Specification:</strong>
-          <span>${cores} Core &times; ${size} mm&sup2; ${conductorName} ${armouredType}</span>
-          
-          <strong>Weight per meter:</strong>
-          <span>${weightPerMeter.toFixed(3)} kg/m</span>
-          
-          <strong>Cable length:</strong>
-          <span>${length} m</span>
-        </div>
-        <div style="padding-top:12px; border-top:2px solid var(--border-light); font-size:0.9em;">
-          <strong>Data Source:</strong> 
-          <a href="${referenceLink}" target="_blank" style="color:var(--accent); text-decoration:underline; font-weight:normal;">${referenceSource}</a>
-        </div>
-      `;
-      
-      document.getElementById('resultBox').style.display = 'block';
+      const armourName = isArmoured ? (cores === 1 ? 'AWA (single-core, non-magnetic armour)' : 'SWA') : 'Unarmoured';
+      const spec = cores + 'C' + (withEarth ? '+E(' + eSize + ')' : '') + ' × ' + size + 'mm² ' + conductorName + ' ' + v.name + ' ' + armourName;
+      return { length, size, cores, conductor, isArmoured, variantKey, withEarth, eSize, wpm, od, odEst, odUser: odUser > 0, condKgM, earthCondKgM, spec, conductorName };
     }
+
+    function calculateWeight() {
+      const c = readCable(false);
+      if (!c) return;
+      current = c;
+      const totalWeight = c.wpm * c.length;
+      const condMass = (c.condKgM + c.earthCondKgM) * c.length;
+      lastWeightResult = { spec: c.spec, wpm: c.wpm.toFixed(3), od: c.od.toFixed(1), length: c.length, total: totalWeight.toFixed(2), condMass: condMass.toFixed(1) };
+      const condArea = c.od * c.od * Math.PI / 4;
+      document.getElementById('totalWeight').textContent = fmt(totalWeight) + ' kg';
+      document.getElementById('resultDetails').innerHTML = grid([
+        ['Cable Specification:', esc(c.spec)],
+        ['Weight per metre:', c.wpm.toFixed(3) + ' kg/m (' + (c.wpm * G).toFixed(1) + ' N/m)'],
+        ['Overall diameter:', c.od.toFixed(1) + ' mm ' + (c.odUser ? '(user override)' : '(generic estimate – confirm on datasheet)')],
+        ['Cable cross-section:', fmt(condArea, 0) + ' mm² (for conduit fill – see conduit fill tool)'],
+        ['Cable length:', fmt(c.length, 0) + ' m'],
+        ['Conductor mass:', fmt(condMass, 1) + ' kg']
+      ]) + '<div style="padding-top:12px; border-top:2px solid var(--border-light); font-size:0.9em;"><strong>Data basis:</strong> Generic typical values for planning only. ' +
+        (c.variantKey !== 'xlpe' || c.withEarth ? 'Variant/earth adjustments are calculated estimates. ' : '') +
+        'Confirm weights and diameters with the selected manufacturer’s datasheet.</div>';
+      document.getElementById('resultBox').style.display = 'block';
+      calcScrap();
+      ['drumResult', 'pullResult', 'riserResult'].forEach(id => document.getElementById(id).style.display = 'none');
+    }
+
+    function need() {
+      if (!current) { calculateWeight(); }
+      return current;
+    }
+
+    function calcScrap() {
+      const c = current; if (!c) return;
+      const rec = Math.min(100, Math.max(0, num('recovery', 100))) / 100;
+      const pCu = Math.max(0, num('priceCu', 0)), pAl = Math.max(0, num('priceAl', 0));
+      const mMain = c.condKgM * c.length, mE = c.earthCondKgM * c.length;
+      const pMain = c.conductor === 'cu' ? pCu : pAl;
+      const val = (mMain * pMain + mE * pCu) * rec;
+      const el = document.getElementById('scrapResult');
+      el.innerHTML = grid([
+        [c.conductorName + ' mass:', fmt(mMain, 1) + ' kg (' + c.cores + ' × ' + c.size + ' mm² × ' + RHO[c.conductor] + ' g/cm³ × 1.02 lay)'],
+        ...(mE ? [['Copper earth mass:', fmt(mE, 1) + ' kg']] : []),
+        ['Estimated metal value:', '$' + fmt(val) + ' at ' + (rec * 100).toFixed(0) + '% of entered price'],
+        ['Metal value per metre:', '$' + fmt(val / c.length) + '/m']
+      ]) + '<small>Metal prices are user-entered; check current LME/scrap merchant rates. Excludes sheath, armour and stripping costs.</small>';
+      el.style.display = 'block';
+    }
+
+    function drumCapacity(d, od, clear) {
+      const H = (d.F - d.B) / 2 - clear;
+      const layers = Math.floor(H / od), turns = Math.floor(d.T / od);
+      let L = 0;
+      for (let i = 1; i <= layers; i++) L += Math.PI * (d.B + od * (2 * i - 1)) * turns / 1000;
+      return { layers, turns, L: L * 0.92 }; // 0.92 winding efficiency
+    }
+
+    function selectDrum() {
+      const c = need(); if (!c) return;
+      const bf = num('bendFactor', 15), clear = num('drumClear', 50);
+      const minB = bf * c.od;
+      const ok = DRUMS.filter(d => d.B >= minB).map(d => ({ d, cap: drumCapacity(d, c.od, clear) })).filter(x => x.cap.L >= c.length);
+      const el = document.getElementById('drumResult');
+      const cableKg = c.wpm * c.length;
+      if (!ok.length) {
+        el.innerHTML = '<div class="result-box">' + status(false, 'No generic drum fits ' + fmt(c.length, 0) + ' m of ' + c.od.toFixed(1) + ' mm cable (min barrel ' + fmt(minB, 0) + ' mm). Split the length over multiple drums or consult the supplier.') + '</div>';
+      } else {
+        const x = ok[0];
+        el.innerHTML = '<div class="result-box"><h3>Suggested drum: ' + x.d.id + '</h3>' + grid([
+          ['Flange × barrel × traverse:', x.d.F + ' × ' + x.d.B + ' × ' + x.d.T + ' mm'],
+          ['Capacity at this OD:', fmt(x.cap.L, 0) + ' m (' + x.cap.layers + ' layers × ' + x.cap.turns + ' turns)'],
+          ['Barrel check:', status(x.d.B >= minB, x.d.B + ' mm ≥ ' + fmt(minB, 0) + ' mm (' + bf + ' × OD)')],
+          ['Cable weight:', fmt(cableKg, 0) + ' kg'],
+          ['Drum tare (typical):', fmt(x.d.tare, 0) + ' kg'],
+          ['Gross lift weight:', '<strong>' + fmt(cableKg + x.d.tare, 0) + ' kg</strong> (' + fmt((cableKg + x.d.tare) * G / 1000, 1) + ' kN)']
+        ]) + '<small>Capacity L = 0.92 × Σ π(B + d(2i−1)) × ⌊T/d⌋ over ⌊(F−B)/2 − clearance⌋/d layers. Drum sizes and tares are generic typical values – confirm with the cable supplier. Select lifting gear with appropriate WLL plus spindle/spreader mass.</small></div>';
+      }
+      el.style.display = 'block';
+    }
+
+    // ---- Pulling tension ----
+    let segs = [];
+    function renderSegs() {
+      document.getElementById('pullSegs').innerHTML = segs.map((s, i) => '<div class="input-row" style="align-items:end;">' +
+        (s.t === 'straight'
+          ? '<div class="input-group"><label>' + (i + 1) + '. Straight length (m)</label><input type="number" min="0" step="1" value="' + s.L + '" oninput="segs[' + i + '].L=parseFloat(this.value)||0"></div>' +
+            '<div class="input-group"><label>Slope (° rise, + up)</label><input type="number" step="5" min="-90" max="90" value="' + s.a + '" oninput="segs[' + i + '].a=parseFloat(this.value)||0"></div>'
+          : '<div class="input-group"><label>' + (i + 1) + '. Bend angle (°)</label><input type="number" min="0" max="180" step="5" value="' + s.deg + '" oninput="segs[' + i + '].deg=parseFloat(this.value)||0"></div>' +
+            '<div class="input-group"><label>Bend radius (m)</label><input type="number" min="0.05" step="0.05" value="' + s.R + '" oninput="segs[' + i + '].R=parseFloat(this.value)||0"></div>') +
+        '<button class="btn-export" style="margin-bottom:12px;" onclick="segs.splice(' + i + ',1);renderSegs()">Remove</button></div>').join('');
+    }
+    function addSeg(t) { segs.push(t === 'straight' ? { t, L: 50, a: 0 } : { t, deg: 90, R: 0.6 }); renderSegs(); }
+    document.getElementById('pullSegs').addEventListener('input', () => { document.getElementById('pullResult').style.display = 'none'; });
+
+    function calcPull() {
+      const c = need(); if (!c) return;
+      if (!segs.length) { OmniToast.show('Add at least one straight or bend segment', 'warn'); return; }
+      const mu = num('mu', 0.35);
+      const w = c.wpm * G; // N/m
+      const ms = document.getElementById('maxStress').value.split('/').map(parseFloat);
+      const sigma = c.conductor === 'cu' ? (ms[0] || 50) : (ms[1] || ms[0] || 30);
+      const method = document.getElementById('pullMethod').value;
+      const tMaxEye = sigma * c.cores * c.size;
+      const tMax = method === 'eye' ? tMaxEye : Math.min(tMaxEye, num('sockMax', 5000));
+      const swpMax = num('maxSwp', 3000);
+      let T = 0, swpWorst = 0, rows = [];
+      segs.forEach((s, i) => {
+        if (s.t === 'straight') {
+          const a = s.a * Math.PI / 180;
+          T = T + w * s.L * (mu * Math.cos(a) + Math.sin(a));
+          T = Math.max(T, 0);
+          rows.push([(i + 1) + '. Straight ' + s.L + ' m @ ' + s.a + '°', fmt(T, 0) + ' N']);
+        } else {
+          T = T * Math.exp(mu * s.deg * Math.PI / 180);
+          const swp = s.R > 0 ? T / s.R : Infinity;
+          swpWorst = Math.max(swpWorst, swp);
+          rows.push([(i + 1) + '. Bend ' + s.deg + '° R' + s.R + ' m', fmt(T, 0) + ' N, SWP ' + fmt(swp, 0) + ' N/m']);
+        }
+      });
+      const el = document.getElementById('pullResult');
+      el.innerHTML = '<div class="result-box"><h3>Final pulling tension: ' + fmt(T / 1000, 2) + ' kN</h3>' + grid(rows) + grid([
+        ['Max permissible tension:', fmt(tMax, 0) + ' N (' + (method === 'eye' ? sigma + ' N/mm² × ' + c.cores + ' × ' + c.size + ' mm²' : 'lesser of eye limit and grip limit') + ')'],
+        ['Tension check:', status(T <= tMax, fmt(T, 0) + ' N vs ' + fmt(tMax, 0) + ' N')],
+        ['Sidewall pressure check:', swpWorst ? status(swpWorst <= swpMax, 'worst ' + fmt(swpWorst, 0) + ' N/m vs ' + fmt(swpMax, 0) + ' N/m') : 'no bends']
+      ]) + '<small>Straight: T₂ = T₁ + wL(μ cos θ + sin θ). Bend (capstan): T₂ = T₁·e^(μφ). SWP = T₂/R. Pull from the end nearest the bends where possible; reversing direction changes the result. Limits shown are typical rule-of-thumb defaults – use the manufacturer’s values. Bend radius must also satisfy AS/NZS 3000 Clause 3.9.5 / manufacturer minimum.</small></div>';
+      el.style.display = 'block';
+    }
+
+    function calcRiser() {
+      const c = need(); if (!c) return;
+      const H = num('riserH', 30), sp = num('cleatSp', 1.5), sf = num('riserSf', 2);
+      if (H <= 0 || sp <= 0) { OmniToast.show('Height and spacing must be > 0', 'warn'); return; }
+      const perCleat = c.wpm * sp * G, total = c.wpm * H * G;
+      const el = document.getElementById('riserResult');
+      el.innerHTML = '<div class="result-box"><h3>Load per cleat: ' + fmt(perCleat, 0) + ' N (' + fmt(c.wpm * sp, 1) + ' kg)</h3>' + grid([
+        ['Number of cleats:', Math.ceil(H / sp) + 1],
+        ['Design load per cleat (× ' + sf + '):', fmt(perCleat * sf, 0) + ' N'],
+        ['Total riser self-weight:', fmt(c.wpm * H, 0) + ' kg (' + fmt(total / 1000, 2) + ' kN)'],
+        ['Top support if hung from top:', fmt(total * sf / 1000, 2) + ' kN design load']
+      ]) + '<small>Load per cleat = w × spacing × g, assuming each cleat grips and carries its own span (friction grip must be adequate). For long vertical runs use intermediate cable grips/cleats so the conductor does not creep; see AS/NZS 3000 Clause 3.9.3 and the cleat manufacturer’s axial rating.</small></div>';
+      el.style.display = 'block';
+    }
+
+    // ---- Multi-cable tray schedule (localStorage) ----
+    const RUN_KEY = 'omni-cableweight-runs';
+    let runs = [];
+    try { runs = JSON.parse(localStorage.getItem(RUN_KEY)) || []; } catch (e) { runs = []; }
+    function saveRuns() { try { localStorage.setItem(RUN_KEY, JSON.stringify(runs)); } catch (e) {} }
+    function addRun() {
+      const c = need(); if (!c) return;
+      const qty = Math.max(1, Math.round(num('runQty', 1)));
+      runs.push({ tag: document.getElementById('runTag').value.trim(), spec: c.spec, wpm: +c.wpm.toFixed(3), od: +c.od.toFixed(1), qty });
+      saveRuns(); renderRuns(); OmniToast.show('Added to schedule', 'success');
+    }
+    function clearRuns() { runs = []; saveRuns(); renderRuns(); document.getElementById('trayResult').style.display = 'none'; }
+    function renderRuns() {
+      const el = document.getElementById('runTable');
+      if (!runs.length) { el.innerHTML = '<p style="font-size:0.9em;">No cables in schedule.</p>'; return; }
+      el.innerHTML = '<table class="ref-table" style="margin:12px 0;"><tr><th>Tag</th><th>Cable</th><th>Qty</th><th>kg/m</th><th>Sub kg/m</th><th></th></tr>' +
+        runs.map((r, i) => '<tr><td>' + esc(r.tag || '-') + '</td><td>' + esc(r.spec) + '</td><td>' + r.qty + '</td><td>' + r.wpm.toFixed(3) + '</td><td>' + (r.wpm * r.qty).toFixed(2) +
+          '</td><td><button class="btn-export" onclick="runs.splice(' + i + ',1);saveRuns();renderRuns()">×</button></td></tr>').join('') + '</table>';
+    }
+    function calcTray() {
+      if (!runs.length) { OmniToast.show('Add cables to the schedule first', 'warn'); return; }
+      const rated = num('trayRated', 60), rs = num('trayRatedSpan', 3), sp = num('traySpan', 2), wd = num('trayWidth', 300), al = num('trayAllow', 25) / 100;
+      const kgm = runs.reduce((a, r) => a + r.wpm * r.qty, 0);
+      const design = kgm * (1 + al);
+      // UDL bending moment wL²/8: allowable load scales with (rated span / actual span)², capped at 1.5× as a conservative limit
+      const allow = rated * Math.min(1.5, Math.pow(rs / sp, 2));
+      const sumWidth = runs.reduce((a, r) => a + r.od * r.qty, 0);
+      const el = document.getElementById('trayResult');
+      el.innerHTML = '<div class="result-box"><h3>Tray load: ' + fmt(design, 1) + ' kg/m (incl. ' + (al * 100).toFixed(0) + '% allowance)</h3>' + grid([
+        ['Cable load (as scheduled):', fmt(kgm, 2) + ' kg/m (' + fmt(kgm * G, 0) + ' N/m)'],
+        ['Allowable at ' + sp + ' m span:', fmt(allow, 1) + ' kg/m (rated ' + rated + ' kg/m at ' + rs + ' m, scaled by (L₀/L)²' + (rs / sp > 1.22 ? ', capped 1.5×' : '') + ')'],
+        ['Load check:', status(design <= allow, 'utilisation ' + fmt(design / allow * 100, 0) + '%')],
+        ['Load per support:', fmt(design * sp * G, 0) + ' N'],
+        ['Single-layer width used:', fmt(sumWidth, 0) + ' mm of ' + wd + ' mm (' + fmt(sumWidth / wd * 100, 0) + '%)']
+      ]) + '<small>Use the tray manufacturer’s load/span chart (tested to AS/NZS 61537) where available; the (L₀/L)² scaling is an approximation for a uniformly distributed load and deflection may govern. Width check assumes cables laid side by side touching – derating groups per AS/NZS 3008.1.1 may require spacing.</small></div>';
+      el.style.display = 'block';
+    }
+
+    document.getElementById('conductor').addEventListener('change', () => { syncSizes(); hideResults(); });
+    ['cableSize', 'cores', 'armoured', 'variant', 'withEarth', 'odOverride', 'cableLength'].forEach(id => document.getElementById(id).addEventListener('change', hideResults));
+    ['priceCu', 'priceAl', 'recovery'].forEach(id => document.getElementById(id).addEventListener('input', calcScrap));
+    syncSizes(); addSeg('straight'); addSeg('bend'); addSeg('straight'); renderRuns();
   </script>
 </body>
 </html>

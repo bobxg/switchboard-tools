@@ -34,6 +34,16 @@
         .demand-breakdown .row-note { font-size: 0.85em; color: var(--text-secondary); }
         .demand-breakdown .group-header td { font-weight: 700; color: var(--accent); padding-top: 10px; border-bottom: 1px solid var(--accent); }
         .demand-breakdown .total-row td { font-weight: 700; font-size: 1.05em; border-top: 2px solid var(--accent); padding-top: 10px; }
+        .md-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+        .md-items input[type=text] { width: 140px; text-align: left; }
+        .md-items select { max-width: 170px; }
+        .md-small-btn { background: var(--accent); color: #fff; border: none; padding: 7px 14px; cursor: pointer; font-size: 0.9em; margin: 4px 6px 4px 0; }
+        .md-del { background: #dc2626; color: #fff; border: none; padding: 4px 9px; cursor: pointer; }
+        .md-warn { color: var(--text-warn); font-weight: 600; }
+        .phase-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 10px 0; }
+        .phase-cell { border: 2px solid var(--border-light); padding: 8px 10px; text-align: center; background: var(--bg-card); }
+        .phase-cell.heavy { border-color: #dc2626; }
+        .phase-cell .pv { font-size: 1.2em; font-weight: 700; color: var(--accent); }
         @media print {
           .top-tabs, .sub-tabs, .add-row-btn, .remove-btn, .reset-btn,
           .calc-button, .export-section { display: none !important; }
@@ -44,6 +54,9 @@
           .sub-tabs { flex-wrap: wrap; }
           .sub-tab { padding: 10px 14px; font-size: 0.9em; }
           .load-table input { width: 60px; }
+          .tab-panel .calc-section { overflow-x: auto; }
+          .summary-card select, .summary-card input { max-width: 100%; min-width: 0; box-sizing: border-box; }
+          .summary-card .input-group { min-width: 0; }
         }
   </style>
 </head>
@@ -399,6 +412,17 @@
             </tbody>
           </table>
 
+          <h3>Per-Phase Unit Allocation (optional)</h3>
+          <div class="diversity-ref">
+            Enter how many living units are connected to each phase. Each phase's unit loading is worked out with the column for <em>that</em> phase's unit count. Communal loads are taken as balanced (the same on each phase), and the heaviest phase sets the result, main switch and consumer mains. If the counts don't add up to the total units, the even split above is used.
+          </div>
+          <div class="input-row three">
+            <div class="input-group"><label for="c1mPhL1">Units on L1</label><input type="number" id="c1mPhL1" min="0" value="" placeholder="auto" oninput="c1Calc()"></div>
+            <div class="input-group"><label for="c1mPhL2">Units on L2</label><input type="number" id="c1mPhL2" min="0" value="" placeholder="auto" oninput="c1Calc()"></div>
+            <div class="input-group"><label for="c1mPhL3">Units on L3</label><input type="number" id="c1mPhL3" min="0" value="" placeholder="auto" oninput="c1Calc()"></div>
+          </div>
+          <div id="c1mPhaseOut"></div>
+
           <div class="result-box" id="c1mResult">
             <h3>Multiple Dwelling &mdash; Maximum Demand (Table C1)</h3>
             <div class="result-grid">
@@ -629,6 +653,22 @@
           </tbody>
         </table>
 
+        <h3>Itemised Load Schedule (optional)</h3>
+        <div class="diversity-ref">
+          Add any number of loads. On each phase, the items in each Table C2 category are ranked by current and the column's diversity is applied (highest, 2nd highest, remainder). Three-phase items load every phase. Current: 1&phi; I = P/(V&middot;pf), 3&phi; I = P/(&radic;3&middot;400&middot;pf).
+          <strong>Use either the fixed fields above or itemised rows for a category, not both.</strong> If you use both, the highest itemised load is also counted at full load.
+        </div>
+        <div class="md-scroll">
+        <table class="load-table demand-breakdown md-items" id="c2ItemTable">
+          <thead><tr><th>Description</th><th>Category</th><th>kW</th><th>pf</th><th>Phase</th><th>I (A)</th><th>Factor</th><th>Demand (A)</th><th></th></tr></thead>
+          <tbody id="c2ItemBody"></tbody>
+        </table>
+        </div>
+        <button class="md-small-btn" onclick="c2AddItem()">+ Add load</button>
+        <button class="md-small-btn" onclick="c2AddItem({name:'AHU-1',cat:'motor',kw:7.5,pf:0.85,ph:'3'});c2AddItem({name:'EF-1',cat:'motor',kw:1.1,pf:0.8,ph:'L1'});">+ Example motors</button>
+        <div id="c2ItemWarn" class="note-text"></div>
+        <div id="c2PhaseOut"></div>
+
         <div class="result-box" id="c2Result">
           <h3>Non-Domestic Maximum Demand (Table C2)</h3>
           <div class="result-grid">
@@ -800,6 +840,56 @@
           </table>
         </div>
 
+        <div class="summary-card" id="summaryPV">
+          <h3>Solar PV / Battery / EV Load Management (optional)</h3>
+          <div class="diversity-ref">
+            Notes for the network application and certifier. <strong>PV generation is not deducted from maximum demand</strong>, because PV output may be zero when demand peaks. EV chargers under an EV load management system (demand-managed) may be counted at the managed limit, per AS/NZS 3000 Appendix C (EV charging provisions, Amendment 2). Grid charging of a battery is added as load. Check these against the current edition and the local network operator's rules (e.g. AS/NZS 4777.1 and the network's export limit).
+          </div>
+          <div class="input-row three">
+            <div class="input-group"><label for="pvBasis">Apply to</label>
+              <select id="pvBasis" onchange="pvCalc()">
+                <option value="c1s">C1 Single dwelling</option>
+                <option value="c1m">C1 Multiple dwellings</option>
+                <option value="c2">C2 Non-domestic</option>
+              </select></div>
+            <div class="input-group"><label for="pvKVA">PV inverter rating (kVA)</label><input type="number" id="pvKVA" min="0" step="0.1" value="0" oninput="pvCalc()"></div>
+            <div class="input-group"><label for="pvExport">Export limit (kW, 0 = none set)</label><input type="number" id="pvExport" min="0" step="0.1" value="0" oninput="pvCalc()"></div>
+          </div>
+          <div class="input-row three">
+            <div class="input-group"><label for="batKVA">Battery inverter rating (kVA)</label><input type="number" id="batKVA" min="0" step="0.1" value="0" oninput="pvCalc()"></div>
+            <div class="input-group"><label for="batGridKW">Battery grid-charge rate (kW, 0 = PV only)</label><input type="number" id="batGridKW" min="0" step="0.1" value="0" oninput="pvCalc()"></div>
+            <div class="input-group"><label for="evlmLimit">EV load management limit (A per phase, 0 = none)</label><input type="number" id="evlmLimit" min="0" step="1" value="0" oninput="pvCalc()"></div>
+          </div>
+          <div id="pvOut"></div>
+        </div>
+
+        <div class="summary-card" id="summaryCable">
+          <h3>Consumer Mains / Submains Sizing</h3>
+          <div class="input-row three">
+            <div class="input-group"><label for="cblBasis">Design current from</label>
+              <select id="cblBasis" onchange="cblUpdate()">
+                <option value="pv">Adjusted demand (PV/EV section above)</option>
+                <option value="c1s">C1 Single dwelling</option>
+                <option value="c1m">C1 Multiple dwellings</option>
+                <option value="c2">C2 Non-domestic</option>
+                <option value="c3">C3 Energy demand</option>
+              </select></div>
+            <div class="input-group"><label>Design current I<sub>B</sub> (heaviest phase)</label><div id="cblIb" style="padding:8px 12px;font-weight:700;color:var(--accent);font-size:1.1em;">0 A</div></div>
+            <div class="input-group"><label>&nbsp;</label><button class="md-small-btn" onclick="cblOpen()">Size cable in AS/NZS 3008 tool &#8594;</button></div>
+          </div>
+          <p class="note-text">The current opens in the Cable Sizing page and is also copied to the clipboard. If that page does not fill it in, paste it in. Enter the selected cable below so it is printed in the report. AS/NZS 3000 Clause 3.6: voltage drop from the point of supply to any point in the installation must not exceed 5%.</p>
+          <div class="input-row three">
+            <div class="input-group"><label for="cblSize">Selected cable (e.g. 4C+E 35 mm&sup2; Cu XLPE)</label><input type="text" id="cblSize" oninput="cblUpdate()"></div>
+            <div class="input-group"><label for="cblLen">Route length (m)</label><input type="number" id="cblLen" min="0" value="" oninput="cblUpdate()"></div>
+            <div class="input-group"><label for="cblVD">Voltage drop (%)</label><input type="number" id="cblVD" min="0" step="0.01" value="" oninput="cblUpdate()"></div>
+          </div>
+          <div class="input-row three">
+            <div class="input-group"><label for="cblIz">Derated rating I<sub>z</sub> (A)</label><input type="number" id="cblIz" min="0" step="0.1" value="" oninput="cblUpdate()"></div>
+            <div class="input-group"><label for="cblIn">Protective device I<sub>n</sub> (A)</label><input type="number" id="cblIn" min="0" step="1" value="" oninput="cblUpdate()"></div>
+          </div>
+          <div id="cblOut"></div>
+        </div>
+
         <div class="export-section">
           <h3 style="margin-top:0;">Project Details</h3>
           <div class="input-row" style="margin-bottom:16px;">
@@ -832,6 +922,12 @@
               <input type="text" id="projNotes" placeholder="e.g. Preliminary design &mdash; for approval">
             </div>
           </div>
+          <h3>Project File</h3>
+          <button class="export-btn" onclick="mdSaveJSON()">&#128190; Save Project (JSON)</button>
+          <button class="export-btn" onclick="document.getElementById('mdLoadFile').click()" style="background:var(--accent);">&#128194; Load Project (JSON)</button>
+          <input type="file" id="mdLoadFile" accept=".json,application/json" style="display:none" onchange="mdLoadJSON(this)">
+          <button class="export-btn" onclick="mdClearSaved()" style="background:#64748b;">Clear Browser Save</button>
+          <p class="note-text" id="mdSaveNote">Inputs are also saved automatically in this browser.</p>
           <h3>Export Options</h3>
           <button class="export-btn" onclick="printClientReport()" style="background:var(--accent);">&#128196; Client Report (Print)</button>
           <button class="export-btn" onclick="window.print()">&#128424; Print Full Page</button>
@@ -861,7 +957,14 @@
       for (const s of std) { if (amps <= s) return s; }
       return '> 4000';
     }
+    function num(id, isInt) {
+      let v = parseFloat(document.getElementById(id).value);
+      if (!isFinite(v) || v < 0) v = 0;
+      return isInt ? Math.floor(v) : v;
+    }
+    function escHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
     function roundA(a) { return parseFloat(a.toFixed(1)); }
+    let C2_LAST = null; let C2_ITEMS = []; let C1M_PH = null;
 
     /* &#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;&#9552;
        TABLE C1 &mdash; DOMESTIC (SINGLE & MULTIPLE)
@@ -886,7 +989,7 @@
       const V = parseFloat(document.getElementById('c1Voltage').value) || 230;
 
       // (a)(i) Lighting: 3 A for 1-20 points + 2 A for each additional 20 points or part thereof
-      const lPts = parseInt(document.getElementById('c1sLightPts').value) || 0;
+      const lPts = num('c1sLightPts', true);
       let lightA = 0;
       if (lPts > 0) {
         lightA = 3;
@@ -894,12 +997,12 @@
       }
 
       // (a)(ii) Outdoor lighting >1000 W: 75% connected load
-      const outdoorW = parseFloat(document.getElementById('c1sOutdoor').value) || 0;
+      const outdoorW = num('c1sOutdoor');
       const outdoorA = outdoorW > 1000 ? roundA(outdoorW * 0.75 / V) : 0;
       const totalLightA = roundA(lightA + outdoorA);
 
       // (b)(i) Socket-outlets &#8804;10 A: 10 A for 1-20 points + 5 A per additional 20 or part
-      const sPts = parseInt(document.getElementById('c1sSocketPts').value) || 0;
+      const sPts = num('c1sSocketPts', true);
       let sockA = 0;
       if (sPts > 0) {
         sockA = 10;
@@ -907,40 +1010,40 @@
       }
 
       // (b)(ii) 15 A: +10 A if any exist
-      const s15 = parseInt(document.getElementById('c1sSock15').value) || 0;
+      const s15 = num('c1sSock15', true);
       // (b)(iii) 20 A: +15 A if any exist. Both apply independently.
-      const s20 = parseInt(document.getElementById('c1sSock20').value) || 0;
+      const s20 = num('c1sSock20', true);
       const sockBoost = (s15 > 0 ? 10 : 0) + (s20 > 0 ? 15 : 0);
       const totalSockA = sockA + sockBoost;
 
       // (c) Cooking / laundry / SO >10 A: 50% connected load
-      const cookW = parseFloat(document.getElementById('c1sCookW').value) || 0;
+      const cookW = num('c1sCookW');
       const cookA = roundA(cookW * 0.5 / V);
 
       // (d) Fixed HVAC / saunas: 75% connected load
-      const hvacW = parseFloat(document.getElementById('c1sHVAC').value) || 0;
+      const hvacW = num('c1sHVAC');
       const hvacA = roundA(hvacW * 0.75 / V);
 
       // (e) Instantaneous water heater: 33.3% connected load
-      const instW = parseFloat(document.getElementById('c1sInstantWH').value) || 0;
+      const instW = num('c1sInstantWH');
       const instA = roundA(instW * 0.333 / V);
 
       // (f) Storage water heater: full-load current
-      const storW = parseFloat(document.getElementById('c1sStorageWH').value) || 0;
+      const storW = num('c1sStorageWH');
       const storA = roundA(storW / V);
 
       // (g) Spa/pool: 75% largest spa + 75% largest pool + 25% remainder
-      const spaW = parseFloat(document.getElementById('c1sSpa').value) || 0;
-      const poolW = parseFloat(document.getElementById('c1sPool').value) || 0;
-      const spaOtherW = parseFloat(document.getElementById('c1sSpaOther').value) || 0;
+      const spaW = num('c1sSpa');
+      const poolW = num('c1sPool');
+      const spaOtherW = num('c1sSpaOther');
       const spaA = roundA((spaW * 0.75 + poolW * 0.75 + spaOtherW * 0.25) / V);
 
       // (j)(iv) EV charging: full-load current
-      const evW = parseFloat(document.getElementById('c1sEV').value) || 0;
+      const evW = num('c1sEV');
       const evA = roundA(evW / V);
 
       // (m) Other by assessment
-      const otherA = parseFloat(document.getElementById('c1sOther').value) || 0;
+      const otherA = num('c1sOther');
 
       const totalA = roundA(totalLightA + totalSockA + cookA + hvacA + instA + storA + spaA + evA + otherA);
 
@@ -1008,7 +1111,7 @@
       document.getElementById('c1mSockF').innerHTML = sockF;
 
       // (c) Cooking &mdash; units with cooking per phase
-      const cookUnitsTotal = parseInt(document.getElementById('c1mCookUnits').value) || 0;
+      const cookUnitsTotal = num('c1mCookUnits', true);
       const cookPerPhase = Math.ceil(cookUnitsTotal / phases);
       let cookCol;
       if (cookPerPhase <= 1) cookCol = 2;
@@ -1018,7 +1121,7 @@
 
       let cookA = 0;
       let cookF = '';
-      const cookWPerUnit = parseFloat(document.getElementById('c1mCookW').value) || 0;
+      const cookWPerUnit = num('c1mCookW');
       switch (cookCol) {
         case 2:
           cookA = (cookWPerUnit * 0.5) / V;
@@ -1042,7 +1145,7 @@
       document.getElementById('c1mCookF').innerHTML = cookF;
 
       // (d) HVAC: 75% connected load per unit &times; n / V
-      const hvacPerUnit = parseFloat(document.getElementById('c1mHVACPerUnit').value) || 0;
+      const hvacPerUnit = num('c1mHVACPerUnit');
       const hvacA = roundA(hvacPerUnit * n * 0.75 / V);
       document.getElementById('c1mHVACA').textContent = hvacA.toFixed(1);
 
@@ -1075,27 +1178,27 @@
       // === Communal / Common area loading ===
 
       // (h) Communal lighting: full connected load
-      const comLightW = parseFloat(document.getElementById('c1mComLight').value) || 0;
+      const comLightW = num('c1mComLight');
       const comLightA = roundA(comLightW / V);
       document.getElementById('c1mComLightA').textContent = comLightA.toFixed(1);
 
       // (i) Communal sockets: 2 A per point, max 15 A
-      const comSockPts = parseInt(document.getElementById('c1mComSockPts').value) || 0;
+      const comSockPts = num('c1mComSockPts', true);
       const comSockA = roundA(Math.min(comSockPts * 2, 15));
       document.getElementById('c1mComSockA').textContent = comSockA.toFixed(1);
 
       // (j) Communal dryers: 50% connected load
-      const comDryerW = parseFloat(document.getElementById('c1mComDryers').value) || 0;
+      const comDryerW = num('c1mComDryers');
       const comDryerA = roundA(comDryerW * 0.5 / V);
       document.getElementById('c1mComDryerA').textContent = comDryerA.toFixed(1);
 
       // (j) Communal HVAC: 75% connected load
-      const comHVACW = parseFloat(document.getElementById('c1mComHVAC').value) || 0;
+      const comHVACW = num('c1mComHVAC');
       const comHVACA = roundA(comHVACW * 0.75 / V);
       document.getElementById('c1mComHVACA').textContent = comHVACA.toFixed(1);
 
       // (j)(iv) Communal EV: diversity varies by column
-      const comEVW = parseFloat(document.getElementById('c1mComEV').value) || 0;
+      const comEVW = num('c1mComEV');
       let evFactor;
       switch (col) {
         case 3: evFactor = 1.0; break;
@@ -1108,15 +1211,15 @@
       document.getElementById('c1mComEVF').textContent = (evFactor * 100) + '% load (Col ' + col + ')';
 
       // (k) Lifts &mdash; 125% + 75% + 50%
-      const lift1 = parseFloat(document.getElementById('c1mLift1').value) || 0;
-      const lift2 = parseFloat(document.getElementById('c1mLift2').value) || 0;
-      const lift3 = parseFloat(document.getElementById('c1mLift3').value) || 0;
+      const lift1 = num('c1mLift1');
+      const lift2 = num('c1mLift2');
+      const lift3 = num('c1mLift3');
       const liftA = roundA(lift1 * 1.25 + lift2 * 0.75 + lift3 * 0.5);
       document.getElementById('c1mLiftA').textContent = liftA.toFixed(1);
 
       // (l) Motors &mdash; full load + 50% remainder
-      const motor1 = parseFloat(document.getElementById('c1mMotor1').value) || 0;
-      const motor2 = parseFloat(document.getElementById('c1mMotor2').value) || 0;
+      const motor1 = num('c1mMotor1');
+      const motor2 = num('c1mMotor2');
       const motorA = roundA(motor1 + motor2 * 0.5);
       document.getElementById('c1mMotorA').textContent = motorA.toFixed(1);
 
@@ -1129,9 +1232,10 @@
       document.getElementById('c1mResUnits').textContent = unitTotal.toFixed(1) + ' A';
       document.getElementById('c1mResCom').textContent = comTotal.toFixed(1) + ' A';
       document.getElementById('c1mResTotal').textContent = grandTotal.toFixed(1) + ' A';
-      document.getElementById('c1mResPower').textContent = (grandTotal * V / 1000).toFixed(1) + ' kW';
+      document.getElementById('c1mResPower').textContent = (grandTotal * V * phases / 1000).toFixed(1) + ' kW';
       document.getElementById('c1mResCol').textContent = 'Col ' + col + ' (' + n + ' units/ph)';
       document.getElementById('c1mResSwitch').textContent = suggestMainSwitch(grandTotal) + ' A';
+      c1mPhaseCalc({ V, phases, totalUnits, n, cookA, hvacPerUnit, waterType, comTotal, grandTotal });
     }
 
     // Initialize
@@ -1188,14 +1292,14 @@
       }
 
       // (a) Lighting
-      const lightW = parseFloat(document.getElementById('c2Lighting').value) || 0;
+      const lightW = num('c2Lighting');
       const lightFactor = isRes ? 0.75 : 1.0;
       const lightA = roundA(lightW * lightFactor / V);
       document.getElementById('c2LightA').textContent = lightA.toFixed(1) + ' A';
       document.getElementById('c2LightF').textContent = isRes ? '75%' : '100%';
 
       // (b)(i) Socket-outlets &#8804;10 A &mdash; non-heated/cooled areas
-      const sock10 = parseInt(document.getElementById('c2Sock10').value) || 0;
+      const sock10 = num('c2Sock10', true);
       const sock10Rate = isRes ? 400 : 750;
       let sock10W = 0;
       if (sock10 > 0) sock10W = 1000 + (sock10 - 1) * sock10Rate;
@@ -1204,7 +1308,7 @@
       document.getElementById('c2Sock10F').textContent = '1000 + ' + sock10Rate + '/ea';
 
       // (b)(ii) Socket-outlets &#8804;10 A &mdash; permanently heated/cooled areas
-      const sock10HC = parseInt(document.getElementById('c2Sock10HC').value) || 0;
+      const sock10HC = num('c2Sock10HC', true);
       let sock10HCW = 0;
       if (sock10HC > 0) sock10HCW = 1000 + (sock10HC - 1) * 100;
       const sock10HCA = roundA(sock10HCW / V);
@@ -1213,31 +1317,31 @@
       const totalSockA = roundA(sock10A + sock10HCA);
 
       // (b)(iii) Socket-outlets >10 A
-      const sockHi = parseFloat(document.getElementById('c2SockHiA').value) || 0;
-      const sockRem = parseFloat(document.getElementById('c2SockRemA').value) || 0;
+      const sockHi = num('c2SockHiA');
+      const sockRem = num('c2SockRemA');
       const sockHiFactor = isRes ? 0.5 : 0.75;
       const sockHiA = roundA(sockHi + sockRem * sockHiFactor);
       document.getElementById('c2SockHiDemand').textContent = sockHiA.toFixed(1) + ' A';
       document.getElementById('c2SockHiF').textContent = 'Full + ' + (sockHiFactor * 100) + '% rem.';
 
       // (c)(i) Cooking / heating / cooling appliances
-      const appHiW = parseFloat(document.getElementById('c2AppHi').value) || 0;
-      const appRemW = parseFloat(document.getElementById('c2AppRem').value) || 0;
+      const appHiW = num('c2AppHi');
+      const appRemW = num('c2AppRem');
       const appFactor = isRes ? 0.5 : 0.75;
       const appA = roundA((appHiW + appRemW * appFactor) / V);
       document.getElementById('c2AppDemand').textContent = appA.toFixed(1) + ' A';
       document.getElementById('c2AppF').textContent = 'Full + ' + (appFactor * 100) + '% rem.';
 
       // (c)(ii) EV charging &mdash; both columns use highest full + 75% remainder
-      const evHiW = parseFloat(document.getElementById('c2EVHi').value) || 0;
-      const evRemW = parseFloat(document.getElementById('c2EVRem').value) || 0;
+      const evHiW = num('c2EVHi');
+      const evRemW = num('c2EVRem');
       const evA = roundA((evHiW + evRemW * 0.75) / V);
       document.getElementById('c2EVDemand').textContent = evA.toFixed(1) + ' A';
 
       // (d) Motors
-      const motor1 = parseFloat(document.getElementById('c2Motor1').value) || 0;
-      const motor2 = parseFloat(document.getElementById('c2Motor2').value) || 0;
-      const motor3 = parseFloat(document.getElementById('c2Motor3').value) || 0;
+      const motor1 = num('c2Motor1');
+      const motor2 = num('c2Motor2');
+      const motor3 = num('c2Motor3');
       let motorA = 0;
       if (isRes) {
         // Residential: full load highest + 50% remainder
@@ -1252,48 +1356,67 @@
       document.getElementById('c2MotorDemand').textContent = motorA.toFixed(1) + ' A';
 
       // (e) Lifts: 125% largest + 75% next + 50% remaining
-      const lift1 = parseFloat(document.getElementById('c2Lift1').value) || 0;
-      const lift2 = parseFloat(document.getElementById('c2Lift2').value) || 0;
-      const lift3 = parseFloat(document.getElementById('c2Lift3').value) || 0;
+      const lift1 = num('c2Lift1');
+      const lift2 = num('c2Lift2');
+      const lift3 = num('c2Lift3');
       const liftA = roundA(lift1 * 1.25 + lift2 * 0.75 + lift3 * 0.5);
       document.getElementById('c2LiftDemand').textContent = liftA.toFixed(1) + ' A';
 
       // (f) Fuel dispensing units: motors 100/50/25 + lighting full
-      const fuelMotor1 = parseFloat(document.getElementById('c2FuelMotor1').value) || 0;
-      const fuelMotor2 = parseFloat(document.getElementById('c2FuelMotor2').value) || 0;
-      const fuelMotor3 = parseFloat(document.getElementById('c2FuelMotor3').value) || 0;
-      const fuelLightW = parseFloat(document.getElementById('c2FuelLight').value) || 0;
+      const fuelMotor1 = num('c2FuelMotor1');
+      const fuelMotor2 = num('c2FuelMotor2');
+      const fuelMotor3 = num('c2FuelMotor3');
+      const fuelLightW = num('c2FuelLight');
       const fuelMotorA = fuelMotor1 + fuelMotor2 * 0.5 + fuelMotor3 * 0.25;
       const fuelLightA = fuelLightW / V;
       const fuelA = roundA(fuelMotorA + fuelLightA);
       document.getElementById('c2FuelA').textContent = fuelA.toFixed(1) + ' A';
 
       // (h) Welding machines: per C2.5.2 by user-entered demand
-      const weldA = roundA(parseFloat(document.getElementById('c2WeldA').value) || 0);
+      const weldA = roundA(num('c2WeldA'));
       document.getElementById('c2WeldDisplay').textContent = weldA.toFixed(1) + ' A';
 
       // (g) Thermal storage heaters: full-load current
-      const thermalW = parseFloat(document.getElementById('c2Thermal').value) || 0;
+      const thermalW = num('c2Thermal');
       const thermalA = roundA(thermalW / V);
       document.getElementById('c2ThermalA').textContent = thermalA.toFixed(1) + ' A';
 
       // (i) X-ray: 50% of largest
-      const xrayA = roundA((parseFloat(document.getElementById('c2Xray').value) || 0) * 0.5);
+      const xrayA = roundA((num('c2Xray')) * 0.5);
       document.getElementById('c2XrayA').textContent = xrayA.toFixed(1) + ' A';
 
       // (j) Other: by assessment
-      const otherA = parseFloat(document.getElementById('c2Other').value) || 0;
+      const otherA = num('c2Other');
       document.getElementById('c2OtherA').textContent = otherA.toFixed(1) + ' A';
 
       // Total
-      const totalA = roundA(lightA + totalSockA + sockHiA + appA + evA + motorA + liftA + fuelA + thermalA + weldA + xrayA + otherA);
+      const fixedA = roundA(lightA + totalSockA + sockHiA + appA + evA + motorA + liftA + fuelA + thermalA + weldA + xrayA + otherA);
+      // Itemised schedule + per-phase balancing
+      const fixedByCat = { light: lightA, sockHi: sockHiA, app: appA, ev: evA, motor: motorA, lift: liftA, fuel: fuelA, thermal: thermalA, other: otherA };
+      const ph = c2ItemCalc({ isRes, V, supply, fixedA, fixedByCat });
+      const totalA = ph ? ph.max : fixedA;
+      C2_LAST = { isRes, V, supply, fixedA, ph, groups: [
+        ['(a) Lighting', lightW + ' W', isRes ? '75%' : '100%', lightA],
+        ['(b)(i) Socket-outlets \u226410 A', sock10 + ' outlets', '1000 W + ' + sock10Rate + ' W/ea', sock10A],
+        ['(b)(ii) Socket-outlets \u226410 A (perm. H/C)', sock10HC + ' outlets', '1000 W + 100 W/ea', sock10HCA],
+        ['(b)(iii) Socket-outlets >10 A', sockHi + ' A + ' + sockRem + ' A rem.', 'Full + ' + (sockHiFactor * 100) + '% rem.', sockHiA],
+        ['(c)(i) Cooking / heating / cooling', appHiW + ' W + ' + appRemW + ' W rem.', 'Full + ' + (appFactor * 100) + '% rem.', appA],
+        ['(c)(ii) EV charging', evHiW + ' W + ' + evRemW + ' W rem.', 'Full + 75% rem.', evA],
+        ['(d) Motors', [motor1, motor2, motor3].join(' / ') + ' A', isRes ? 'Full + 50% rem.' : 'Full + 75% 2nd + 50% rem.', motorA],
+        ['(e) Lifts', [lift1, lift2, lift3].join(' / ') + ' A', '125% + 75% + 50%', liftA],
+        ['(f) Fuel dispensing', [fuelMotor1, fuelMotor2, fuelMotor3].join(' / ') + ' A + ' + fuelLightW + ' W', '100/50/25% + lighting full', fuelA],
+        ['(g) Thermal storage', thermalW + ' W', '100%', thermalA],
+        ['(h) Welding', num('c2WeldA') + ' A', 'Per C2.5.2', weldA],
+        ['(i) X-ray', num('c2Xray') + ' A', '50% of largest', xrayA],
+        ['(j) Other', otherA + ' A', 'By assessment', otherA]
+      ] };
       document.getElementById('c2TotalA').textContent = totalA.toFixed(1) + ' A';
 
       document.getElementById('c2DemandA').textContent = totalA.toFixed(1) + ' A';
       const powerKW = supply === '3'
         ? (totalA * Math.sqrt(3) * 400 / 1000)
         : (totalA * V / 1000);
-      document.getElementById('c2PowerkW').textContent = powerKW.toFixed(1) + ' kW';
+      document.getElementById('c2PowerkW').textContent = (ph && supply === '3' ? ph.kW : powerKW).toFixed(1) + ' kW';
       document.getElementById('c2MainSwitch').textContent = suggestMainSwitch(totalA) + ' A';
     }
 
@@ -1327,10 +1450,10 @@
 
     function c3Calc() {
       const key = document.getElementById('c3Building').value;
-      const area = parseFloat(document.getElementById('c3Area').value) || 0;
+      const area = num('c3Area');
       const supply = document.getElementById('c3Supply').value;
-      const pf = parseFloat(document.getElementById('c3PF').value) || 0.9;
-      const overrideDensity = parseFloat(document.getElementById('c3Density').value) || 0;
+      const pf = Math.min(1, num('c3PF')) || 0.9;
+      const overrideDensity = num('c3Density');
 
       const data = C3_DATA[key];
       const density = overrideDensity > 0 ? overrideDensity : data.avg;
@@ -1394,17 +1517,18 @@
       document.getElementById('sumC3Info').textContent = c3data.label;
       document.getElementById('sumC3Total').textContent = document.getElementById('c3ReskVA').textContent;
       document.getElementById('sumC3Current').textContent = document.getElementById('c3ResCurrent').textContent;
+      if (typeof pvCalc === 'function' && document.getElementById('pvOut')) pvCalc();
 
     }
 
     function printClientReport() {
       updateSummary();
-      const projName = document.getElementById('projName').value || 'Untitled Project';
-      const projNumber = document.getElementById('projNumber').value || '&mdash;';
-      const projClient = document.getElementById('projClient').value || '&mdash;';
-      const projEngineer = document.getElementById('projEngineer').value || '&mdash;';
-      const projRevision = document.getElementById('projRevision').value || '&mdash;';
-      const projNotes = document.getElementById('projNotes').value || '';
+      const projName = escHtml(document.getElementById('projName').value) || 'Untitled Project';
+      const projNumber = escHtml(document.getElementById('projNumber').value) || '&mdash;';
+      const projClient = escHtml(document.getElementById('projClient').value) || '&mdash;';
+      const projEngineer = escHtml(document.getElementById('projEngineer').value) || '&mdash;';
+      const projRevision = escHtml(document.getElementById('projRevision').value) || '&mdash;';
+      const projNotes = escHtml(document.getElementById('projNotes').value) || '';
       const today = new Date().toLocaleDateString('en-AU', { day:'2-digit', month:'short', year:'numeric' });
 
       // Detect which tabs have data
@@ -1440,6 +1564,7 @@
         sections += '<tr><td>Configuration</td><td class="r">' + document.getElementById('c1mUPP').textContent + '</td></tr>';
         sections += '<tr><td>Individual Units (per phase)</td><td class="r">' + document.getElementById('c1mUnitTotal').textContent + '</td></tr>';
         sections += '<tr><td>Communal (per phase)</td><td class="r">' + document.getElementById('c1mComTotal').textContent + '</td></tr>';
+        if (C1M_PH) sections += '<tr><td>Units on L1 / L2 / L3 &rarr; demand (imbalance ' + C1M_PH.pb.imb.toFixed(1) + '%)</td><td class="r">' + C1M_PH.units.join(' / ') + ' &rarr; ' + C1M_PH.vals.map(v => v.toFixed(1)).join(' / ') + ' A</td></tr>';
         sections += '</tbody><tfoot><tr class="total-row"><td>Total Max Demand (per phase)</td><td class="r">' + c1mA.toFixed(1) + ' A</td></tr></tfoot></table>';
         sections += '<div class="rpt-results"><span>Power: <strong>' + document.getElementById('c1mResPower').textContent + '</strong></span>';
         sections += '<span>Main Switch: <strong>' + document.getElementById('c1mResSwitch').textContent + '</strong></span></div></div>';
@@ -1448,7 +1573,15 @@
       if (c2A > 0) {
         const c2Type = document.getElementById('c2Type').selectedOptions[0].text;
         sections += '<div class="rpt-section"><h3>Table C2 &mdash; Non-Domestic (' + c2Type + ')</h3>';
-        sections += '<table><tfoot><tr class="total-row"><td>Maximum Demand (per phase)</td><td class="r">' + c2A.toFixed(1) + ' A</td></tr></tfoot></table>';
+        sections += '<table><thead><tr><th>Load Group (Table C2)</th><th>Connected Load</th><th>Diversity</th><th class="r">Demand (A)</th></tr></thead><tbody>';
+        (C2_LAST ? C2_LAST.groups : []).forEach(g => { if (g[3] > 0) sections += '<tr><td>' + escHtml(g[0]) + '</td><td>' + escHtml(g[1]) + '</td><td>' + escHtml(g[2]) + '</td><td class="r">' + g[3].toFixed(1) + '</td></tr>'; });
+        if (C2_ITEMS.length) {
+          sections += '<tr><th colspan="4">Itemised loads (fixed groups above: ' + C2_LAST.fixedA.toFixed(1) + ' A per phase)</th></tr>';
+          C2_ITEMS.forEach(it => { sections += '<tr><td>' + escHtml(it.name || '(unnamed)') + ' &mdash; ' + C2_CATS[it.cat].label + ' &mdash; ' + (it.ph === '3' ? '3&phi;' : it.ph) + '</td><td>' + it.kw + ' kW @ pf ' + it.pf + ' = ' + (it.I || 0).toFixed(1) + ' A</td><td>' + Math.round((it.fShow || 0) * 100) + '%</td><td class="r">' + (it.dShow || 0).toFixed(1) + '</td></tr>'; });
+        }
+        sections += '</tbody>';
+        if (C2_LAST && C2_LAST.ph && C2_LAST.ph.vals.length === 3) sections += '<tbody><tr><td colspan="3">Per phase L1 / L2 / L3 (imbalance ' + C2_LAST.ph.imb.toFixed(1) + '%)</td><td class="r">' + C2_LAST.ph.vals.map(v => v.toFixed(1)).join(' / ') + ' A</td></tr></tbody>';
+        sections += '<tfoot><tr class="total-row"><td colspan="3">Maximum Demand (' + (C2_LAST && C2_LAST.ph && C2_LAST.ph.vals.length === 3 ? 'heaviest phase' : 'per phase') + ')</td><td class="r">' + c2A.toFixed(1) + ' A</td></tr></tfoot></table>';
         sections += '<div class="rpt-results"><span>Power: <strong>' + document.getElementById('c2PowerkW').textContent + '</strong></span>';
         sections += '<span>Main Switch: <strong>' + document.getElementById('c2MainSwitch').textContent + '</strong></span></div></div>';
       }
@@ -1462,6 +1595,24 @@
         sections += '</tbody><tfoot><tr class="total-row"><td>Total Demand</td><td class="r">' + document.getElementById('c3ReskVA').textContent + '</td></tr></tfoot></table>';
         sections += '<div class="rpt-results"><span>Current: <strong>' + document.getElementById('c3ResCurrent').textContent + '</strong></span>';
         sections += '<span>Main Switch: <strong>' + document.getElementById('c3ResSwitch').textContent + '</strong></span></div></div>';
+      }
+
+      if (sections && PV_LAST && (PV_LAST.notes.length)) {
+        sections += '<div class="rpt-section"><h3>PV / Battery / EV Load Management</h3><table><tbody>' +
+          '<tr><td>Base maximum demand (' + PV_LAST.b.toUpperCase() + ', per phase)</td><td class="r">' + PV_LAST.base.toFixed(1) + ' A</td></tr>' +
+          '</tbody><tfoot><tr class="total-row"><td>Adjusted maximum demand (per phase)</td><td class="r">' + PV_LAST.adj.toFixed(1) + ' A</td></tr></tfoot></table>' +
+          '<ul style="font-size:9pt;">' + PV_LAST.notes.map(n => '<li>' + n + '</li>').join('') + '</ul></div>';
+      }
+      const cSize = document.getElementById('cblSize').value.trim();
+      if (sections && cSize) {
+        const cv = id => escHtml(document.getElementById(id).value) || '&mdash;';
+        sections += '<div class="rpt-section"><h3>Consumer Mains / Submains (AS/NZS 3008.1.1)</h3><table><tbody>' +
+          '<tr><td>Design current I<sub>B</sub></td><td class="r">' + document.getElementById('cblIb').textContent + '</td></tr>' +
+          '<tr><td>Cable</td><td class="r">' + escHtml(cSize) + '</td></tr>' +
+          '<tr><td>Route length</td><td class="r">' + cv('cblLen') + ' m</td></tr>' +
+          '<tr><td>Derated rating I<sub>z</sub> / Protection I<sub>n</sub></td><td class="r">' + cv('cblIz') + ' A / ' + cv('cblIn') + ' A</td></tr>' +
+          '<tr><td>Voltage drop</td><td class="r">' + cv('cblVD') + ' %</td></tr></tbody></table>' +
+          '<div style="font-size:9pt;margin-top:4px;">' + document.getElementById('cblOut').innerHTML + '</div></div>';
       }
 
       if (!sections) { alert('No calculations to print. Please enter load data in at least one tab.'); return; }
@@ -1501,6 +1652,7 @@
         '<script>window.onload=function(){window.print();}<\/script></body></html>';
 
       const win = window.open('', '_blank');
+      if (!win) { alert('Pop-up blocked. Please allow pop-ups to print the report.'); return; }
       win.document.write(html);
       win.document.close();
     }
@@ -1530,6 +1682,9 @@
 
       csv += 'Table C2 - Non-Domestic\n';
       csv += 'Type,' + document.getElementById('c2Type').selectedOptions[0].text + '\n';
+      if (C2_LAST) C2_LAST.groups.forEach(g => { if (g[3] > 0) csv += '"' + g[0] + '","' + g[1] + '","' + g[2] + '",' + g[3].toFixed(1) + '\n'; });
+      C2_ITEMS.forEach(it => { csv += '"' + String(it.name).replace(/"/g, '""') + '",' + C2_CATS[it.cat].label + ',' + it.kw + ' kW,' + (it.ph === '3' ? '3ph' : it.ph) + ',' + (it.I || 0).toFixed(1) + ' A,' + Math.round((it.fShow || 0) * 100) + '%,' + (it.dShow || 0).toFixed(1) + '\n'; });
+      if (C2_LAST && C2_LAST.ph && C2_LAST.ph.vals.length === 3) csv += 'Per phase L1/L2/L3,' + C2_LAST.ph.vals.join(',') + '\n';
       csv += 'TOTAL,' + document.getElementById('c2TotalA').textContent + '\n\n';
 
       csv += 'Table C3 - Energy Demand\n';
@@ -1574,6 +1729,265 @@
         setTimeout(() => btn.textContent = orig, 2000);
       });
     }
+
+    /* ══ PER-PHASE BALANCING — C1 MULTIPLE DWELLINGS ══ */
+    function c1mColFor(n) { return n <= 1 ? 2 : n <= 5 ? 3 : (n <= 20 ? 4 : 5); }
+    function c1mUnitLoad(np, o) {
+      if (np <= 0) return 0;
+      const col = c1mColFor(np);
+      if (np === 1) return 3 + 10 + o.cookA + o.hvacPerUnit * 0.75 / o.V + (o.waterType !== 'none' ? 6 : 0); // Column 2 (single unit)
+      const light = col <= 3 ? 6 : col === 4 ? 5 + 0.25 * np : 0.5 * np;
+      const sock = col <= 3 ? 10 + 5 * np : col === 4 ? 15 + 3.75 * np : 50 + 1.9 * np;
+      const hvac = o.hvacPerUnit * np * 0.75 / o.V;
+      let water = 0;
+      if (o.waterType !== 'none') water = col <= 3 ? 6 * np : 100 + 0.8 * np;
+      return light + sock + o.cookA + hvac + water;
+    }
+    function phaseBlock(vals, label) {
+      const max = Math.max(...vals), min = Math.min(...vals);
+      const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const imb = avg > 0 ? (max - avg) / avg * 100 : 0;
+      const hi = vals.indexOf(max);
+      let h = '<div class="phase-grid">';
+      vals.forEach((v, i) => { h += '<div class="phase-cell' + (i === hi && max > 0 ? ' heavy' : '') + '"><div class="note-text">L' + (i + 1) + '</div><div class="pv">' + v.toFixed(1) + ' A</div></div>'; });
+      h += '<div class="phase-cell"><div class="note-text">Imbalance</div><div class="pv">' + imb.toFixed(1) + '%</div></div></div>';
+      h += '<p class="note-text">' + label + ' Heaviest phase: <strong>L' + (hi + 1) + '</strong>. Imbalance = (I<sub>max</sub> &minus; I<sub>avg</sub>) / I<sub>avg</sub>.' +
+        (imb > 10 ? ' <span class="md-warn">Over 10% &mdash; consider rebalancing; many network operators limit imbalance (check the local Service and Installation Rules).</span>' : '') + '</p>';
+      return { max, min, avg, imb, hi, html: h };
+    }
+    function c1mPhaseCalc(o) {
+      const out = document.getElementById('c1mPhaseOut');
+      let warn = '';
+      if (o.n === 1 && o.totalUnits > 1) warn = '<p class="md-warn">Only 1 unit per phase: Table C1 Column 3 covers 2&ndash;5 units, so this result may be conservative. Consider assessing each unit as a single domestic installation (Column 2), then summing per phase.</p>';
+      C1M_PH = null;
+      if (o.phases !== 3) { out.innerHTML = warn + '<p class="note-text">Per-phase allocation applies to three-phase supplies.</p>'; return; }
+      const raw = ['c1mPhL1', 'c1mPhL2', 'c1mPhL3'].map(id => document.getElementById(id).value.trim());
+      if (raw.every(r => r === '')) { out.innerHTML = warn + '<p class="note-text">Even split assumed (' + o.n + ' units on the heaviest phase).</p>'; return; }
+      const u = ['c1mPhL1', 'c1mPhL2', 'c1mPhL3'].map(id => num(id, true));
+      const sum = u[0] + u[1] + u[2];
+      if (sum !== o.totalUnits) { out.innerHTML = warn + '<p class="md-warn">The phase counts add up to ' + sum + ' but there are ' + o.totalUnits + ' total units. The even split is used.</p>'; return; }
+      const vals = u.map(np => roundA(c1mUnitLoad(np, o) + (np > 0 || o.comTotal > 0 ? o.comTotal : 0)));
+      const pb = phaseBlock(vals, 'Units per phase: ' + u.join(' / ') + ' (columns ' + u.map(c1mColFor).join(' / ') + '). Communal ' + o.comTotal.toFixed(1) + ' A is added to each phase. Cooking is taken at the even-split figure.');
+      C1M_PH = { units: u, vals, pb };
+      out.innerHTML = warn + pb.html;
+      document.getElementById('c1mResTotal').textContent = pb.max.toFixed(1) + ' A';
+      document.getElementById('c1mResPower').textContent = (vals.reduce((a, b) => a + b, 0) * o.V / 1000).toFixed(1) + ' kW';
+      document.getElementById('c1mResSwitch').textContent = suggestMainSwitch(pb.max) + ' A';
+      document.getElementById('c1mResCol').textContent = 'Per phase: Col ' + u.map(c1mColFor).join('/');
+    }
+
+    /* ══ ITEMISED C2 LOAD SCHEDULE ══ */
+    var C2_CATS = {
+      light:   { label: '(a) Lighting', f: (i, r) => r ? 0.75 : 1 },
+      sockHi:  { label: '(b)(iii) Socket >10 A', f: (i, r) => i === 0 ? 1 : (r ? 0.5 : 0.75) },
+      app:     { label: '(c)(i) Cooking/heat/cool', f: (i, r) => i === 0 ? 1 : (r ? 0.5 : 0.75) },
+      ev:      { label: '(c)(ii) EV charging', f: (i) => i === 0 ? 1 : 0.75 },
+      motor:   { label: '(d) Motors', f: (i, r) => i === 0 ? 1 : (r ? 0.5 : (i === 1 ? 0.75 : 0.5)) },
+      lift:    { label: '(e) Lifts', f: (i) => [1.25, 0.75][i] ?? 0.5 },
+      fuel:    { label: '(f) Fuel dispensing motor', f: (i) => [1, 0.5][i] ?? 0.25 },
+      thermal: { label: '(g) Thermal storage', f: () => 1 },
+      other:   { label: '(j) Other (assessed)', f: () => 1 }
+    };
+    function c2AddItem(it) {
+      C2_ITEMS.push(Object.assign({ name: '', cat: 'motor', kw: 0, pf: 0.85, ph: 'L1' }, it || {}));
+      c2ItemRender(); c2Calc(); mdAutoSave();
+    }
+    function c2DelItem(i) { C2_ITEMS.splice(i, 1); c2ItemRender(); c2Calc(); mdAutoSave(); }
+    function c2SetItem(i, k, v) {
+      const it = C2_ITEMS[i]; if (!it) return;
+      if (k === 'kw' || k === 'pf') { v = parseFloat(v); if (!isFinite(v) || v < 0) v = 0; if (k === 'pf') v = Math.min(1, Math.max(0.1, v) || 0.85); }
+      it[k] = v; c2Calc(); mdAutoSave();
+    }
+    function c2ItemRender() {
+      const body = document.getElementById('c2ItemBody');
+      const catOpts = Object.keys(C2_CATS).map(k => '<option value="' + k + '">' + C2_CATS[k].label + '</option>').join('');
+      body.innerHTML = C2_ITEMS.map((it, i) =>
+        '<tr><td><input type="text" value="' + escHtml(it.name) + '" oninput="c2SetItem(' + i + ',\'name\',this.value)"></td>' +
+        '<td><select onchange="c2SetItem(' + i + ',\'cat\',this.value)">' + catOpts.replace('value="' + it.cat + '"', 'value="' + it.cat + '" selected') + '</select></td>' +
+        '<td><input type="number" min="0" step="0.1" value="' + it.kw + '" oninput="c2SetItem(' + i + ',\'kw\',this.value)"></td>' +
+        '<td><input type="number" min="0.1" max="1" step="0.01" value="' + it.pf + '" oninput="c2SetItem(' + i + ',\'pf\',this.value)"></td>' +
+        '<td><select onchange="c2SetItem(' + i + ',\'ph\',this.value)">' + ['L1', 'L2', 'L3', '3'].map(p => '<option value="' + p + '"' + (it.ph === p ? ' selected' : '') + '>' + (p === '3' ? '3&phi;' : p) + '</option>').join('') + '</select></td>' +
+        '<td class="row-amps" id="c2It' + i + 'I">0.0</td><td class="row-note" id="c2It' + i + 'F">&mdash;</td><td class="row-amps" id="c2It' + i + 'D">0.0</td>' +
+        '<td><button class="md-del" onclick="c2DelItem(' + i + ')" title="Remove">&times;</button></td></tr>').join('') ||
+        '<tr><td colspan="9" class="note-text">No itemised loads. Use the fixed fields above, or add rows here.</td></tr>';
+    }
+    function c2ItemCalc(o) {
+      if (!C2_CATS) return null;
+      const out = document.getElementById('c2PhaseOut');
+      const warnEl = document.getElementById('c2ItemWarn');
+      const nPh = o.supply === '3' ? 3 : 1;
+      const per = [0, 0, 0].slice(0, nPh).map(() => o.fixedA);
+      C2_ITEMS.forEach(it => {
+        const pf = it.pf > 0 ? it.pf : 1;
+        it.I = it.ph === '3' && nPh === 3 ? it.kw * 1000 / (Math.sqrt(3) * 400 * pf) : it.kw * 1000 / (o.V * pf);
+        it.dem = []; it.fac = [];
+      });
+      const clash = new Set();
+      for (let p = 0; p < nPh; p++) {
+        Object.keys(C2_CATS).forEach(cat => {
+          const list = C2_ITEMS.filter(it => it.cat === cat && (nPh === 1 || it.ph === '3' || it.ph === 'L' + (p + 1)));
+          if (list.length && o.fixedByCat[cat] > 0) clash.add(C2_CATS[cat].label);
+          list.slice().sort((a, b) => b.I - a.I).forEach((it, rank) => {
+            const f = C2_CATS[cat].f(rank, o.isRes);
+            it.fac[p] = f; it.dem[p] = it.I * f; per[p] += it.I * f;
+          });
+        });
+      }
+      C2_ITEMS.forEach((it, i) => {
+        const pIdx = nPh === 1 ? 0 : (it.ph === '3' ? null : parseInt(it.ph.slice(1)) - 1);
+        let f, d;
+        if (pIdx === null) { d = Math.max(...it.dem.filter(x => x != null)); f = it.fac[it.dem.indexOf(d)]; }
+        else { d = it.dem[pIdx] || 0; f = it.fac[pIdx] || 0; }
+        it.dShow = d; it.fShow = f;
+        const e = id => document.getElementById('c2It' + i + id);
+        if (e('I')) { e('I').textContent = it.I.toFixed(1); e('F').textContent = Math.round(f * 100) + '%'; e('D').textContent = d.toFixed(1); }
+      });
+      warnEl.innerHTML = clash.size ? '<span class="md-warn">Fixed fields and itemised rows are both used for: ' + [...clash].join(', ') + '. Check that loads are not counted twice.</span>' : '';
+      if (!C2_ITEMS.length) { out.innerHTML = ''; return null; }
+      const vals = per.map(roundA);
+      if (nPh === 1) {
+        out.innerHTML = '<p class="note-text">Single-phase supply: all itemised loads are on L1. Total ' + vals[0].toFixed(1) + ' A.</p>';
+        return { vals, max: vals[0], kW: vals[0] * o.V / 1000 };
+      }
+      const pb = phaseBlock(vals, 'Fixed-field groups (' + o.fixedA.toFixed(1) + ' A) are taken as balanced across all phases. The heaviest phase sets the maximum demand and main switch.');
+      out.innerHTML = '<h4 style="margin:10px 0 0;">Per-Phase Demand</h4>' + pb.html;
+      return { vals, max: pb.max, imb: pb.imb, hi: pb.hi, kW: vals.reduce((a, b) => a + b, 0) * 230 / 1000 };
+    }
+
+    /* ══ PV / BATTERY / EV LOAD MANAGEMENT ══ */
+    let PV_LAST = null;
+    function basisDemand(b) {
+      const g = id => parseFloat(document.getElementById(id).textContent) || 0;
+      if (b === 'c1s') return { A: g('c1sTotalA'), ev: g('c1sEVA'), V: num('c1Voltage') || 230, ph: 1 };
+      if (b === 'c1m') return { A: g('c1mResTotal'), ev: g('c1mComEVA'), V: num('c1Voltage') || 230, ph: parseInt(document.getElementById('c1mPhases').value) || 3 };
+      if (b === 'c2') return { A: g('c2TotalA'), ev: g('c2EVDemand') + (C2_ITEMS.length && C2_LAST && C2_LAST.ph ? Math.max(0, ...[0, 1, 2].map(p => C2_ITEMS.filter(it => it.cat === 'ev').reduce((s, it) => s + (it.dem[p] || 0), 0))) : 0), V: C2_LAST ? C2_LAST.V : 230, ph: document.getElementById('c2Supply').value === '3' ? 3 : 1 };
+      return { A: g('c3ResCurrent'), ev: 0, V: 230, ph: document.getElementById('c3Supply').value === '3' ? 3 : 1 };
+    }
+    function pvCalc() {
+      const b = document.getElementById('pvBasis').value;
+      const d = basisDemand(b);
+      const pvKVA = num('pvKVA'), exp = num('pvExport'), batKVA = num('batKVA'), batKW = num('batGridKW'), evlm = num('evlmLimit');
+      const notes = [];
+      let adj = d.A;
+      let evRed = 0;
+      if (evlm > 0) {
+        if (d.ev > evlm) { evRed = d.ev - evlm; adj -= evRed; notes.push('EV load management system limits EV charging to ' + evlm.toFixed(0) + ' A per phase (EV demand ' + d.ev.toFixed(1) + ' A reduced by ' + evRed.toFixed(1) + ' A). The EVLM must be permanently set and not user-adjustable, and its setting must be documented.'); }
+        else notes.push('The EVLM limit (' + evlm.toFixed(0) + ' A) is at or above the EV demand (' + d.ev.toFixed(1) + ' A), so it makes no reduction.');
+      }
+      let batA = 0;
+      if (batKW > 0) { batA = batKW * 1000 / (d.ph === 3 ? Math.sqrt(3) * 400 : d.V); adj += batA; notes.push('Battery grid charging at ' + batKW.toFixed(1) + ' kW adds ' + batA.toFixed(1) + ' A per phase.'); }
+      if (pvKVA > 0) {
+        const pvA = pvKVA * 1000 / (d.ph === 3 ? Math.sqrt(3) * 400 : d.V);
+        notes.push('PV inverter ' + pvKVA.toFixed(1) + ' kVA (about ' + pvA.toFixed(1) + ' A per phase). It is <strong>not</strong> deducted from maximum demand. ' + (exp > 0 ? 'Export limited to ' + exp.toFixed(1) + ' kW. ' : '') + 'Inverter connection to AS/NZS 4777.1, PV array to AS/NZS 5033. Check that the main switch and consumer mains can carry reverse (export) current.');
+      }
+      if (batKVA > 0) notes.push('Battery inverter ' + batKVA.toFixed(1) + ' kVA, installed to AS/NZS 5139.');
+      adj = roundA(Math.max(0, adj));
+      PV_LAST = { b, base: d.A, adj, notes, evRed, batA, ph: d.ph, V: d.V };
+      document.getElementById('pvOut').innerHTML = '<table class="summary-table"><tr><th>Base maximum demand (per phase)</th><td>' + d.A.toFixed(1) + ' A</td></tr>' +
+        '<tr><th class="summary-total">Adjusted maximum demand (per phase)</th><td class="summary-total">' + adj.toFixed(1) + ' A</td></tr>' +
+        '<tr><th>Suggested main switch</th><td>' + suggestMainSwitch(adj) + ' A</td></tr></table>' +
+        (notes.length ? '<ul class="note-text">' + notes.map(n => '<li>' + n + '</li>').join('') + '</ul>' : '');
+      cblUpdate();
+    }
+
+    /* ══ LINK TO CABLE SIZING ══ */
+    function cblIb() {
+      const b = document.getElementById('cblBasis').value;
+      if (b === 'pv') { if (!PV_LAST) pvCalc(); return { A: PV_LAST.adj, ph: PV_LAST.ph }; }
+      const d = basisDemand(b); return { A: d.A, ph: d.ph };
+    }
+    function cblUpdate() {
+      const ib = cblIb();
+      document.getElementById('cblIb').textContent = ib.A.toFixed(1) + ' A';
+      const Iz = num('cblIz'), In = num('cblIn'), vd = parseFloat(document.getElementById('cblVD').value);
+      const r = [];
+      if (In > 0 && Iz > 0) {
+        const ok = ib.A <= In && In <= Iz;
+        r.push((ok ? '&#10004; ' : '<span class="md-warn">&#10008; ') + 'Coordination I<sub>B</sub> &le; I<sub>n</sub> &le; I<sub>z</sub> (AS/NZS 3000 Clause 2.5.3.1): ' + ib.A.toFixed(1) + ' &le; ' + In + ' &le; ' + Iz + (ok ? '' : '</span>'));
+      }
+      if (isFinite(vd)) r.push(vd <= 5 ? '&#10004; Voltage drop ' + vd.toFixed(2) + '% &le; 5% (Clause 3.6.2). The total including final subcircuits must also be &le; 5%.' : '<span class="md-warn">&#10008; Voltage drop ' + vd.toFixed(2) + '% exceeds 5% (Clause 3.6.2)</span>');
+      document.getElementById('cblOut').innerHTML = r.length ? '<p class="note-text">' + r.join('<br>') + '</p>' : '';
+    }
+    function cblOpen() {
+      const ib = cblIb();
+      const v = ib.ph === 3 ? 400 : 230;
+      const payload = { current: ib.A, voltage: v, phases: ib.ph, from: 'maxdemand', ts: Date.now() };
+      try { localStorage.setItem('omni-handoff-cablesizing', JSON.stringify(payload)); } catch (e) {}
+      try { navigator.clipboard && navigator.clipboard.writeText(String(ib.A)).catch(() => {}); } catch (e) {}
+      window.open('cablesizing.html?current=' + encodeURIComponent(ib.A) + '&voltage=' + v + '&phases=' + ib.ph, '_blank');
+    }
+
+    /* ══ SAVE / LOAD PROJECT ══ */
+    const MD_KEY = 'omni-maxdemand-project';
+    function mdState() {
+      const inputs = {};
+      document.querySelectorAll('.main-content input, .main-content select').forEach(el => {
+        if (el.id && el.type !== 'file') inputs[el.id] = el.type === 'checkbox' ? el.checked : el.value;
+      });
+      return { app: 'OMNI Maximum Demand', version: 1, saved: new Date().toISOString(), inputs, c2Items: C2_ITEMS.map(({ name, cat, kw, pf, ph }) => ({ name, cat, kw, pf, ph })) };
+    }
+    function mdApply(st) {
+      if (!st || typeof st !== 'object' || !st.inputs) throw new Error('Not a Maximum Demand project file');
+      Object.keys(st.inputs).forEach(id => {
+        const el = document.getElementById(id);
+        if (!el || el.type === 'file') return;
+        let v = st.inputs[id];
+        if (el.type === 'checkbox') { el.checked = !!v; return; }
+        if (el.tagName === 'SELECT') { if ([...el.options].some(o => o.value === String(v))) el.value = String(v); return; }
+        if (el.type === 'number') {
+          if (v === '' || v == null) { el.value = ''; return; }
+          v = parseFloat(v); if (!isFinite(v)) return;
+          if (el.min !== '' && v < parseFloat(el.min)) v = parseFloat(el.min);
+          if (el.max !== '' && v > parseFloat(el.max)) v = parseFloat(el.max);
+          el.value = v; return;
+        }
+        el.value = String(v == null ? '' : v).slice(0, 500);
+      });
+      C2_ITEMS = Array.isArray(st.c2Items) ? st.c2Items.filter(it => it && C2_CATS[it.cat]).map(it => ({
+        name: String(it.name || ''), cat: it.cat, kw: Math.max(0, parseFloat(it.kw) || 0),
+        pf: Math.min(1, Math.max(0.1, parseFloat(it.pf) || 0.85)), ph: ['L1', 'L2', 'L3', '3'].includes(it.ph) ? it.ph : 'L1' })) : [];
+      c2ItemRender();
+      c1ToggleMode(); c1Calc(); c2Calc(); c3Calc(); updateSummary();
+    }
+    let mdSaveTimer = null;
+    function mdAutoSave() {
+      clearTimeout(mdSaveTimer);
+      mdSaveTimer = setTimeout(() => { try { localStorage.setItem(MD_KEY, JSON.stringify(mdState())); } catch (e) {} }, 600);
+    }
+    function mdSaveJSON() {
+      const st = mdState();
+      const nm = (document.getElementById('projNumber').value || document.getElementById('projName').value || 'MaxDemand').replace(/[^\w.-]+/g, '_');
+      const rev = (document.getElementById('projRevision').value || '').replace(/[^\w.-]+/g, '_');
+      const blob = new Blob([JSON.stringify(st, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = nm + (rev ? '_Rev' + rev : '') + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    function mdLoadJSON(inp) {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try { mdApply(JSON.parse(rd.result)); mdAutoSave(); document.getElementById('mdSaveNote').textContent = 'Loaded ' + f.name + '. Update the revision before you reissue.'; }
+        catch (e) { alert('Could not load project: ' + e.message); }
+        inp.value = '';
+      };
+      rd.readAsText(f);
+    }
+    function mdClearSaved() {
+      if (!confirm('Clear the browser-saved inputs for this page?')) return;
+      try { localStorage.removeItem(MD_KEY); } catch (e) {}
+      document.getElementById('mdSaveNote').textContent = 'Browser save cleared.';
+    }
+    document.querySelector('.main-content').addEventListener('input', mdAutoSave);
+    document.querySelector('.main-content').addEventListener('change', mdAutoSave);
+    (function () {
+      let st = null;
+      try { st = JSON.parse(localStorage.getItem(MD_KEY) || 'null'); } catch (e) {}
+      if (st) { try { mdApply(st); } catch (e) {} } else { c2ItemRender(); }
+      pvCalc();
+    })();
   </script>
 </body>
 </html>

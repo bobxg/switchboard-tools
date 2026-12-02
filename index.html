@@ -264,6 +264,46 @@
       .link-grid, .supplier-links-grid { grid-template-columns: 1fr 1fr; }
       .feature-grid { grid-template-columns: 1fr; }
     }
+    /* ===== Favourite stars, edition badges ===== */
+    .fav-btn {
+      margin-left: auto; flex-shrink: 0; background: none; border: none; cursor: pointer;
+      color: var(--text-secondary); padding: 4px; line-height: 0; border-radius: 6px; opacity: 0.55;
+    }
+    .fav-btn:hover, .fav-btn:focus-visible { opacity: 1; color: #f59e0b; }
+    .fav-btn.is-fav { color: #f59e0b; opacity: 1; }
+    .fav-btn.is-fav svg { fill: currentColor; }
+    .feature-card { position: relative; }
+    .feature-card .fav-btn { position: absolute; top: 8px; right: 8px; }
+    .ed-badge {
+      display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 9px;
+      font-size: 0.7em; font-weight: 600; white-space: nowrap; vertical-align: middle;
+      color: var(--text-secondary); background: var(--bg-input); border: 1px solid var(--border-light);
+    }
+    .search-hint { font-size: 0.78em; color: var(--text-secondary); margin-top: 4px; }
+    .fav-chip-wrap { display: inline-flex; align-items: center; gap: 2px; }
+    .fav-move {
+      background: none; border: 1px solid var(--border-light); border-radius: 50%; width: 22px; height: 22px;
+      cursor: pointer; color: var(--text-secondary); font-size: 0.75em; line-height: 1; padding: 0;
+    }
+    .fav-move:hover { color: var(--accent); border-color: var(--accent-light); }
+    /* ===== Workflow paths ===== */
+    .wf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+    .wf-card { padding: 14px 16px; background: var(--bg-card); border: 1px solid var(--border-light); border-radius: 12px; min-width: 0; }
+    .wf-card h4 { margin: 0 0 4px; font-size: 0.95em; color: var(--text-heading); }
+    .wf-card p { margin: 0 0 8px; font-size: 0.8em; color: var(--text-secondary); }
+    .wf-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 2px; align-items: center; counter-reset: wf; }
+    .wf-steps li { display: inline-flex; align-items: center; font-size: 0.82em; counter-increment: wf; }
+    .wf-steps li a { text-decoration: none; padding: 3px 9px; border-radius: 12px; background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+    .wf-steps li a::before { content: counter(wf) ". "; opacity: 0.7; }
+    .wf-steps li + li::before { content: "\2192"; margin: 0 4px; color: var(--text-secondary); }
+    /* ===== Project context ===== */
+    .proj-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; align-items: end; }
+    .proj-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8em; color: var(--text-secondary); font-weight: 600; }
+    .proj-form input, .proj-form select { width: 100%; box-sizing: border-box; }
+    .proj-summary { font-size: 0.85em; color: var(--text-secondary); margin: 0 0 10px; }
+    .home-block { margin: 0 0 26px; }
+    #projectCtx summary { cursor: pointer; }
+    .proj-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   </style>
 </head>
 <body>
@@ -276,7 +316,7 @@
       <p>Professional calculators, references and documentation builders for electrical design &mdash; aligned with Australian &amp; New Zealand standards.</p>
       <div class="hero-search">
         <svg class="oi" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="text" id="toolSearch" placeholder="Search tools&hellip; (cable, demand, lux, RCD)" autocomplete="off" aria-label="Search tools" />
+        <input type="text" id="toolSearch" placeholder="Search tools, standards, abbreviations&hellip; (vd, PSCC, 3008, C1)" autocomplete="off" aria-label="Search tools" />
         <kbd>/</kbd>
       </div>
       <div class="hero-stats">
@@ -295,6 +335,46 @@
       <h3>Recently used</h3>
       <div class="chip-row"></div>
     </div>
+
+    <!-- ===== PROJECT CONTEXT ===== -->
+    <details class="home-block" id="projectCtx">
+      <summary><h2 style="display:inline-flex;border:0;margin:0;">Project context</h2></summary>
+      <p class="proj-summary" id="projSummary">Set project defaults once. They are saved in this browser only (localStorage key <code>omni-project</code>) and can be exported as JSON. Calculators that support project defaults read them from there.</p>
+      <div class="proj-form">
+        <label>Project name<input type="text" id="projName" maxlength="80" placeholder="e.g. 12 Smith St fit-out"></label>
+        <label>Project number<input type="text" id="projNo" maxlength="40" placeholder="e.g. E-2026-014"></label>
+        <label>Supply system<select id="projSupply">
+          <option value="400/230">400/230 V 3&#966; 4W (AS 60038)</option>
+          <option value="230">230 V 1&#966;</option>
+          <option value="460/230">460/230 V split-phase (SWER/rural)</option>
+          <option value="690/400">690/400 V (industrial)</option>
+        </select></label>
+        <label>Network / service rules<select id="projNetwork">
+          <option value="NSW SIR">NSW Service &amp; Installation Rules</option>
+          <option value="VIC SIR">Victorian SIR (Electricity Distribution Code)</option>
+          <option value="QLD QECM">QLD QECM (Energex/Ergon)</option>
+          <option value="SA SIR">SA Power Networks SIR</option>
+          <option value="WA WAER">WA Electrical Requirements</option>
+          <option value="TAS SIR">TasNetworks SIR</option>
+          <option value="NZ">New Zealand (AS/NZS 3000 NZ clauses)</option>
+          <option value="Other">Other / not set</option>
+        </select></label>
+        <label>Designer<input type="text" id="projDesigner" maxlength="60"></label>
+      </div>
+      <div class="proj-actions">
+        <button type="button" class="btn-export" id="projSave">Save project</button>
+        <button type="button" class="btn-export" id="projExport">Export JSON</button>
+        <label class="btn-export" style="cursor:pointer;">Import JSON<input type="file" id="projImport" accept="application/json,.json" hidden></label>
+        <button type="button" class="btn-export" id="projClear">Clear</button>
+        <span id="projStatus" class="search-hint" role="status"></span>
+      </div>
+    </details>
+
+    <!-- ===== WORKFLOW PATHS ===== -->
+    <section class="home-block" id="workflowSec">
+      <h2>Design workflows</h2>
+      <div class="wf-grid" id="wfGrid"></div>
+    </section>
 
     <!-- ===== TOOLS ===== -->
     <section class="tool-section">
@@ -549,6 +629,109 @@
         if (badge) badge.textContent = n;
       });
 
+      /* ── Search synonyms / tags (abbreviations, standards, clauses) ── */
+      var TAGS = {
+        'maxdemand.html': 'md max demand load estimate after diversity appendix c c1 c2 c3 3000',
+        'diversity.html': 'diversity df appendix c c1 c2 3000 demand',
+        'cablesizing.html': 'vd voltage drop volt drop 3008 3008.1.1 ccc current carrying capacity derating cable size csa conductor mm2 earth fault adiabatic 3.6 table 3.4.1',
+        'cableweight.html': 'kg/m mass load tray weight',
+        'cabletraysizing.html': 'ladder tray fill 3013 3.9 containment wiring systems',
+        'conduit.html': 'conduit fill space factor 40% duct pvc 2053',
+        'faultlevel.html': 'pscc psc fault level short circuit isc ka iec 60909 prospective fault current impedance transformer',
+        'loopimpedance.html': 'zs efli loop impedance earth fault 2.6.2 2.6.3 b5 disconnection time appendix b 8.3.9',
+        'discrimination.html': 'selectivity discrimination cascading coordination protection mcb mccb let-through 2.5.7',
+        'txsizing.html': 'tx transformer kva %z impedance 2374 60076 losses',
+        'gensizing.html': 'genset generator kva step load 3010 standby',
+        'upssizing.html': 'ups battery autonomy ah 62040',
+        'pfcsizing.html': 'pfc power factor correction capacitor kvar detuned resonance',
+        'harmonics.html': 'thd harmonics thdi thdv vsd led 61000 61000.3',
+        'busbarsizing.html': 'busbar bus bar 61439 short time withstand icw copper aluminium',
+        'ctsizing.html': 'ct current transformer burden va class 1284 61869 metering',
+        'earthing.html': 'earth electrode rod grid resistivity laurent 3000 5.3 mem earthing',
+        'pvsizing.html': 'pv solar 5033 inverter string voc isc 4777',
+        'rcdselect.html': 'rcd rcbo elcb type a type b 30ma 2.6.3 2.6.4 additional protection',
+        'spdsizing.html': 'spd surge lightning 1768 risk assessment arrester',
+        'iprating.html': 'ip ik ingress 60529 62262 wet area',
+        'meterpanel.html': 'meter panel sir service installation rules nsw ct metering',
+        'switchboard.html': 'msb dB distribution board 61439 switchboard layout',
+        'switchroom.html': 'switchroom clearance 2.10 egress access 0.6 m switchboard room',
+        'luxcalc.html': 'lux illuminance lumen method uf mf 1680 1680.1 lighting',
+        'luxlevels.html': 'lux maintained illuminance 1680 1680.2 recommended',
+        'emergencylighting.html': 'emergency exit 2293 2293.1 egress battery',
+        'fireinterface.html': 'fire cause effect 1670 1668 ncc fip matrix',
+        'smokecontrol.html': 'smoke control 1668 1668.1 fans stair pressurisation',
+        'essentialservices.html': 'esm essential safety measures ncc 1851 maintenance',
+        'lightingsearch.html': 'luminaire product supplier catalogue'
+      };
+      /* Standards editions each tool references (as written in its description). Not a
+         compliance certificate — check the tool page for the edition it was built against. */
+      var EDITIONS = {
+        'cablesizing.html': 'AS/NZS 3008.1.1:2017', 'maxdemand.html': 'AS/NZS 3000:2018',
+        'diversity.html': 'AS/NZS 3000:2018', 'loopimpedance.html': 'AS/NZS 3000:2018',
+        'rcdselect.html': 'AS/NZS 3000:2018', 'cabletraysizing.html': 'AS/NZS 3000:2018',
+        'faultlevel.html': 'IEC 60909-0:2016', 'gensizing.html': 'AS/NZS 3010:2017',
+        'spdsizing.html': 'AS/NZS 1768:2021', 'busbarsizing.html': 'AS/NZS 61439',
+        'pvsizing.html': 'AS/NZS 5033:2021', 'luxcalc.html': 'AS/NZS 1680.1:2006',
+        'luxlevels.html': 'AS/NZS 1680 series', 'emergencylighting.html': 'AS/NZS 2293.1:2018',
+        'meterpanel.html': 'NSW SIR', 'switchroom.html': 'AS/NZS 3000:2018'
+      };
+      function itemHref(it) {
+        var a = it.tagName === 'A' ? it : it.querySelector('.tool-body > a');
+        return a ? a.getAttribute('href') : null;
+      }
+      var allItems = Array.prototype.slice.call(document.querySelectorAll('.tool-section .tool-list li, .tool-section .feature-card'));
+      var starSvg = OmniIcons.get('star', 16);
+      allItems.forEach(function (it) {
+        var href = itemHref(it);
+        if (!href) return;
+        it.dataset.href = href;
+        it.dataset.tags = (TAGS[href] || '') + ' ' + href.replace('.html', '');
+        if (EDITIONS[href]) {
+          var b = document.createElement('span');
+          b.className = 'ed-badge';
+          b.title = 'Standard edition referenced by this tool';
+          b.textContent = EDITIONS[href];
+          var strong = it.querySelector('strong');
+          (it.classList.contains('feature-card') ? strong : strong.parentNode).insertAdjacentElement('afterend', b);
+        }
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'fav-btn';
+        btn.innerHTML = starSvg;
+        btn.dataset.fav = href;
+        it.appendChild(btn);
+      });
+      function syncStars() {
+        document.querySelectorAll('.fav-btn').forEach(function (btn) {
+          var on = OmniFav.isFav(btn.dataset.fav);
+          btn.classList.toggle('is-fav', on);
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          btn.setAttribute('aria-label', (on ? 'Remove from' : 'Add to') + ' favourites');
+          btn.title = on ? 'Unfavourite' : 'Favourite';
+        });
+      }
+      document.addEventListener('click', function (e) {
+        var btn = e.target.closest('.fav-btn');
+        if (btn) {
+          e.preventDefault(); e.stopPropagation();
+          OmniFav.toggle(btn.dataset.fav);
+          syncStars(); renderAllChips();
+          return;
+        }
+        var mv = e.target.closest('.fav-move');
+        if (mv) {
+          e.preventDefault();
+          var favs = OmniFav.list();
+          var i = favs.indexOf(mv.dataset.href), j = i + (+mv.dataset.dir);
+          if (i < 0 || j < 0 || j >= favs.length) return;
+          favs.splice(j, 0, favs.splice(i, 1)[0]);
+          try { localStorage.setItem(OmniFav.KEY, JSON.stringify(favs)); } catch (err) {}
+          renderAllChips();
+          var again = document.querySelector('.fav-move[data-href="' + mv.dataset.href + '"][data-dir="' + mv.dataset.dir + '"]');
+          if (again) again.focus();
+        }
+      });
+
       /* ── Favourites & recently used chips ── */
       var info = OmniNav.flatMap();
       function chip(href) {
@@ -557,52 +740,159 @@
         return '<a class="tool-chip" href="' + href + '">' +
                OmniIcons.get(meta.icon || 'bolt', 14) + meta.label + '</a>';
       }
-      function renderChips(rowId, hrefs) {
-        var row = document.getElementById(rowId);
-        var html = hrefs.map(chip).join('');
-        if (html) {
-          row.querySelector('.chip-row').innerHTML = html;
-          row.hidden = false;
-        }
+      function favChip(href, i, n) {
+        var c = chip(href);
+        if (!c) return '';
+        return '<span class="fav-chip-wrap">' +
+          (i > 0 ? '<button type="button" class="fav-move" data-dir="-1" data-href="' + href + '" aria-label="Move earlier">&#8592;</button>' : '') +
+          c +
+          (i < n - 1 ? '<button type="button" class="fav-move" data-dir="1" data-href="' + href + '" aria-label="Move later">&#8594;</button>' : '') +
+          '</span>';
       }
-      renderChips('favRow', OmniFav.list());
-      renderChips('recentRow', OmniFav.recents().filter(function (h) {
-        return OmniFav.list().indexOf(h) === -1; // don't repeat favourites
-      }).slice(0, 6));
+      function renderRow(rowId, html) {
+        var row = document.getElementById(rowId);
+        row.querySelector('.chip-row').innerHTML = html;
+        row.hidden = !html;
+      }
+      function renderAllChips() {
+        var favs = OmniFav.list().filter(function (h) { return info[h]; });
+        renderRow('favRow', favs.map(function (h, i) { return favChip(h, i, favs.length); }).join(''));
+        renderRow('recentRow', OmniFav.recents().filter(function (h) {
+          return OmniFav.list().indexOf(h) === -1; // don't repeat favourites
+        }).slice(0, 6).map(chip).join(''));
+      }
+      renderAllChips();
+      syncStars();
       var favHead = document.getElementById('favHead');
       favHead.innerHTML = OmniIcons.get('star', 13) + ' Favourites';
 
-      /* ── Live tool search ── */
+      /* ── Design workflow paths ── */
+      var WORKFLOWS = [
+        { t: 'Power distribution design', d: 'Typical order for sizing a commercial LV distribution system.',
+          s: ['maxdemand.html', 'txsizing.html', 'cablesizing.html', 'faultlevel.html', 'loopimpedance.html', 'discrimination.html', 'busbarsizing.html', 'switchboard.html', 'switchroom.html'] },
+        { t: 'Residential / small service', d: 'Consumer mains and metering for a dwelling or small tenancy.',
+          s: ['maxdemand.html', 'meterpanel.html', 'cablesizing.html', 'rcdselect.html', 'loopimpedance.html', 'designcert.html'] },
+        { t: 'Lighting & emergency', d: 'General lighting through to emergency/exit and fire interfaces.',
+          s: ['luxlevels.html', 'luxcalc.html', 'emergencylighting.html', 'fireinterface.html', 'essentialservices.html'] },
+        { t: 'Standby & renewable supply', d: 'Alternative supplies and power quality.',
+          s: ['maxdemand.html', 'gensizing.html', 'upssizing.html', 'pvsizing.html', 'harmonics.html', 'pfcsizing.html'] },
+        { t: 'Containment & cabling', d: 'Cable schedule through to tray and conduit sizing.',
+          s: ['cablesizing.html', 'cableschedule.html', 'cableweight.html', 'cabletraysizing.html', 'conduit.html'] }
+      ];
+      function labelFor(h) {
+        if (info[h]) return info[h].label;
+        var el = document.querySelector('a[href="' + h + '"] strong');
+        return el ? el.textContent : h.replace('.html', '');
+      }
+      document.getElementById('wfGrid').innerHTML = WORKFLOWS.map(function (w) {
+        return '<div class="wf-card"><h4>' + w.t + '</h4><p>' + w.d + '</p><ol class="wf-steps">' +
+          w.s.map(function (h) { return '<li><a href="' + h + '">' + labelFor(h) + '</a></li>'; }).join('') +
+          '</ol></div>';
+      }).join('');
+
+      /* ── Project context (localStorage 'omni-project') ── */
+      var PKEY = 'omni-project';
+      var pf = { name: 'projName', number: 'projNo', supply: 'projSupply', network: 'projNetwork', designer: 'projDesigner' };
+      var pStatus = document.getElementById('projStatus');
+      function loadProject() {
+        try { return JSON.parse(localStorage.getItem(PKEY)) || {}; } catch (e) { return {}; }
+      }
+      function fillProject(p) {
+        Object.keys(pf).forEach(function (k) {
+          var el = document.getElementById(pf[k]);
+          el.value = p[k] != null ? p[k] : '';
+          if (el.tagName === 'SELECT' && el.selectedIndex < 0) el.selectedIndex = 0;
+        });
+      }
+      function readProject() {
+        var p = {};
+        Object.keys(pf).forEach(function (k) { p[k] = document.getElementById(pf[k]).value.trim(); });
+        p.voltageLL = parseFloat(p.supply) || 400;
+        p.updated = new Date().toISOString();
+        return p;
+      }
+      function saveProject(p) {
+        try { localStorage.setItem(PKEY, JSON.stringify(p)); pStatus.textContent = 'Saved.'; }
+        catch (e) { pStatus.textContent = 'Could not save (storage blocked).'; }
+        showProjectSummary(p);
+      }
+      function showProjectSummary(p) {
+        var sum = document.querySelector('#projectCtx summary h2');
+        sum.textContent = p && p.name ? 'Project: ' + p.name : 'Project context';
+      }
+      var proj = loadProject();
+      fillProject(proj);
+      showProjectSummary(proj);
+      document.getElementById('projSave').addEventListener('click', function () { saveProject(readProject()); });
+      document.getElementById('projClear').addEventListener('click', function () {
+        try { localStorage.removeItem(PKEY); } catch (e) {}
+        fillProject({}); showProjectSummary({}); pStatus.textContent = 'Cleared.';
+      });
+      document.getElementById('projExport').addEventListener('click', function () {
+        var p = readProject();
+        var blob = new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = (p.name || 'project').replace(/[^\w.-]+/g, '_') + '.json';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      });
+      document.getElementById('projImport').addEventListener('change', function (e) {
+        var f = e.target.files[0];
+        if (!f) return;
+        var r = new FileReader();
+        r.onload = function () {
+          try {
+            var p = JSON.parse(r.result);
+            if (typeof p !== 'object' || !p) throw 0;
+            var clean = {};
+            Object.keys(pf).forEach(function (k) { if (typeof p[k] === 'string') clean[k] = p[k].slice(0, 80); });
+            fillProject(clean); saveProject(readProject());
+            pStatus.textContent = 'Imported.';
+          } catch (err) { pStatus.textContent = 'Invalid project file.'; }
+          e.target.value = '';
+        };
+        r.readAsText(f);
+      });
+
+      /* ── Live tool search (names, descriptions, tags/synonyms) ── */
       var input = document.getElementById('toolSearch');
       var sections = Array.prototype.slice.call(document.querySelectorAll('.tool-section'));
       var noRes = document.getElementById('noToolResults');
+      var firstHit = null;
 
+      function matches(it, terms) {
+        var hay = (it.textContent + ' ' + (it.dataset.tags || '')).toLowerCase();
+        return terms.every(function (t) { return hay.indexOf(t) !== -1; });
+      }
       function applyFilter() {
         var q = input.value.toLowerCase().trim();
+        var terms = q ? q.split(/\s+/) : [];
         var any = false;
+        firstHit = null;
         sections.forEach(function (sec) {
           var items = sec.querySelectorAll('.tool-list li, .feature-card');
           var secHit = false;
           items.forEach(function (it) {
-            var show = !q || it.textContent.toLowerCase().indexOf(q) !== -1;
+            var show = !q || matches(it, terms);
+            it.hidden = !show;
             it.style.display = show ? '' : 'none';
-            if (show) secHit = true;
+            if (show) { secHit = true; if (q && !firstHit) firstHit = it; }
           });
           sec.style.display = secHit ? '' : 'none';
           if (secHit) any = true;
         });
         noRes.hidden = any;
-        // hide favourites/recents while searching
-        document.getElementById('favRow').style.display = q ? 'none' : '';
-        document.getElementById('recentRow').style.display = q ? 'none' : '';
+        // hide favourites/recents/workflows/project while searching
+        ['favRow', 'recentRow', 'workflowSec', 'projectCtx'].forEach(function (id) {
+          document.getElementById(id).style.display = q ? 'none' : '';
+        });
       }
       input.addEventListener('input', applyFilter);
       input.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') { input.value = ''; applyFilter(); input.blur(); }
-        if (e.key === 'Enter') {
-          // open the first visible tool
-          var first = document.querySelector('.tool-section .feature-card:not([style*="none"]), .tool-section .tool-list li:not([style*="none"]) a');
-          if (first && input.value.trim()) location.href = first.getAttribute('href') || first.href;
+        if (e.key === 'Enter' && firstHit && input.value.trim()) {
+          location.href = firstHit.dataset.href; // open the first visible tool
         }
       });
       document.addEventListener('keydown', function (e) {

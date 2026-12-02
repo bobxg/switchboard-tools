@@ -107,6 +107,12 @@
     @media (max-width: 960px) {
       .sr-wrap { flex-direction: column; }
       .sr-controls { width: 100%; }
+      .sr-canvas-wrap { width: 100%; max-width: 100%; }
+    }
+
+    @media (max-width: 480px) {
+      .eq-list .eq-w-input { width: 54px; }
+      .eq-list tbody td, .eq-list thead th { padding: 4px 3px; }
     }
 
     /* Save/load */
@@ -119,6 +125,20 @@
     .sr-save-info { font-size: 0.78em; color: var(--text-secondary); margin-top: 8px; min-height: 1.1em; }
     .sr-toast { position: fixed; bottom: 28px; right: 28px; padding: 10px 18px; border-radius: 6px; font-size: 0.9em; font-weight: 500; color: #fff; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 9999; max-width: 280px; }
     .sr-toast.show { opacity: 1; }
+    .sr-note { font-size: 0.78em; color: var(--text-secondary); margin: 6px 0 0; line-height: 1.45; }
+    .sr-mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+    .sr-mini-grid label { display: flex; flex-direction: column; gap: 2px; font-size: 0.76em; color: var(--text-secondary); min-width: 0; }
+    .sr-mini-grid label.chk { flex-direction: row; align-items: center; grid-column: 1 / -1; }
+    .sr-mini-grid input, .sr-mini-grid select { width: 100%; box-sizing: border-box; padding: 4px 6px; border: 1px solid var(--border-input); border-radius: 4px; background: var(--bg-input); color: var(--text-primary); font-size: 1.1em; }
+    .sr-mini-grid label.chk input { width: auto; }
+    .bd-card { border: 1px solid var(--border-light); border-radius: 6px; padding: 8px; margin-top: 8px; }
+    .bd-card h4 { margin: 0 0 6px; font-size: 0.88em; display: flex; align-items: center; gap: 6px; }
+    .afb-zone { position: absolute; border: 2px dashed #ea580c; background: rgba(234,88,12,0.06); pointer-events: none; box-sizing: border-box; }
+    .cbl-zone { position: absolute; border: 1.5px solid #0284c7; background: repeating-linear-gradient(45deg, rgba(2,132,199,0.22) 0 4px, transparent 4px 9px); pointer-events: none; box-sizing: border-box; }
+    .cbl-riser { position: absolute; border: 2px dotted #0284c7; pointer-events: none; box-sizing: border-box; }
+    .leaf-line { position: absolute; border-left: 2px dashed #7c3aed; pointer-events: none; }
+    .leaf-line.h { border-left: 0; border-top: 2px dashed #7c3aed; }
+    .ok-box { border-left: 4px solid #16a34a; }
   </style>
 </head>
 <body>
@@ -207,6 +227,42 @@
           <p style="font-size:0.82em;color:var(--text-secondary);margin:8px 0 0;">Drag doors around the room perimeter on the floor plan. Boards rated 800&nbsp;A or more automatically get two independent exit doors.</p>
         </div>
 
+        <!-- Board details: doors, heat, arc flash, cable entry -->
+        <div class="calc-section">
+          <h3 style="margin-top:0;margin-bottom:6px;">Board Details</h3>
+          <p class="sr-note">Defaults are <strong>generic typical values</strong>. Replace them with the manufacturer&rsquo;s data: door leaf widths, IEC&nbsp;61439-1 Cl&nbsp;10.10 power-loss figures, and the arc-flash study results.</p>
+          <div id="bdBody"><div class="sr-note" style="font-style:italic;">Add equipment to edit details.</div></div>
+          <div class="sr-mini-grid" style="margin-top:8px;">
+            <label>Bend radius multiplier (&times; cable OD)<input type="number" id="cfgBend" min="4" max="30" step="1" value="12" onchange="setCfg('bendMult',this.value)" /></label>
+            <label>Max travel to exit (m)<input type="number" id="cfgTravel" min="1" max="100" step="1" value="20" onchange="setCfg('travelLimit',this.value)" /></label>
+          </div>
+          <p class="sr-note">The bend radius is a typical value of 12&times;OD for large XLPE/PVC cables. Use the cable maker&rsquo;s minimum. The travel limit follows NCC Vol&nbsp;1 D2D5, which is 20&nbsp;m to an exit or a point of choice; check the actual building classification.</p>
+        </div>
+
+        <!-- Heat load -->
+        <div class="calc-section">
+          <h3 style="margin-top:0;margin-bottom:6px;">Heat Load &amp; Ventilation</h3>
+          <div class="sr-mini-grid">
+            <label>Transformers (W)<input type="number" id="cfgTx" min="0" step="50" value="0" onchange="setCfg('txW',this.value)" /></label>
+            <label>VSDs / UPS (W)<input type="number" id="cfgVsd" min="0" step="50" value="0" onchange="setCfg('vsdW',this.value)" /></label>
+            <label>Other / fabric gain (W)<input type="number" id="cfgOther" min="0" step="50" value="0" onchange="setCfg('otherW',this.value)" /></label>
+            <label>Allowed &Delta;T in&rarr;out (K)<input type="number" id="cfgDT" min="1" max="30" step="1" value="10" onchange="setCfg('dT',this.value)" /></label>
+          </div>
+          <div class="dim-card" id="srHeat" style="margin-top:8px;"></div>
+        </div>
+
+        <!-- DNSP rules -->
+        <div class="calc-section">
+          <h3 style="margin-top:0;margin-bottom:6px;">Network / DNSP Rules</h3>
+          <select id="cfgDnsp" onchange="applyDnspPreset(this.value)" style="width:100%;">
+            <option value="none">None (AS/NZS 3000 only)</option>
+            <option value="generic">Generic distributor template (typical)</option>
+            <option value="custom">Custom</option>
+          </select>
+          <div id="dnspFields" class="sr-mini-grid" style="margin-top:8px;"></div>
+          <p class="sr-note">Distributor Service &amp; Installation Rules differ between networks and change often. The template values are typical placeholders, not quotes from any one DNSP&rsquo;s rules. Check them against the current SIR for the site.</p>
+        </div>
+
         <!-- Clearance reference -->
         <div class="calc-section">
           <h3 style="margin-top:0;margin-bottom:10px;">AS/NZS 3000 Clearances</h3>
@@ -223,6 +279,9 @@
             <div class="legend-item"><div class="legend-swatch" style="background:#0d9488;border:1.5px solid rgba(0,0,0,0.3);"></div>DB</div>
             <div class="legend-item"><div class="legend-swatch" style="background:#f59e0b;border:1.5px solid rgba(0,0,0,0.3);"></div>Meter</div>
             <div class="legend-item"><div class="legend-swatch" style="background:#9333ea;border:1.5px solid rgba(0,0,0,0.3);"></div>CT</div>
+            <div class="legend-item"><div class="legend-swatch" style="border:2px dashed #7c3aed;"></div>Open board door</div>
+            <div class="legend-item"><div class="legend-swatch" style="border:2px dashed #ea580c;"></div>Arc-flash boundary</div>
+            <div class="legend-item"><div class="legend-swatch" style="border:1.5px solid #0284c7;background:rgba(2,132,199,0.25);"></div>Trench / bend keep-out</div>
           </div>
         </div>
 
@@ -242,6 +301,22 @@
             <label class="sl-btn">&#8593; Import JSON<input type="file" accept=".json" onchange="importJSON(event)" style="display:none;"></label>
           </div>
           <div id="srSaveInfo" class="sr-save-info"></div>
+        </div>
+
+        <!-- Dimensioned export -->
+        <div class="calc-section">
+          <h3 style="margin-top:0;margin-bottom:6px;">Dimensioned Drawing</h3>
+          <div class="sr-mini-grid">
+            <label>Project<input type="text" id="tbProject" maxlength="60" onchange="setCfg('project',this.value,true)" /></label>
+            <label>Drawing no.<input type="text" id="tbDwg" maxlength="30" onchange="setCfg('dwgNo',this.value,true)" /></label>
+            <label>Drawn by<input type="text" id="tbBy" maxlength="30" onchange="setCfg('drawnBy',this.value,true)" /></label>
+            <label>Revision<input type="text" id="tbRev" maxlength="6" value="A" onchange="setCfg('rev',this.value,true)" /></label>
+          </div>
+          <div class="sr-save-btns" style="margin-top:8px;">
+            <button class="sl-btn" onclick="exportSVG()">SVG (1:50)</button>
+            <button class="sl-btn" onclick="exportDXF()">DXF (mm)</button>
+          </div>
+          <div class="sr-save-btns"><button class="sl-btn primary" style="grid-column:1/-1;" onclick="printPDF()">Print / Save PDF (A3, 1:50)</button></div>
         </div>
 
       </div>
@@ -300,8 +375,8 @@
 
     function addEquip() {
       const type = document.getElementById('eqType').value;
-      const w = Math.max(100, parseInt(document.getElementById('eqW').value) || TYPE_DEFAULTS[type].w);
-      const d = Math.max(100, parseInt(document.getElementById('eqD').value) || TYPE_DEFAULTS[type].d);
+      const w = Math.min(10000, Math.max(100, parseInt(document.getElementById('eqW').value) || TYPE_DEFAULTS[type].w));
+      const d = Math.min(2000, Math.max(100, parseInt(document.getElementById('eqD').value) || TYPE_DEFAULTS[type].d));
       const panels = (type === 'MSB' && document.getElementById('eqPanels').checked);
       const rating = Math.max(0, parseInt(document.getElementById('eqA').value) || 0);
       equipment.push({ id: nextId++, type, w, d, panels, rating });
@@ -317,10 +392,10 @@
       const eq = equipment.find(e => e.id === id);
       if (!eq) return;
       if (field === 'rating') { eq.rating = Math.max(0, parseInt(val) || 0); refreshAll(); return; }
-      eq[field] = Math.max(100, parseInt(val) || eq[field]); renderCanvas();
+      eq[field] = Math.min(field === 'd' ? 2000 : 10000, Math.max(100, parseInt(val) || eq[field])); if (eq.leaf > eq.w) eq.leaf = eq.w; renderList(); renderDetails(); renderCanvas();
     }
 
-    function refreshAll() { syncAutoDoors(); renderList(); renderDoorList(); renderCanvas(); }
+    function refreshAll() { syncAutoDoors(); renderList(); renderDetails(); renderDoorList(); renderCanvas(); }
 
     /* ─── Doors ──────────────────────────────────────────── */
     function needsTwoDoors() { return equipment.some(e => (e.rating || 0) >= AUTO_DOOR_AMPS); }
@@ -714,6 +789,7 @@
       // ── Draw boards + clearances ──
       const labelEntries = [];
       wallObstacles = [];
+      boardsPlaced = [];
 
       function drawWall(wallEquip, wallPosMM) {
         // wallPosMM: position (mm) of the wall surface boards sit against
@@ -819,6 +895,7 @@
             text:    `${eq.type}  ${(eq.w/1000).toFixed(1)} m \u00D7 ${(eq.d/1000).toFixed(1)} m`
           });
 
+          boardsPlaced.push({ eq, right: rightWall, x0: rightWall ? wallPosMM - eq.d : 0, x1: rightWall ? wallPosMM : eq.d, y0: yOffMM, y1: yOffMM + eq.w, primaryClr });
           yOffMM += eq.w + SIDE_CLR;
         });
       }
@@ -868,6 +945,7 @@
       // ── Doors ──
       lastRoom = room;
       renderDoors(roomW_px, roomH_px);
+      renderOverlays(room);
 
       // ── Scale bar ──
       const scaleBar = el('div', canvas, { class: 'scale-bar', style: `left:0;top:${roomH_px + pad + 10}px;` });
@@ -951,8 +1029,399 @@
         );
       }
 
+      warnings.push(...extraChecks(room));
       warnEl.innerHTML = warnings.join('');
+      renderHeat();
     }
+
+    /* ─── Board details, egress, heat, arc flash, cable zones, DNSP ─── */
+    let boardsPlaced = [];   // { eq, right, x0, x1, y0, y1 (mm), primaryClr }
+    // Generic typical values only — user must override with manufacturer data
+    const DETAIL_DEFAULTS = {
+      MSB:   { leaf: 800, heat: 1200 }, MSSB: { leaf: 700, heat: 400 },
+      DB:    { leaf: 600, heat: 120 },  Meter: { leaf: 600, heat: 40 }, CT: { leaf: 400, heat: 20 }
+    };
+    const DNSP_PRESETS = {
+      // Typical placeholder values — NOT quoted from any specific distributor's rules
+      generic: { minW: 2400, minD: 2400, meterClr: 1000, outward: true, panic: true, keyAccess: true, ctAccess: true }
+    };
+    let cfg = { bendMult: 12, travelLimit: 20, txW: 0, vsdW: 0, otherW: 0, dT: 10,
+                dnsp: 'none', dnspRules: null, project: '', dwgNo: '', drawnBy: '', rev: 'A' };
+
+    function detailsOf(eq) {
+      const d = DETAIL_DEFAULTS[eq.type] || { leaf: 600, heat: 0 };
+      if (eq.leaf == null) eq.leaf = Math.min(d.leaf, eq.w);
+      if (eq.heat == null) eq.heat = d.heat;
+      if (eq.afb == null) eq.afb = 0;
+      if (eq.ie == null) eq.ie = 0;
+      if (eq.entry == null) eq.entry = 'none';
+      if (eq.cableOD == null) eq.cableOD = 0;
+      return eq;
+    }
+    function num(v, lo, hi, dflt) { const n = parseFloat(v); return isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt; }
+
+    function setDetail(id, field, val) {
+      const eq = equipment.find(e => e.id === id); if (!eq) return;
+      if (field === 'entry') eq.entry = ['none', 'top', 'bottom'].includes(val) ? val : 'none';
+      else if (field === 'leaf') eq.leaf = num(val, 0, eq.w, eq.leaf);
+      else if (field === 'heat') eq.heat = num(val, 0, 100000, eq.heat);
+      else if (field === 'afb') eq.afb = num(val, 0, 20000, eq.afb);
+      else if (field === 'ie') eq.ie = num(val, 0, 1000, eq.ie);
+      else if (field === 'cableOD') eq.cableOD = num(val, 0, 200, eq.cableOD);
+      renderDetails(); renderCanvas();
+    }
+
+    function setCfg(key, val, isText) {
+      if (isText) cfg[key] = String(val).slice(0, 60);
+      else {
+        const lim = { bendMult: [4, 30], travelLimit: [1, 100], txW: [0, 1e6], vsdW: [0, 1e6], otherW: [0, 1e6], dT: [1, 30] }[key];
+        cfg[key] = num(val, lim[0], lim[1], cfg[key]);
+      }
+      syncCfgInputs(); renderCanvas();
+    }
+
+    function syncCfgInputs() {
+      const set = (id, v) => { const n = document.getElementById(id); if (n && document.activeElement !== n) n.value = v; };
+      set('cfgBend', cfg.bendMult); set('cfgTravel', cfg.travelLimit); set('cfgTx', cfg.txW); set('cfgVsd', cfg.vsdW);
+      set('cfgOther', cfg.otherW); set('cfgDT', cfg.dT); set('cfgDnsp', cfg.dnsp);
+      set('tbProject', cfg.project); set('tbDwg', cfg.dwgNo); set('tbBy', cfg.drawnBy); set('tbRev', cfg.rev);
+      renderDnspFields();
+    }
+
+    function renderDetails() {
+      const box = document.getElementById('bdBody');
+      if (!equipment.length) { box.innerHTML = '<div class="sr-note" style="font-style:italic;">Add equipment to edit details.</div>'; return; }
+      box.innerHTML = equipment.map((eq, i) => { detailsOf(eq); return `
+        <div class="bd-card">
+          <h4><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${TYPE_COLORS[eq.type]};"></span>${i + 1}. ${eq.type} ${eq.w} mm${eq.rating ? ' / ' + eq.rating + ' A' : ''}</h4>
+          <div class="sr-mini-grid">
+            <label>Door leaf width (mm)<input type="number" min="0" max="${eq.w}" step="50" value="${eq.leaf}" onchange="setDetail(${eq.id},'leaf',this.value)" /></label>
+            <label>Heat loss (W)<input type="number" min="0" step="10" value="${eq.heat}" onchange="setDetail(${eq.id},'heat',this.value)" /></label>
+            <label>Arc-flash boundary (mm)<input type="number" min="0" step="100" value="${eq.afb}" onchange="setDetail(${eq.id},'afb',this.value)" /></label>
+            <label>Incident energy (cal/cm&sup2;)<input type="number" min="0" step="0.1" value="${eq.ie}" onchange="setDetail(${eq.id},'ie',this.value)" /></label>
+            <label>Cable entry<select onchange="setDetail(${eq.id},'entry',this.value)">
+              ${['none', 'top', 'bottom'].map(v => `<option value="${v}"${eq.entry === v ? ' selected' : ''}>${v === 'none' ? 'Not set' : v === 'top' ? 'Top (riser/tray)' : 'Bottom (trench)'}</option>`).join('')}
+            </select></label>
+            <label>Largest cable OD (mm)<input type="number" min="0" max="200" step="1" value="${eq.cableOD}" onchange="setDetail(${eq.id},'cableOD',this.value)" /></label>
+          </div>
+        </div>`; }).join('');
+    }
+
+    function applyDnspPreset(v) {
+      cfg.dnsp = ['none', 'generic', 'custom'].includes(v) ? v : 'none';
+      if (cfg.dnsp === 'generic') cfg.dnspRules = { ...DNSP_PRESETS.generic };
+      else if (cfg.dnsp === 'custom' && !cfg.dnspRules) cfg.dnspRules = { ...DNSP_PRESETS.generic };
+      syncCfgInputs(); renderCanvas();
+    }
+    function setDnsp(key, val) {
+      if (!cfg.dnspRules) return;
+      if (typeof cfg.dnspRules[key] === 'boolean') cfg.dnspRules[key] = !!val;
+      else cfg.dnspRules[key] = num(val, 0, 20000, cfg.dnspRules[key]);
+      cfg.dnsp = 'custom';
+      syncCfgInputs(); renderCanvas();
+    }
+    function renderDnspFields() {
+      const box = document.getElementById('dnspFields');
+      if (cfg.dnsp === 'none' || !cfg.dnspRules) { box.innerHTML = ''; return; }
+      const r = cfg.dnspRules;
+      const n = (k, l) => `<label>${l}<input type="number" min="0" step="100" value="${r[k]}" onchange="setDnsp('${k}',this.value)" /></label>`;
+      const c = (k, l) => `<label class="chk"><input type="checkbox"${r[k] ? ' checked' : ''} onchange="setDnsp('${k}',this.checked)" /> ${l}</label>`;
+      box.innerHTML = n('minW', 'Min room width (mm)') + n('minD', 'Min room depth (mm)') + n('meterClr', 'Clear space at meter/CT panel (mm)') + '<span></span>' +
+        c('outward', 'Doors open outward') + c('panic', 'Panic / lever hardware, openable from inside without a key') +
+        c('keyAccess', 'Distributor key access (lock-box or master-key cylinder)') + c('ctAccess', 'CT chamber sealable and reachable for the distributor');
+    }
+
+    // Aisle (clear depth) in front of a placed board, mm, to the opposite wall or board
+    function aisleOf(b, room) {
+      let lim = b.right ? 0 : room.roomD;
+      boardsPlaced.forEach(o => {
+        if (o === b || o.right === b.right || o.y1 <= b.y0 || o.y0 >= b.y1) return;
+        lim = b.right ? Math.max(lim, o.x1) : Math.min(lim, o.x0);
+      });
+      return b.right ? b.x0 - lim : lim - b.x1;
+    }
+
+    function doorCentresMM(room) {
+      const W = px(room.roomD), H = px(room.wallW);
+      return doors.map((d, i) => {
+        const g = doorGeom(d, W, H);
+        if (g.blocked) return null;
+        const p = g.side === 'top' ? [g.c, 0] : g.side === 'right' ? [W, g.c] : g.side === 'bottom' ? [W - g.c, H] : [0, H - g.c];
+        return { name: 'D' + (i + 1), x: mm(p[0]), y: mm(p[1]) };
+      }).filter(Boolean);
+    }
+
+    // Egress: open board doors (90°) must leave 600 mm clear passage — AS/NZS 3000 Cl 2.10.2.4
+    function egressResults(room) {
+      const exits = doorCentresMM(room);
+      return boardsPlaced.map(b => {
+        const aisle = aisleOf(b, room);
+        // Facing board doors open into the same aisle and may meet head-on
+        let opp = 0;
+        boardsPlaced.forEach(o => { if (o.right !== b.right && !(o.y1 <= b.y0 || o.y0 >= b.y1)) opp = Math.max(opp, o.eq.leaf || 0); });
+        const passage = aisle - (b.eq.leaf || 0) - opp;
+        // Travel: walk along the aisle centre from the far end of the board to the nearest exit (rectilinear path)
+        const ax = b.right ? b.x0 - Math.max(aisle, 0) / 2 : b.x1 + Math.max(aisle, 0) / 2;
+        let travel = Infinity, via = '';
+        exits.forEach(e => {
+          const dist = Math.max(Math.abs(e.y - b.y0), Math.abs(e.y - b.y1)) + Math.abs(e.x - ax);
+          if (dist < travel) { travel = dist; via = e.name; }
+        });
+        return { b, aisle, passage, travel, via };
+      });
+    }
+
+    function heatTotals() {
+      const boards = equipment.reduce((s, e) => s + (detailsOf(e).heat || 0), 0);
+      const total = boards + cfg.txW + cfg.vsdW + cfg.otherW;
+      // Q = P / (rho * cp * dT), air rho = 1.2 kg/m3, cp = 1005 J/kg.K
+      const q = total / (1.2 * 1005 * cfg.dT);
+      return { boards, total, q };
+    }
+    function renderHeat() {
+      const h = heatTotals();
+      document.getElementById('srHeat').innerHTML =
+        `Boards: <strong>${h.boards.toLocaleString()} W</strong> &nbsp; Other: <strong>${(h.total - h.boards).toLocaleString()} W</strong><br>` +
+        `Total heat load: <strong>${(h.total / 1000).toFixed(2)} kW</strong><br>` +
+        `Ventilation airflow (&Delta;T ${cfg.dT} K): <strong>${(h.q * 1000).toFixed(0)} L/s</strong> (${(h.q * 3600).toFixed(0)} m&sup3;/h)<br>` +
+        `AC sensible capacity (no ventilation): <strong>&ge; ${(h.total / 1000 * 1.1).toFixed(2)} kW</strong> <span style="font-size:0.85em;">(+10% margin)</span><br>` +
+        `<span style="font-size:0.82em;color:var(--text-secondary);">Q = P / (&rho;&middot;c<sub>p</sub>&middot;&Delta;T), with &rho; = 1.2 kg/m&sup3; and c<sub>p</sub> = 1005 J/kg&middot;K. Use the IEC 61439-1 Cl 10.10 / IEC TR 60890 losses at the actual load current.</span>`;
+    }
+
+    function afbRect(b, room) {
+      const a = b.eq.afb, face = b.right ? b.x0 : b.x1;
+      const x0 = Math.max(0, b.right ? face - a : face), x1 = Math.min(room.roomD, b.right ? face : face + a);
+      const y0 = Math.max(0, b.y0 - a), y1 = Math.min(room.wallW, b.y1 + a);
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
+    function cableKeepout(eq) { return Math.round((eq.cableOD || 0) * cfg.bendMult); }
+
+    function renderOverlays(room) {
+      const canvas = document.getElementById('srCanvas');
+      boardsPlaced.forEach(b => {
+        const eq = detailsOf(b.eq), dir = b.right ? -1 : 1, face = b.right ? b.x0 : b.x1;
+        // Board door leaf opened 90° — drawn as a dashed line at leaf width from the face
+        if (eq.leaf > 0) el('div', canvas, { class: 'leaf-line', title: `Open door leaf ${eq.leaf} mm`,
+          style: `left:${px(face + dir * eq.leaf)}px;top:${px(b.y0)}px;height:${px(b.y1 - b.y0)}px;` });
+        // Arc-flash boundary
+        if (eq.afb > 0) {
+          const z = afbRect(b, room);   // clipped to the room walls
+          el('div', canvas, { class: 'afb-zone', title: `Arc-flash boundary ${eq.afb} mm${eq.ie ? ', ' + eq.ie + ' cal/cm²' : ''}`,
+            style: `left:${px(z.x)}px;top:${px(z.y)}px;width:${px(z.w)}px;height:${px(z.h)}px;` });
+        }
+        // Cable entry zones
+        if (eq.entry === 'top') el('div', canvas, { class: 'cbl-riser', title: 'Top entry: riser / tray over the board',
+          style: `left:${px(b.x0)}px;top:${px(b.y0)}px;width:${px(b.x1 - b.x0)}px;height:${px(b.y1 - b.y0)}px;` });
+        if (eq.entry === 'bottom') {
+          const k = cableKeepout(eq);
+          const x = b.right ? b.x0 - k : b.x0;
+          el('div', canvas, { class: 'cbl-zone', title: `Bottom entry: trench plus ${k} mm bend-radius keep-out`,
+            style: `left:${px(x)}px;top:${px(b.y0)}px;width:${px(b.x1 - b.x0 + k)}px;height:${px(b.y1 - b.y0)}px;` });
+        }
+      });
+    }
+
+    function extraChecks(room) {
+      const out = [];
+      if (!boardsPlaced.length) return out;
+      const CL = `AS/NZS&nbsp;3000:2018 <a href="as3000viewer.html#cl-2.10.2" target="_blank">Cl.&nbsp;2.10.2.4</a>`;
+      const eg = egressResults(room);
+      const fails = eg.filter(r => r.passage < 600);
+      out.push(`<div class="${fails.length ? 'warn-box danger' : 'pass-box'}" style="margin:0;">` +
+        `<strong>${fails.length ? '&#10007; FAIL' : '&#10003; PASS'} &mdash; Egress past open board doors</strong><br>` +
+        eg.map(r => `${r.b.eq.type} ${r.b.eq.w} mm: aisle ${Math.round(r.aisle)} mm, leaf ${r.b.eq.leaf} mm &rarr; passage <strong>${Math.round(r.passage)} mm</strong>${r.passage < 600 ? ' (&lt; 600)' : ''}`).join('<br>') +
+        `<br><span style="font-size:0.85em;">With the board doors fully open, at least 600 mm of clear passage is needed (${CL}). Facing board doors are assumed open at the same time.</span></div>`);
+
+      const exitsN = doorCentresMM(room).length;
+      if (!exitsN) out.push(`<div class="warn-box danger" style="margin:0;"><strong>&#10007; FAIL &mdash; No exit door</strong><br>Add at least one door to check the escape route (${CL}).</div>`);
+      else {
+        const worst = eg.reduce((m, r) => r.travel > m.travel ? r : m);
+        const lim = cfg.travelLimit * 1000, ok = worst.travel <= lim;
+        out.push(`<div class="${ok ? 'pass-box' : 'warn-box danger'}" style="margin:0;"><strong>${ok ? '&#10003; PASS' : '&#10007; FAIL'} &mdash; Travel distance to exit</strong><br>` +
+          `Longest route: ${worst.b.eq.type} ${worst.b.eq.w} mm &rarr; ${worst.via} = <strong>${(worst.travel / 1000).toFixed(1)} m</strong> (limit ${cfg.travelLimit} m, NCC D2D5).</div>`);
+      }
+
+      // Arc-flash boundary vs front clearance
+      eg.filter(r => r.b.eq.afb > 0).forEach(r => {
+        const eq = r.b.eq, clrZone = r.b.primaryClr + 600;
+        const msgs = [];
+        if (eq.afb > clrZone) msgs.push(`goes ${eq.afb - clrZone} mm beyond the ${clrZone} mm front clearance zone`);
+        if (eq.afb >= r.aisle) msgs.push(`reaches across the whole ${Math.round(r.aisle)} mm aisle, so the escape route passes through it`);
+        if (msgs.length) out.push(`<div class="warn-box caution" style="margin:0;"><strong>&#9889; Arc-flash boundary &mdash; ${eq.type} ${eq.w} mm</strong><br>` +
+          `The ${eq.afb} mm boundary${eq.ie ? ' (' + eq.ie + ' cal/cm&sup2;)' : ''} ${msgs.join(' and ')}. Restrict access and PPE apply inside the boundary (IEEE 1584 / ENA NENS 09).</div>`);
+      });
+
+      // Cable keep-outs vs doors and facing equipment
+      const W = px(room.roomD), H = px(room.wallW);
+      boardsPlaced.filter(b => b.eq.entry === 'bottom').forEach(b => {
+        const k = cableKeepout(b.eq), probs = [];
+        if (!b.eq.cableOD) probs.push('cable OD not set, so the bend keep-out is not checked');
+        else {
+          if (k > aisleOf(b, room)) probs.push(`the ${k} mm bend keep-out is wider than the ${Math.round(aisleOf(b, room))} mm aisle`);
+          if (k > r600(b)) probs.push(`the ${k} mm bend keep-out runs into the walkway past the ${b.primaryClr} mm primary zone (trench covers must be rated for foot traffic)`);
+        }
+        doors.forEach((d, i) => {
+          const g = doorGeom(d, W, H);
+          if (g.blocked || (g.side !== 'left' && g.side !== 'right')) return;
+          const cTop = mm(g.side === 'left' ? H - g.c : g.c), half = mm(g.dw) / 2;
+          if ((g.side === 'right') === b.right && cTop + half + DOOR_CLR > b.y0 && cTop - half - DOOR_CLR < b.y1) probs.push(`D${i + 1} swing conflicts with the trench`);
+        });
+        if (probs.length) out.push(`<div class="warn-box ${b.eq.cableOD ? 'caution' : 'info'}" style="margin:0;"><strong>&#9776; Cable entry &mdash; ${b.eq.type} ${b.eq.w} mm (bottom)</strong><br>${probs.join('; ')}.</div>`);
+      });
+
+      // DNSP rules
+      if (cfg.dnsp !== 'none' && cfg.dnspRules) {
+        const r = cfg.dnspRules, rows = [];
+        const chk = (ok, t) => rows.push(`${ok ? '&#10003;' : '&#10007;'} ${t}`);
+        chk(room.wallW >= r.minW, `Room width ${room.wallW} mm &ge; ${r.minW} mm`);
+        chk(room.roomD >= r.minD, `Room depth ${room.roomD} mm &ge; ${r.minD} mm`);
+        eg.filter(x => x.b.eq.type === 'Meter' || x.b.eq.type === 'CT').forEach(x =>
+          chk(x.aisle >= r.meterClr, `${x.b.eq.type} clear space ${Math.round(x.aisle)} mm &ge; ${r.meterClr} mm`));
+        const manual = [r.outward && 'doors open outward', r.panic && 'panic / lever hardware', r.keyAccess && 'distributor key access', r.ctAccess && 'CT chamber sealable / accessible'].filter(Boolean);
+        const bad = rows.some(t => t.startsWith('&#10007;'));
+        out.push(`<div class="warn-box ${bad ? 'danger' : 'info'}" style="margin:0;"><strong>&#127970; DNSP rules (${cfg.dnsp === 'generic' ? 'generic template' : 'custom'})</strong><br>${rows.join('<br>')}` +
+          (manual.length ? `<br><span style="font-size:0.85em;">Confirm on site, as a plan view cannot check these: ${manual.join(', ')}.</span>` : '') + `</div>`);
+        if (r.minW > room.wallW || r.minD > room.roomD) { /* room is not auto-grown so the user sees the shortfall */ }
+      }
+      return out;
+    }
+    function r600(b) { return b.primaryClr; }
+
+    /* ─── Dimensioned drawing export (SVG / DXF / PDF) ─── */
+    // Primitives in mm, room origin top-left; x = room depth, y = room width (as on screen)
+    function drawingPrims() {
+      const room = lastRoom || calcRoom(), P = [];
+      const L = (layer, x1, y1, x2, y2, dash) => P.push({ t: 'line', layer, x1, y1, x2, y2, dash });
+      const R = (layer, x, y, w, h, dash) => { L(layer, x, y, x + w, y, dash); L(layer, x + w, y, x + w, y + h, dash); L(layer, x + w, y + h, x, y + h, dash); L(layer, x, y + h, x, y, dash); };
+      const T = (layer, x, y, h, text, anchor) => P.push({ t: 'text', layer, x, y, h, text, anchor: anchor || 'start' });
+      const A = (layer, cx, cy, r, a0, a1) => P.push({ t: 'arc', layer, cx, cy, r, a0, a1 });
+      const D = (x1, y1, x2, y2, off, horiz) => {   // linear dimension
+        const v = Math.round(Math.abs(horiz ? x2 - x1 : y2 - y1));
+        if (horiz) { L('DIM', x1, y1 + off, x2, y1 + off); L('DIM', x1, y1, x1, y1 + off * 1.15); L('DIM', x2, y2, x2, y1 + off * 1.15);
+          L('DIM', x1 - 60, y1 + off + 60, x1 + 60, y1 + off - 60); L('DIM', x2 - 60, y1 + off + 60, x2 + 60, y1 + off - 60);
+          T('DIM', (x1 + x2) / 2, y1 + off - 60, 150, String(v), 'middle'); }
+        else { L('DIM', x1 + off, y1, x1 + off, y2); L('DIM', x1, y1, x1 + off * 1.15, y1); L('DIM', x2, y2, x1 + off * 1.15, y2);
+          L('DIM', x1 + off - 60, y1 - 60, x1 + off + 60, y1 + 60); L('DIM', x1 + off - 60, y2 - 60, x1 + off + 60, y2 + 60);
+          T('DIM', x1 + off + 80, (y1 + y2) / 2, 150, String(v)); }
+      };
+      R('WALL', 0, 0, room.roomD, room.wallW);
+      D(0, 0, room.roomD, 0, -700, true);
+      D(room.roomD, 0, room.roomD, room.wallW, 700, false);
+      boardsPlaced.forEach(b => {
+        const eq = b.eq, dir = b.right ? -1 : 1, face = b.right ? b.x0 : b.x1;
+        R('EQUIP', b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+        L('EQUIP', b.x0, b.y0, b.x1, b.y1);
+        if (eq.type === 'MSB') L('EQUIP', b.x1, b.y0, b.x0, b.y1);
+        T('EQUIP', (b.x0 + b.x1) / 2 + dir * 0, b.y0 + 250, 120, `${eq.type} ${eq.w}x${eq.d}${eq.rating ? ' ' + eq.rating + 'A' : ''}`, 'middle');
+        const z1 = b.primaryClr, z2 = z1 + 600;
+        R('CLEARANCE', b.right ? face - z1 : face, b.y0, z1, b.y1 - b.y0, true);
+        R('CLEARANCE', b.right ? face - z2 : face, b.y0, z2, b.y1 - b.y0, true);
+        if (eq.leaf > 0) L('BOARD-DOOR', face + dir * eq.leaf, b.y0, face + dir * eq.leaf, b.y1, true);
+        if (eq.afb > 0) { const z = afbRect(b, room); R('ARCFLASH', z.x, z.y, z.w, z.h, true);
+          T('ARCFLASH', b.right ? z.x + 100 : z.x + z.w - 100, z.y + 200, 100, `AFB ${eq.afb}${eq.ie ? ' / ' + eq.ie + ' cal/cm2' : ''}`, b.right ? 'start' : 'end'); }
+        if (eq.entry === 'bottom') { const k = cableKeepout(eq); R('CABLE', b.right ? b.x0 - k : b.x0, b.y0, b.x1 - b.x0 + k, b.y1 - b.y0, true);
+          T('CABLE', (b.x0 + b.x1) / 2, b.y1 - 120, 100, `TRENCH${k ? ' +' + k + ' BEND' : ''}`, 'middle'); }
+        if (eq.entry === 'top') T('CABLE', (b.x0 + b.x1) / 2, b.y1 - 120, 100, 'TOP ENTRY', 'middle');
+        D(b.x0, b.y0, b.x0, b.y1, b.right ? 400 : -400, false);
+      });
+      // Doors
+      const W = px(room.roomD), H = px(room.wallW);
+      doors.forEach((d, i) => {
+        const g = doorGeom(d, W, H), c = mm(g.c), dw = mm(g.dw);
+        // Local frame along wall → world
+        const tf = (u, v) => g.side === 'top' ? [c - dw / 2 + u, -v] : g.side === 'right' ? [room.roomD + v, c - dw / 2 + u]
+          : g.side === 'bottom' ? [room.roomD - c + dw / 2 - u, room.wallW + v] : [-v, room.wallW - c + dw / 2 - u];
+        const leaves = d.type === 'double' ? [[0, dw / 2, 1], [dw, dw / 2, -1]] : (d.hinge === 'R' ? [[dw, dw, -1]] : [[0, dw, 1]]);
+        leaves.forEach(([hx, r, s]) => {
+          const p0 = tf(hx, 0), p1 = tf(hx, r);
+          L('DOOR', p0[0], p0[1], p1[0], p1[1]);
+          const steps = 12; for (let k = 0; k < steps; k++) {
+            const a0 = (k / steps) * Math.PI / 2, a1 = ((k + 1) / steps) * Math.PI / 2;
+            const q0 = tf(hx + s * r * Math.sin(a0), r * Math.cos(a0)), q1 = tf(hx + s * r * Math.sin(a1), r * Math.cos(a1));
+            L('DOOR', q0[0], q0[1], q1[0], q1[1], true);
+          }
+        });
+        const lp = tf(dw / 2, -250); T('DOOR', lp[0], lp[1], 140, 'D' + (i + 1) + ' ' + Math.round(dw), 'middle');
+      });
+      return { P, room, A };
+    }
+
+    function titleLines(room) {
+      const eg = boardsPlaced.length ? egressResults(room) : [];
+      const h = heatTotals();
+      return [
+        `PROJECT: ${cfg.project || '-'}`, `DRAWING: ${cfg.dwgNo || 'SR-01'}  REV ${cfg.rev || 'A'}`,
+        `DRAWN: ${cfg.drawnBy || '-'}  DATE: ${new Date().toISOString().slice(0, 10)}`,
+        `ROOM ${room.wallW} x ${room.roomD} mm  SCALE 1:50 @ A3`,
+        `EGRESS (AS/NZS 3000 Cl 2.10.2.4): ${eg.length ? (eg.every(r => r.passage >= 600) ? 'PASS' : 'FAIL') : '-'}`,
+        `HEAT LOAD ${(h.total / 1000).toFixed(2)} kW`
+      ];
+    }
+
+    const LAYER_COL = { WALL: '#000', EQUIP: '#1e3a8a', CLEARANCE: '#dc2626', DIM: '#444', DOOR: '#000', 'BOARD-DOOR': '#7c3aed', ARCFLASH: '#ea580c', CABLE: '#0284c7', TITLE: '#000' };
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    function buildSVG() {
+      renderCanvas();
+      const { P, room } = drawingPrims();
+      const m = 1500, tbH = 1400;
+      let x0 = -m, y0 = -m, x1 = room.roomD + m + 1000, y1 = room.wallW + m;
+      P.forEach(p => { const xs = p.t === 'line' ? [p.x1, p.x2] : [p.x], ys = p.t === 'line' ? [p.y1, p.y2] : [p.y];
+        x0 = Math.min(x0, ...xs.map(v => v - 300)); x1 = Math.max(x1, ...xs.map(v => v + 300));
+        y0 = Math.min(y0, ...ys.map(v => v - 300)); y1 = Math.max(y1, ...ys.map(v => v + 300)); });
+      const vx = x0, vy = y0, vw = x1 - x0, vh = y1 - y0 + tbH + 200;
+      // 1:50 → 1 m = 20 mm on paper
+      let out = `<svg xmlns="http://www.w3.org/2000/svg" width="${(vw / 50).toFixed(1)}mm" height="${(vh / 50).toFixed(1)}mm" viewBox="${vx} ${vy} ${vw} ${vh}" font-family="Arial, sans-serif">`;
+      out += `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="#fff"/>`;
+      P.forEach(p => {
+        const col = LAYER_COL[p.layer] || '#000';
+        if (p.t === 'line') out += `<line x1="${p.x1}" y1="${p.y1}" x2="${p.x2}" y2="${p.y2}" stroke="${col}" stroke-width="${p.layer === 'WALL' ? 40 : 12}"${p.dash ? ' stroke-dasharray="80 50"' : ''}/>`;
+        else if (p.t === 'text') out += `<text x="${p.x}" y="${p.y}" font-size="${p.h}" fill="${col}" text-anchor="${p.anchor}">${esc(p.text)}</text>`;
+      });
+      const ty = y1, tx = vx + 200, tw = vw - 400;
+      out += `<rect x="${tx}" y="${ty}" width="${tw}" height="${tbH}" fill="none" stroke="#000" stroke-width="20"/>`;
+      titleLines(room).forEach((t, i) => { out += `<text x="${tx + 100}" y="${ty + 230 + i * 200}" font-size="150" fill="#000">${esc(t)}</text>`; });
+      out += `<text x="${tx + tw - 100}" y="${ty + tbH - 120}" font-size="100" fill="#666" text-anchor="end">Generated by OMNI Switchroom Sizer. Check against the current standards before use.</text>`;
+      return out + '</svg>';
+    }
+    function download(name, text, type) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type }));
+      a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    function fileBase() { return (cfg.dwgNo || 'switchroom').replace(/[^\w.-]+/g, '_'); }
+    function exportSVG() { download(fileBase() + '.svg', buildSVG(), 'image/svg+xml'); showToast('SVG exported.'); }
+    function printPDF() {
+      const w = window.open('', '_blank');
+      if (!w) { showToast('Pop-up blocked. Allow pop-ups to print.', true); return; }
+      w.document.write(`<!DOCTYPE html><html><head><title>${esc(fileBase())}</title><style>@page{size:A3 landscape;margin:10mm}body{margin:0}svg{max-width:100%;height:auto}</style></head><body>${buildSVG()}<script>onload=()=>setTimeout(()=>print(),200)<\/script></body></html>`);
+      w.document.close();
+    }
+    function buildDXF() {
+      renderCanvas();
+      const { P, room } = drawingPrims();
+      // DXF Y is up: flip y. Units mm (R12 ASCII)
+      const fy = y => (room.wallW - y).toFixed(1);
+      const layers = Object.keys(LAYER_COL);
+      const aci = { WALL: 7, EQUIP: 5, CLEARANCE: 1, DIM: 8, DOOR: 7, 'BOARD-DOOR': 6, ARCFLASH: 30, CABLE: 4, TITLE: 7 };
+      let s = '0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLTYPE\n70\n2\n' +
+        '0\nLTYPE\n2\nCONTINUOUS\n70\n0\n3\nSolid line\n72\n65\n73\n0\n40\n0.0\n' +
+        '0\nLTYPE\n2\nDASHED\n70\n0\n3\nDashed\n72\n65\n73\n2\n40\n130.0\n49\n80.0\n49\n-50.0\n0\nENDTAB\n' +
+        `0\nTABLE\n2\nLAYER\n70\n${layers.length}\n` + layers.map(l => `0\nLAYER\n2\n${l}\n70\n0\n62\n${aci[l]}\n6\nCONTINUOUS\n`).join('') + '0\nENDTAB\n0\nENDSEC\n';
+      s += '0\nSECTION\n2\nENTITIES\n';
+      const txt = (layer, x, y, h, t, anchor) => {
+        const j = anchor === 'middle' ? 1 : anchor === 'end' ? 2 : 0;
+        return `0\nTEXT\n8\n${layer}\n10\n${x.toFixed(1)}\n20\n${y}\n30\n0\n40\n${h}\n1\n${String(t).replace(/[\r\n]/g, ' ')}\n` + (j ? `72\n${j}\n11\n${x.toFixed(1)}\n21\n${y}\n31\n0\n` : '');
+      };
+      P.forEach(p => {
+        if (p.t === 'line') s += `0\nLINE\n8\n${p.layer}\n${p.dash ? '6\nDASHED\n' : ''}10\n${p.x1.toFixed(1)}\n20\n${fy(p.y1)}\n30\n0\n11\n${p.x2.toFixed(1)}\n21\n${fy(p.y2)}\n31\n0\n`;
+        else if (p.t === 'text') s += txt(p.layer, p.x, fy(p.y), p.h, p.text, p.anchor);
+      });
+      titleLines(room).forEach((t, i) => { s += txt('TITLE', -1300, (-1500 - i * 220).toFixed(1), 150, t); });
+      return s + '0\nENDSEC\n0\nEOF\n';
+    }
+    function exportDXF() { download(fileBase() + '.dxf', buildDXF(), 'application/dxf'); showToast('DXF exported (mm, R12).'); }
 
     /* ─── Save / Load ───────────────────────────────────── */
     const SR_KEY = 'switchroomLayout';
@@ -966,6 +1435,15 @@
       return m ? decodeURIComponent(m[1]) : null;
     }
 
+    function readSaved() {
+      try { const v = localStorage.getItem(SR_KEY); if (v) return v; } catch (e) {}
+      return getCookie(SR_KEY);   // layouts saved by older versions (cookie)
+    }
+    function loadCfg(c) {
+      if (c && typeof c === 'object') cfg = Object.assign(cfg, c);
+      syncCfgInputs();
+    }
+
     function showToast(msg, isError) {
       const t = document.getElementById('srToast');
       t.textContent = msg;
@@ -977,7 +1455,7 @@
 
     function updateSaveInfo() {
       const el = document.getElementById('srSaveInfo');
-      const raw = getCookie(SR_KEY);
+      const raw = readSaved();
       if (!raw) { el.textContent = 'No saved layout.'; return; }
       try {
         const data = JSON.parse(raw);
@@ -987,13 +1465,15 @@
     }
 
     function saveLayout() {
-      setCookie(SR_KEY, JSON.stringify({ equipment, doors, savedAt: Date.now() }), 365);
+      const data = JSON.stringify({ equipment, doors, cfg, savedAt: Date.now() });
+      try { localStorage.setItem(SR_KEY, data); }
+      catch (e) { showToast('Save failed: browser storage unavailable. Use Export JSON.', true); return; }
       updateSaveInfo();
       showToast('Layout saved.');
     }
 
     function loadLayout() {
-      const raw = getCookie(SR_KEY);
+      const raw = readSaved();
       if (!raw) { showToast('No saved layout found.', true); return; }
       try {
         const data = JSON.parse(raw);
@@ -1001,6 +1481,7 @@
         nextId = equipment.length ? Math.max(...equipment.map(e => e.id)) + 1 : 1;
         doors = data.doors || [];
         nextDoorId = doors.length ? Math.max(...doors.map(d => d.id)) + 1 : 1;
+        loadCfg(data.cfg);
         refreshAll();
         showToast(`Loaded ${equipment.length} item(s).`);
       } catch(e) {
@@ -1010,7 +1491,7 @@
 
     function exportJSON() {
       const blob = new Blob(
-        [JSON.stringify({ equipment, doors, exportedAt: new Date().toISOString() }, null, 2)],
+        [JSON.stringify({ equipment, doors, cfg, exportedAt: new Date().toISOString() }, null, 2)],
         { type: 'application/json' }
       );
       const a = document.createElement('a');
@@ -1027,10 +1508,12 @@
       reader.onload = e => {
         try {
           const data = JSON.parse(e.target.result);
+          if (!Array.isArray(data.equipment)) throw new Error('bad');
           equipment = data.equipment || [];
           nextId = equipment.length ? Math.max(...equipment.map(e => e.id)) + 1 : 1;
-          doors = data.doors || [];
+          doors = Array.isArray(data.doors) ? data.doors : [];
           nextDoorId = doors.length ? Math.max(...doors.map(d => d.id)) + 1 : 1;
+          loadCfg(data.cfg);
           refreshAll();
           showToast(`Imported ${equipment.length} item(s).`);
         } catch(err) {
@@ -1044,7 +1527,9 @@
     /* ─── Initialise ─────────────────────────────────────── */
     applyDefaults();
     renderList();
+    renderDetails();
     renderDoorList();
+    syncCfgInputs();
     renderCanvas();
     updateSaveInfo();
   </script>

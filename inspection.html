@@ -176,6 +176,31 @@
     .category-hvac { background: #b39ddb; color: #4527a0; }
     .category-safety { background: #ef9a9a; color: #b91c1c; }
     .category-other { background: #e2e8f0; color: #424242; }
+    .category-switchboard { background: #ffd54f; color: #7c4a03; }
+    .category-cabling { background: #bfdbfe; color: #1e3a8a; }
+    .category-earthing { background: #bbf7d0; color: #14532d; }
+    .category-rcd { background: #fecaca; color: #991b1b; }
+    .category-labelling { background: #e9d5ff; color: #581c87; }
+    .category-ip-rating { background: #a5f3fc; color: #155e75; }
+    .category-accessories { background: #fed7aa; color: #9a3412; }
+    .sev-badge { display: inline-block; padding: 2px 6px; border-radius: 3px; font-size: 0.7em; font-weight: bold; margin-left: 6px; }
+    .sev-safety-critical { background: #b91c1c; color: #fff; }
+    .sev-major { background: #f59e0b; color: #fff; }
+    .sev-minor { background: #64748b; color: #fff; }
+    .pin.sev-pin-safety-critical { background: #7f1d1d; }
+    .pin.dragging { opacity: 0.7; cursor: grabbing; }
+    .test-table { width: 100%; border-collapse: collapse; font-size: 0.8em; margin-top: 6px; }
+    .test-table td, .test-table th { border: 1px solid var(--border-light); padding: 3px 5px; text-align: left; }
+    .t-pass { color: #16a34a; font-weight: bold; }
+    .t-fail { color: #dc2626; font-weight: bold; }
+    .test-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+    .test-grid label { margin-top: 4px !important; font-size: 0.85em; }
+    .test-grid input, .test-grid select, .modal-content input[type="text"], .modal-content input[type="date"] { width: 100%; padding: 6px; border: 1px solid var(--border-input); box-sizing: border-box; font-family: inherit; }
+    .project-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+    .project-fields input { width: 100%; padding: 6px; border: 1px solid var(--border-light); box-sizing: border-box; font-size: 0.85em; }
+    .drawing-link { font-size: 0.8em; color: var(--text-secondary); margin-bottom: 10px; word-break: break-all; }
+    .modal-content details { margin-top: 12px; border: 1px solid var(--border-light); padding: 8px; }
+    .modal-content summary { cursor: pointer; font-weight: bold; color: var(--accent); }
     .defect-status {
       display: inline-block;
       padding: 3px 10px;
@@ -294,8 +319,11 @@
     .modal-content {
       background: var(--bg-card);
       padding: 30px;
-      max-width: 500px;
+      max-width: 560px;
       width: 90%;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-sizing: border-box;
       box-shadow: 0 4px 20px rgba(0,0,0,0.3);
     }
     .modal-content h3 {
@@ -332,8 +360,22 @@
       .sidebar {
         width: 100%;
         max-height: none;
+        box-sizing: border-box;
       }
+      .inspection-container { height: auto; }
+      .pdf-viewer { height: 70vh; flex: none; }
     }
+    .page-nav > div { flex-wrap: wrap; }
+    @media (max-width: 600px) {
+      .inspection-container { padding: 8px; }
+      .viewer-section, .sidebar { padding: 10px; min-width: 0; }
+      .page-nav > div { margin-left: 0 !important; width: 100%; }
+      .page-nav button { padding: 6px 8px; font-size: 0.85em; flex: 1; }
+      .modal-content { padding: 16px; width: 96%; }
+      .test-grid, .project-fields { grid-template-columns: 1fr; }
+      .upload-area { padding: 20px; }
+    }
+    .pdf-viewer-inner { touch-action: pan-x pan-y; }
   </style>
 </head>
 <body>
@@ -373,6 +415,17 @@
 
     <div class="sidebar">
       <h2>Observations</h2>
+
+      <!-- Project / report header fields -->
+      <div class="project-fields">
+        <input type="text" id="projName" placeholder="Project" aria-label="Project" />
+        <input type="text" id="projSite" placeholder="Site address" aria-label="Site address" />
+        <input type="text" id="projInspector" placeholder="Inspector" aria-label="Inspector" />
+        <input type="text" id="projLicence" placeholder="Licence / ID no." aria-label="Licence number" />
+        <input type="date" id="projDate" aria-label="Inspection date" />
+        <input type="text" id="projRef" placeholder="Report ref." aria-label="Report reference" />
+      </div>
+      <div class="drawing-link" id="drawingInfo">No drawing loaded</div>
       
       <!-- Summary stats -->
       <div id="summaryStats" style="display: none; margin-bottom: 15px; padding: 12px; background: var(--bg-info); border: 1px solid var(--accent); border-radius: 4px;">
@@ -398,12 +451,22 @@
         <label style="font-size: 0.9em; color: var(--text-secondary); margin-top: 8px; margin-bottom: 6px; display: block;">Filter by Category:</label>
         <select id="filterCategory" style="width: 100%; padding: 6px; border: 1px solid var(--border-light); font-size: 0.9em;">
           <option value="all">All Categories</option>
-          <option value="electrical">Electrical</option>
-          <option value="plumbing">Plumbing</option>
-          <option value="structural">Structural</option>
-          <option value="hvac">HVAC</option>
-          <option value="safety">Safety</option>
+          <option value="switchboard">Switchboard</option>
+          <option value="cabling">Cabling / wiring</option>
+          <option value="earthing">Earthing / bonding</option>
+          <option value="rcd">RCD / protection</option>
+          <option value="labelling">Labelling / signage</option>
+          <option value="ip-rating">IP rating / environment</option>
+          <option value="accessories">Accessories / luminaires</option>
+          <option value="safety">Safety (general)</option>
           <option value="other">Other</option>
+        </select>
+        <label style="font-size: 0.9em; color: var(--text-secondary); margin-top: 8px; margin-bottom: 6px; display: block;">Filter by Severity:</label>
+        <select id="filterSeverity" style="width: 100%; padding: 6px; border: 1px solid var(--border-light); font-size: 0.9em;">
+          <option value="all">All Severities</option>
+          <option value="safety-critical">Safety-critical</option>
+          <option value="major">Major</option>
+          <option value="minor">Minor</option>
         </select>
       </div>
       
@@ -416,8 +479,11 @@
             <button class="btn" id="exportJSON" style="width: 100%; text-align: left; border: none; border-radius: 0; background: var(--bg-card); color: var(--text-primary);">Export as JSON</button>
           </div>
         </div>
-        <button class="btn" id="saveInspection">Save Inspection</button>
-        <button class="btn" id="loadInspection">Load Inspection</button>
+        <button class="btn" id="saveProjectFile" title="Download the whole inspection (drawing link, header, observations, tests, photos) as a .json file">Save Project File</button>
+        <button class="btn" id="openProjectFile" title="Open a saved .json project file">Open Project File</button>
+        <input type="file" id="projectFileInput" accept=".json,application/json" style="display:none;" />
+        <button class="btn" id="saveInspection">Quick Save (browser)</button>
+        <button class="btn" id="loadInspection">Quick Load (browser)</button>
         <button class="btn btn-danger" id="clearAll">Clear All</button>
       </div>
 
@@ -430,17 +496,53 @@
   <!-- Modal for adding defect details -->
   <div id="defectModal" class="modal">
     <div class="modal-content">
-      <h3>Add Observation</h3>
+      <h3 id="modalTitle">Add Observation</h3>
       
       <label for="defectCategory">Category:</label>
       <select id="defectCategory" style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid var(--border-light); font-size: 1em;">
-        <option value="electrical">&#9889; Electrical</option>
-        <option value="plumbing">&#128688; Plumbing</option>
-        <option value="structural">&#127959; Structural</option>
-        <option value="hvac">&#10052; HVAC</option>
-        <option value="safety">&#9888; Safety</option>
-        <option value="other">&#128203; Other</option>
+        <option value="switchboard">Switchboard</option>
+        <option value="cabling">Cabling / wiring</option>
+        <option value="earthing">Earthing / bonding</option>
+        <option value="rcd">RCD / protection</option>
+        <option value="labelling">Labelling / signage</option>
+        <option value="ip-rating">IP rating / environment</option>
+        <option value="accessories">Accessories / luminaires</option>
+        <option value="safety">Safety (general)</option>
+        <option value="other">Other</option>
       </select>
+
+      <label for="defectSeverity">Severity:</label>
+      <select id="defectSeverity" style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid var(--border-light); font-size: 1em;">
+        <option value="safety-critical">Safety-critical (make safe / disconnect)</option>
+        <option value="major">Major (non-compliance, rectify)</option>
+        <option value="minor" selected>Minor (workmanship / advisory)</option>
+      </select>
+
+      <label for="defectClause">Clause reference (optional):</label>
+      <input type="text" id="defectClause" list="clauseList" placeholder="e.g. AS/NZS 3000 2.6.3" />
+      <datalist id="clauseList">
+        <option value="AS/NZS 3000 1.5 Fundamental safety principles"></option>
+        <option value="AS/NZS 3000 2.6 Additional protection by RCDs"></option>
+        <option value="AS/NZS 3000 2.10 Switchboards"></option>
+        <option value="AS/NZS 3000 3.3 External influences"></option>
+        <option value="AS/NZS 3000 3.9 Installation of wiring systems"></option>
+        <option value="AS/NZS 3000 4.4 Socket-outlets"></option>
+        <option value="AS/NZS 3000 5.6 Equipotential bonding"></option>
+        <option value="AS/NZS 3000 6.2 Baths, showers and other fixed water containers"></option>
+        <option value="AS/NZS 3000 6.3 Swimming pools and spas"></option>
+        <option value="AS/NZS 3000 7.2 Safety services"></option>
+        <option value="AS/NZS 3000 8.2 Visual inspection"></option>
+        <option value="AS/NZS 3000 8.3.5 Continuity of earthing system"></option>
+        <option value="AS/NZS 3000 8.3.6 Insulation resistance"></option>
+        <option value="AS/NZS 3000 8.3.7 Polarity"></option>
+        <option value="AS/NZS 3000 8.3.9 Earth fault-loop impedance"></option>
+        <option value="AS/NZS 3000 8.3.10 Operation of RCDs"></option>
+        <option value="AS/NZS 3017 Visual inspection"></option>
+        <option value="AS/NZS 3017 Testing"></option>
+        <option value="AS/NZS 3008.1.1 Cable current-carrying capacity"></option>
+        <option value="AS/NZS 60529 IP rating"></option>
+      </datalist>
+      <div style="font-size:0.75em;color:var(--text-secondary);">Clause titles are indicative (AS/NZS 3000:2018) &ndash; verify against the edition in force. Free text allowed.</div>
       
       <label for="defectStatus">Status:</label>
       <select id="defectStatus" style="width: 100%; padding: 8px; margin-bottom: 12px; border: 1px solid var(--border-light); font-size: 1em;">
@@ -456,11 +558,43 @@
       <label for="defectComment">Description:</label>
       <textarea id="defectComment" placeholder="Describe the issue, observation, or work required..."></textarea>
       
-      <label for="defectPhoto">Upload Photo (optional):</label>
-      <input type="file" id="defectPhoto" accept="image/*" />
-      
+      <label for="defectPhoto">Photo (optional &ndash; opens camera on phones):</label>
+      <input type="file" id="defectPhoto" accept="image/*" capture="environment" />
+      <div id="existingPhotoWrap" style="display:none; margin-top:6px; font-size:0.85em;">
+        <img id="existingPhoto" style="max-width:120px; max-height:90px; vertical-align:middle; border:1px solid var(--border-light);" alt="Current photo" />
+        <label style="display:inline; font-weight:normal;"><input type="checkbox" id="removePhoto" /> Remove photo</label>
+      </div>
+
+      <details id="testDetails">
+        <summary>Test results (AS/NZS 3000 Section 8 / AS/NZS 3017)</summary>
+        <div class="test-grid">
+          <div><label for="tCircuit">Circuit / board ID</label><input type="text" id="tCircuit" placeholder="e.g. DB-1 C12" /></div>
+          <div><label for="tTestDate">Test date</label><input type="date" id="tTestDate" /></div>
+          <div><label for="tDevType">Protective device</label>
+            <select id="tDevType"><option value="">-</option><option value="B">MCB/RCBO type B (5&times;In)</option><option value="C">MCB/RCBO type C (10&times;In)</option><option value="D">MCB/RCBO type D (20&times;In)</option><option value="custom">Other &ndash; enter Ia</option></select></div>
+          <div><label for="tIn">Rating In (A)</label><input type="number" id="tIn" min="0" step="any" placeholder="e.g. 20" /></div>
+          <div><label for="tIa">Ia for Other (A)</label><input type="number" id="tIa" min="0" step="any" placeholder="from device curve" /></div>
+          <div><label for="tUo">Uo (V)</label><input type="number" id="tUo" value="230" step="any" /></div>
+          <div><label for="tZs">Measured Zs (&Omega;)</label><input type="number" id="tZs" min="0" step="any" /></div>
+          <div><label for="tZsMax">Zs max (&Omega;) &ndash; auto, override</label><input type="number" id="tZsMax" min="0" step="any" /></div>
+          <div><label for="tIR">Insulation resistance (M&Omega;)</label><input type="number" id="tIR" min="0" step="any" /></div>
+          <div><label for="tIRmin">IR min (M&Omega;)</label><input type="number" id="tIRmin" value="1" step="any" /></div>
+          <div><label for="tCont">Earth continuity R (&Omega;)</label><input type="number" id="tCont" min="0" step="any" /></div>
+          <div><label for="tContMax">Continuity max (&Omega;)</label><input type="number" id="tContMax" value="0.5" step="any" /></div>
+          <div><label for="tPolarity">Polarity</label><select id="tPolarity"><option value="">Not tested</option><option value="pass">Correct</option><option value="fail">Incorrect</option></select></div>
+          <div><label for="tRcd">RCD trip time @ I&Delta;n (ms)</label><input type="number" id="tRcd" min="0" step="any" /></div>
+          <div><label for="tRcdMax">RCD max time (ms)</label><input type="number" id="tRcdMax" value="300" step="any" /></div>
+          <div><label for="tRcdIdn">RCD I&Delta;n (mA)</label><input type="number" id="tRcdIdn" value="30" step="any" /></div>
+        </div>
+        <div id="testPreview" style="margin-top:8px;"></div>
+        <div style="font-size:0.75em;color:var(--text-secondary);margin-top:6px;">
+          Zs max = Uo / Ia, with Ia = 5/10/20 &times; In for type B/C/D MCBs (instantaneous trip upper limit, AS/NZS 60898; method of AS/NZS 3000 cl. 8.3.9 / Table 8.1). Measured values above 0.8 &times; Zs max are flagged as marginal (conductor temperature rule of thumb). IR &ge; 1 M&Omega; at 500 V d.c. (cl. 8.3.6). Continuity default 0.5 &Omega; is the main earthing conductor limit (cl. 8.3.5) &ndash; set a circuit-specific limit as needed. RCD 30 mA type: trip &le; 300 ms at I&Delta;n. All limits are editable defaults.
+        </div>
+      </details>
+
       <div class="modal-buttons">
         <button class="btn btn-success" id="saveDefect">Save</button>
+        <button class="btn btn-danger" id="deleteDefect" style="display:none;">Delete</button>
         <button class="btn" id="cancelDefect">Cancel</button>
       </div>
     </div>
@@ -481,6 +615,17 @@
     let defects = [];
     let defectCounter = 1;
     let currentPinPosition = null;
+    let editingId = null;          // id of observation being edited (null = adding new)
+    let pdfInfo = null;            // {name, size, sha256} of the loaded drawing
+    let linkedDrawing = null;      // drawing the current observations were recorded against
+    const CATEGORY_LABELS = {
+      switchboard: 'Switchboard', cabling: 'Cabling / wiring', earthing: 'Earthing / bonding', rcd: 'RCD / protection',
+      labelling: 'Labelling / signage', 'ip-rating': 'IP rating', accessories: 'Accessories', safety: 'Safety', other: 'Other',
+      // legacy categories from older saves
+      electrical: 'Electrical', plumbing: 'Plumbing', structural: 'Structural', hvac: 'HVAC'
+    };
+    const SEVERITY_LABELS = { 'safety-critical': 'Safety-critical', major: 'Major', minor: 'Minor' };
+    function catLabel(c) { return CATEGORY_LABELS[c] || String(c || 'other'); }
 
     const canvas = document.getElementById('pdfCanvas');
     const ctx = canvas.getContext('2d');
@@ -517,17 +662,48 @@
       if (file) loadPDF(file);
     }
 
+    async function sha256Hex(buf) {
+      try {
+        if (!(window.crypto && crypto.subtle)) return null;
+        const h = await crypto.subtle.digest('SHA-256', buf);
+        return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, '0')).join('');
+      } catch (e) { return null; }
+    }
+
+    function sameDrawing(a, b) {
+      if (!a || !b) return true;
+      if (a.sha256 && b.sha256) return a.sha256 === b.sha256;
+      return a.name === b.name && a.size === b.size;
+    }
+
+    function updateDrawingInfo() {
+      const el = document.getElementById('drawingInfo');
+      if (!pdfInfo) { el.textContent = linkedDrawing ? 'Observations linked to: ' + linkedDrawing.name + ' (drawing not loaded)' : 'No drawing loaded'; return; }
+      let txt = 'Drawing: ' + pdfInfo.name + ' (' + (pdfInfo.size / 1024).toFixed(0) + ' kB' + (pdfInfo.sha256 ? ', SHA-256 ' + pdfInfo.sha256.slice(0, 12) + '...' : '') + ')';
+      if (linkedDrawing && !sameDrawing(linkedDrawing, pdfInfo)) txt += ' - WARNING: observations were recorded on ' + linkedDrawing.name;
+      el.textContent = txt;
+    }
+
     function loadPDF(file) {
       const fileReader = new FileReader();
-      fileReader.onload = function() {
-        const typedarray = new Uint8Array(this.result);
+      fileReader.onload = async function() {
+        const buf = this.result;
+        const hash = await sha256Hex(buf);
+        const typedarray = new Uint8Array(buf);
         pdfjsLib.getDocument(typedarray).promise.then(pdf => {
           pdfDoc = pdf;
+          pageNum = 1;
+          pdfInfo = { name: file.name, size: file.size, sha256: hash, pages: pdf.numPages };
+          if (defects.length && linkedDrawing && !sameDrawing(linkedDrawing, pdfInfo)) {
+            alert('Warning: the current observations were recorded on "' + linkedDrawing.name + '", not this drawing. Pin positions may be wrong.');
+          }
+          if (!defects.length) linkedDrawing = Object.assign({}, pdfInfo);
+          updateDrawingInfo();
           document.getElementById('pageCount').textContent = pdf.numPages;
           uploadArea.style.display = 'none';
           pdfViewer.style.display = 'block';
           renderPage(pageNum);
-        });
+        }).catch(err => alert('Could not open PDF: ' + err.message));
       };
       fileReader.readAsArrayBuffer(file);
     }
@@ -624,22 +800,26 @@
     document.getElementById('zoomIn').addEventListener('click', () => {
       if (zoomLevel >= 300) return;
       zoomLevel = Math.min(zoomLevel + 25, 300);
+      targetZoom = zoomLevel;
       renderPage(pageNum, true);
     });
 
     document.getElementById('zoomOut').addEventListener('click', () => {
       if (zoomLevel <= 50) return;
       zoomLevel = Math.max(zoomLevel - 25, 50);
+      targetZoom = zoomLevel;
       renderPage(pageNum, true);
     });
 
     document.getElementById('fitWidth').addEventListener('click', () => {
       zoomLevel = 100;
+      targetZoom = zoomLevel;
       renderPage(pageNum, false);
     });
 
     document.getElementById('resetView').addEventListener('click', () => {
       zoomLevel = 100;
+      targetZoom = zoomLevel;
       const viewerInner = document.getElementById('pdfViewerInner');
       viewerInner.scrollLeft = 0;
       viewerInner.scrollTop = 0;
@@ -751,64 +931,193 @@
       const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
-      currentPinPosition = {x, y, page: pageNum};
-      defectModal.classList.add('active');
+      currentPinPosition = {x, y, xr: x / canvas.width, yr: y / canvas.height, page: pageNum};
+      openModal(null);
     });
+
+    // ---- Observation modal (add / edit) ----
+    const TEST_FIELDS = ['tCircuit','tTestDate','tDevType','tIn','tIa','tUo','tZs','tZsMax','tIR','tIRmin','tCont','tContMax','tPolarity','tRcd','tRcdMax','tRcdIdn'];
+    const TEST_DEFAULTS = { tUo: '230', tIRmin: '1', tContMax: '0.5', tRcdMax: '300', tRcdIdn: '30' };
+    let zsMaxManual = false;
+
+    function setModalField(id, v) { document.getElementById(id).value = v == null ? '' : v; }
+
+    function openModal(id) {
+      editingId = id;
+      const d = id != null ? defects.find(x => x.id === id) : null;
+      document.getElementById('modalTitle').textContent = d ? 'Edit Observation #' + d.id : 'Add Observation';
+      document.getElementById('deleteDefect').style.display = d ? '' : 'none';
+      const cat = document.getElementById('defectCategory');
+      if (d && !Array.from(cat.options).some(o => o.value === d.category)) {
+        const o = document.createElement('option'); o.value = d.category; o.textContent = catLabel(d.category) + ' (legacy)'; cat.appendChild(o);
+      }
+      setModalField('defectCategory', d ? d.category : 'switchboard');
+      setModalField('defectSeverity', d ? (d.severity || 'minor') : 'minor');
+      setModalField('defectClause', d ? d.clause : '');
+      setModalField('defectStatus', d ? d.status : 'open');
+      setModalField('defectAssignee', d ? d.assignee : '');
+      setModalField('defectComment', d ? d.comment : '');
+      document.getElementById('defectPhoto').value = '';
+      document.getElementById('removePhoto').checked = false;
+      const wrap = document.getElementById('existingPhotoWrap');
+      if (d && d.photo) { document.getElementById('existingPhoto').src = d.photo; wrap.style.display = ''; } else { wrap.style.display = 'none'; }
+      const t = (d && d.tests) || {};
+      TEST_FIELDS.forEach(f => setModalField(f, t[f] != null ? t[f] : (TEST_DEFAULTS[f] || '')));
+      zsMaxManual = !!(t.tZsMax && t.tZsMaxManual);
+      document.getElementById('testDetails').open = !!(d && d.tests && hasTestData(d.tests));
+      if (!zsMaxManual) autoZsMax();
+      updateTestPreview();
+      defectModal.classList.add('active');
+    }
+
+    function readTests() {
+      const t = {};
+      TEST_FIELDS.forEach(f => { t[f] = document.getElementById(f).value.trim(); });
+      t.tZsMaxManual = zsMaxManual;
+      return t;
+    }
+
+    function hasTestData(t) {
+      return !!(t && (t.tCircuit || t.tZs || t.tIR || t.tCont || t.tPolarity || t.tRcd));
+    }
+
+    function calcZsMax(t) {
+      const In = parseFloat(t.tIn), Uo = parseFloat(t.tUo) || 230;
+      const k = { B: 5, C: 10, D: 20 }[t.tDevType];
+      let Ia = null;
+      if (k && In > 0) Ia = k * In;
+      else if (t.tDevType === 'custom' && parseFloat(t.tIa) > 0) Ia = parseFloat(t.tIa);
+      return Ia ? Uo / Ia : null;
+    }
+
+    function autoZsMax() {
+      const z = calcZsMax(readTests());
+      document.getElementById('tZsMax').value = z != null ? z.toFixed(2) : '';
+    }
+
+    // Evaluate test results against limits; returns rows {test, value, limit, result}
+    function evalTests(t) {
+      const rows = [];
+      if (!t) return rows;
+      const num = v => (v === '' || v == null || isNaN(parseFloat(v))) ? null : parseFloat(v);
+      const zs = num(t.tZs), zsMax = num(t.tZsMax) != null ? num(t.tZsMax) : calcZsMax(t);
+      if (zs != null) {
+        let res = 'n/a';
+        if (zsMax != null) res = zs <= zsMax ? (zs > 0.8 * zsMax ? 'PASS (marginal >0.8x)' : 'PASS') : 'FAIL';
+        rows.push({ test: 'Earth fault-loop Zs', value: zs + ' Ω', limit: zsMax != null ? '≤ ' + zsMax.toFixed(2) + ' Ω' : 'enter device', result: res, clause: '8.3.9' });
+      }
+      const ir = num(t.tIR), irMin = num(t.tIRmin);
+      if (ir != null) rows.push({ test: 'Insulation resistance', value: ir + ' MΩ', limit: '≥ ' + irMin + ' MΩ', result: irMin == null ? 'n/a' : (ir >= irMin ? 'PASS' : 'FAIL'), clause: '8.3.6' });
+      const rc = num(t.tCont), rcMax = num(t.tContMax);
+      if (rc != null) rows.push({ test: 'Earth continuity', value: rc + ' Ω', limit: '≤ ' + rcMax + ' Ω', result: rcMax == null ? 'n/a' : (rc <= rcMax ? 'PASS' : 'FAIL'), clause: '8.3.5' });
+      if (t.tPolarity) rows.push({ test: 'Polarity', value: t.tPolarity === 'pass' ? 'Correct' : 'Incorrect', limit: 'Correct', result: t.tPolarity === 'pass' ? 'PASS' : 'FAIL', clause: '8.3.7' });
+      const rt = num(t.tRcd), rtMax = num(t.tRcdMax);
+      if (rt != null) rows.push({ test: 'RCD trip time @ ' + (t.tRcdIdn || '30') + ' mA', value: rt + ' ms', limit: '≤ ' + rtMax + ' ms', result: rtMax == null ? 'n/a' : (rt <= rtMax ? 'PASS' : 'FAIL'), clause: '8.3.10' });
+      return rows;
+    }
+
+    function testRowsHtml(rows, circuit) {
+      if (!rows.length) return '';
+      return `<table class="test-table"><tr><th colspan="4">Tests${circuit ? ' &ndash; ' + escHtml(circuit) : ''}</th></tr>` +
+        rows.map(r => `<tr><td>${escHtml(r.test)}</td><td>${escHtml(r.value)}</td><td>${escHtml(r.limit)}</td><td class="${r.result.startsWith('FAIL') ? 't-fail' : (r.result.startsWith('PASS') ? 't-pass' : '')}">${escHtml(r.result)}</td></tr>`).join('') + '</table>';
+    }
+
+    function updateTestPreview() {
+      const t = readTests();
+      document.getElementById('testPreview').innerHTML = testRowsHtml(evalTests(t), t.tCircuit) || '<span style="font-size:0.8em;color:var(--text-secondary);">Enter readings to see pass/fail.</span>';
+    }
+
+    TEST_FIELDS.forEach(f => {
+      const el = document.getElementById(f);
+      el.addEventListener('input', () => {
+        if (f === 'tZsMax') zsMaxManual = el.value.trim() !== '';
+        if (['tDevType','tIn','tIa','tUo'].includes(f) && !zsMaxManual) autoZsMax();
+        updateTestPreview();
+      });
+      el.addEventListener('change', () => {
+        if (['tDevType','tIn','tIa','tUo'].includes(f) && !zsMaxManual) autoZsMax();
+        updateTestPreview();
+      });
+    });
+
+    function commitDefect(fields, photoData) {
+      if (editingId != null) {
+        const d = defects.find(x => x.id === editingId);
+        if (d) {
+          Object.assign(d, fields);
+          if (photoData !== undefined) d.photo = photoData;
+          d.updated = new Date().toLocaleString();
+        }
+      } else {
+        const defect = Object.assign({
+          id: defectCounter++,
+          page: currentPinPosition.page,
+          x: currentPinPosition.x,
+          y: currentPinPosition.y,
+          xr: currentPinPosition.xr,
+          yr: currentPinPosition.yr,
+          photo: photoData || null,
+          timestamp: new Date().toLocaleString()
+        }, fields);
+        if (!linkedDrawing && pdfInfo) linkedDrawing = Object.assign({}, pdfInfo);
+        defects.push(defect);
+      }
+      updateDefectsList();
+      renderPins();
+      closeModal();
+    }
 
     // Save defect
     document.getElementById('saveDefect').addEventListener('click', () => {
       const comment = document.getElementById('defectComment').value;
-      const category = document.getElementById('defectCategory').value;
-      const status = document.getElementById('defectStatus').value;
-      const assignee = document.getElementById('defectAssignee').value;
       const photoInput = document.getElementById('defectPhoto');
-      
+
       if (!comment.trim()) {
         alert('Please enter a description');
         return;
       }
+      if (editingId == null && !currentPinPosition) { closeModal(); return; }
 
-      const defect = {
-        id: defectCounter++,
-        page: currentPinPosition.page,
-        x: currentPinPosition.x,
-        y: currentPinPosition.y,
-        category: category,
-        status: status,
-        assignee: assignee.trim(),
+      const tests = readTests();
+      const fields = {
+        category: document.getElementById('defectCategory').value,
+        severity: document.getElementById('defectSeverity').value,
+        clause: document.getElementById('defectClause').value.trim(),
+        status: document.getElementById('defectStatus').value,
+        assignee: document.getElementById('defectAssignee').value.trim(),
         comment: comment,
-        photo: null,
-        timestamp: new Date().toLocaleString()
+        tests: hasTestData(tests) ? tests : null
       };
 
       if (photoInput.files[0]) {
         const reader = new FileReader();
-        reader.onload = (e) => {
-          defect.photo = e.target.result;
-          defects.push(defect);
-          updateDefectsList();
-          renderPins();
-          closeModal();
-        };
+        reader.onload = (e) => commitDefect(fields, e.target.result);
         reader.readAsDataURL(photoInput.files[0]);
+      } else if (document.getElementById('removePhoto').checked) {
+        commitDefect(fields, null);
       } else {
-        defects.push(defect);
-        updateDefectsList();
-        renderPins();
-        closeModal();
+        commitDefect(fields, undefined);
       }
     });
 
+    document.getElementById('deleteDefect').addEventListener('click', () => {
+      if (editingId == null) return;
+      if (!confirm('Delete observation #' + editingId + '?')) return;
+      defects = defects.filter(d => d.id !== editingId);
+      updateDefectsList();
+      renderPins();
+      closeModal();
+    });
+
     document.getElementById('cancelDefect').addEventListener('click', closeModal);
+    defectModal.addEventListener('click', (e) => { if (e.target === defectModal) closeModal(); });
 
     function closeModal() {
       defectModal.classList.remove('active');
       document.getElementById('defectComment').value = '';
-      document.getElementById('defectCategory').value = 'electrical';
-      document.getElementById('defectStatus').value = 'open';
-      document.getElementById('defectAssignee').value = '';
       document.getElementById('defectPhoto').value = '';
       currentPinPosition = null;
+      editingId = null;
     }
 
     function renderPins() {
@@ -819,15 +1128,57 @@
       defects.filter(d => d.page === pageNum).forEach(defect => {
         const pin = document.createElement('div');
         pin.className = 'pin';
-        pin.style.left = (defect.x - 15) + 'px';
-        pin.style.top = (defect.y - 30) + 'px';
+        const px = defect.xr != null ? defect.xr * canvas.width : defect.x;
+        const py = defect.yr != null ? defect.yr * canvas.height : defect.y;
+        pin.style.left = (px - 15) + 'px';
+        pin.style.top = (py - 30) + 'px';
+        if (defect.severity === 'safety-critical') pin.classList.add('sev-pin-safety-critical');
+        pin.title = '#' + defect.id + ' - click to edit, drag to move';
+        pin.style.touchAction = 'none';
         pin.innerHTML = `<div class="pin-number">${defect.id}</div>`;
-        pin.addEventListener('click', (e) => {
-          e.stopPropagation();
-          highlightDefect(defect.id);
-        });
+        attachPinDrag(pin, defect);
         canvasContainer.appendChild(pin);
       });
+    }
+
+    // Drag a pin to reposition it; a click/tap without movement opens the editor
+    function attachPinDrag(pin, defect) {
+      let start = null, moved = false, orig = null;
+      pin.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        start = { x: e.clientX, y: e.clientY };
+        orig = { left: parseFloat(pin.style.left), top: parseFloat(pin.style.top) };
+        moved = false;
+        try { pin.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      pin.addEventListener('pointermove', (e) => {
+        if (!start) return;
+        const dx = e.clientX - start.x, dy = e.clientY - start.y;
+        if (!moved && Math.hypot(dx, dy) < 5) return;
+        moved = true;
+        pin.classList.add('dragging');
+        pin.style.left = (orig.left + dx) + 'px';
+        pin.style.top = (orig.top + dy) + 'px';
+      });
+      const finish = (e) => {
+        if (!start) return;
+        start = null;
+        pin.classList.remove('dragging');
+        if (moved) {
+          const px = Math.min(Math.max(parseFloat(pin.style.left) + 15, 0), canvas.width);
+          const py = Math.min(Math.max(parseFloat(pin.style.top) + 30, 0), canvas.height);
+          defect.x = px; defect.y = py;
+          defect.xr = px / canvas.width; defect.yr = py / canvas.height;
+          renderPins();
+        } else if (e.type === 'pointerup') {
+          highlightDefect(defect.id);
+          openModal(defect.id);
+        }
+      };
+      pin.addEventListener('pointerup', finish);
+      pin.addEventListener('pointercancel', finish);
+      pin.addEventListener('click', (e) => e.stopPropagation());
     }
 
     function updateDefectsList() {
@@ -852,11 +1203,13 @@
       // Apply filters
       const statusFilter = document.getElementById('filterStatus')?.value || 'all';
       const categoryFilter = document.getElementById('filterCategory')?.value || 'all';
+      const severityFilter = document.getElementById('filterSeverity')?.value || 'all';
       
       const filteredDefects = defects.filter(d => {
         const statusMatch = statusFilter === 'all' || d.status === statusFilter;
         const categoryMatch = categoryFilter === 'all' || d.category === categoryFilter;
-        return statusMatch && categoryMatch;
+        const severityMatch = severityFilter === 'all' || (d.severity || 'minor') === severityFilter;
+        return statusMatch && categoryMatch && severityMatch;
       });
 
       if (filteredDefects.length === 0) {
@@ -865,23 +1218,35 @@
       }
 
       list.innerHTML = filteredDefects.map(d => `
-        <div class="defect-item status-${d.status}" data-id="${d.id}" onclick="highlightDefect(${d.id})">
+        <div class="defect-item status-${escHtml(d.status)}" data-id="${d.id}" onclick="editFromList(${d.id})">
           <div class="defect-header">
             <span>
-              <span class="defect-category category-${d.category}">${d.category.toUpperCase()}</span>
+              <span class="defect-category category-${escHtml(CATEGORY_LABELS[d.category] ? d.category : 'other')}">${escHtml(catLabel(d.category).toUpperCase())}</span>
               <strong>#${d.id}</strong>
+              <span class="sev-badge sev-${escHtml(d.severity || 'minor')}">${escHtml(SEVERITY_LABELS[d.severity || 'minor'] || '')}</span>
             </span>
-            <span class="defect-status status-${d.status}">${getStatusText(d.status)}</span>
+            <span class="defect-status status-${escHtml(d.status)}">${getStatusText(d.status)}</span>
           </div>
-          <div class="defect-comment">${d.comment}</div>
-          ${d.photo ? `<img src="${d.photo}" class="defect-photo" onclick="window.open('${d.photo}', '_blank')" />` : ''}
+          ${d.clause ? `<div class="defect-meta" style="margin-top:0;margin-bottom:6px;"><span>Ref: ${escHtml(d.clause)}</span></div>` : ''}
+          <div class="defect-comment">${escHtml(d.comment)}</div>
+          ${d.tests ? testRowsHtml(evalTests(d.tests), d.tests.tCircuit) : ''}
+          ${d.photo ? `<img src="${escHtml(d.photo)}" class="defect-photo" alt="Photo #${d.id}" />` : ''}
           <div class="defect-meta">
             <span>Page ${d.page}</span>
-            ${d.assignee ? `<span class="defect-assignee">${d.assignee}</span>` : ''}
+            ${d.assignee ? `<span class="defect-assignee">${escHtml(d.assignee)}</span>` : ''}
             <span>${d.timestamp}</span>
           </div>
         </div>
       `).join('');
+    }
+
+    function editFromList(id) {
+      highlightDefect(id);
+      openModal(id);
+    }
+
+    function escHtml(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
 
     function getCategoryIcon(category) {
@@ -921,6 +1286,7 @@
     // Filter event listeners
     document.getElementById('filterStatus')?.addEventListener('change', updateDefectsList);
     document.getElementById('filterCategory')?.addEventListener('change', updateDefectsList);
+    document.getElementById('filterSeverity')?.addEventListener('change', updateDefectsList);
 
     // Toggle export menu
     const exportButton = document.getElementById('exportReport');
@@ -939,6 +1305,19 @@
       e.stopPropagation();
     });
 
+    // ---- Project header fields ----
+    const PROJECT_FIELDS = { projName: 'project', projSite: 'site', projInspector: 'inspector', projLicence: 'licence', projDate: 'date', projRef: 'reference' };
+    function getProject() {
+      const p = {};
+      Object.entries(PROJECT_FIELDS).forEach(([id, k]) => { p[k] = document.getElementById(id).value.trim(); });
+      return p;
+    }
+    function setProject(p) {
+      p = p || {};
+      Object.entries(PROJECT_FIELDS).forEach(([id, k]) => { document.getElementById(id).value = p[k] || ''; });
+    }
+    try { if (!document.getElementById('projDate').value) document.getElementById('projDate').value = new Date().toISOString().slice(0, 10); } catch (e) {}
+
     // Helper function to get report data
     function getReportData() {
       const statusCounts = {
@@ -948,142 +1327,241 @@
         verified: defects.filter(d => d.status === 'verified').length
       };
 
-      const categoryCounts = {
-        electrical: defects.filter(d => d.category === 'electrical').length,
-        plumbing: defects.filter(d => d.category === 'plumbing').length,
-        structural: defects.filter(d => d.category === 'structural').length,
-        hvac: defects.filter(d => d.category === 'hvac').length,
-        safety: defects.filter(d => d.category === 'safety').length,
-        other: defects.filter(d => d.category === 'other').length
-      };
+      const categoryCounts = {};
+      defects.forEach(d => { categoryCounts[d.category] = (categoryCounts[d.category] || 0) + 1; });
+      const severityCounts = { 'safety-critical': 0, major: 0, minor: 0 };
+      defects.forEach(d => { const k = d.severity || 'minor'; severityCounts[k] = (severityCounts[k] || 0) + 1; });
+      let testFails = 0;
+      defects.forEach(d => evalTests(d.tests).forEach(r => { if (r.result.startsWith('FAIL')) testFails++; }));
 
       return {
         exportDate: new Date().toLocaleString(),
+        project: getProject(),
+        drawing: pdfInfo || linkedDrawing,
         projectSummary: {
           totalObservations: defects.length,
           byStatus: statusCounts,
-          byCategory: categoryCounts
+          byCategory: categoryCounts,
+          bySeverity: severityCounts,
+          testFailures: testFails
         },
-        observations: defects
+        observations: defects.slice().sort((a, b) => a.id - b.id).map(d => Object.assign({}, d, {
+          description: d.comment,
+          photos: d.photo ? [d.photo] : [],
+          testResults: evalTests(d.tests)
+        }))
       };
+    }
+
+    function imageFormat(dataUrl) {
+      const m = /^data:image\/(\w+)/i.exec(dataUrl || '');
+      const t = m ? m[1].toUpperCase() : 'JPEG';
+      return t === 'JPG' ? 'JPEG' : t;
+    }
+
+    // Convert any image data URL to JPEG via canvas (handles WebP/GIF/HEIC-decoded etc.), returns {data,w,h}
+    function normaliseImage(dataUrl) {
+      return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const max = 1200, k = Math.min(1, max / Math.max(img.width, img.height));
+            const c = document.createElement('canvas');
+            c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+            const cx = c.getContext('2d');
+            cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+            cx.drawImage(img, 0, 0, c.width, c.height);
+            resolve({ data: c.toDataURL('image/jpeg', 0.85), w: c.width, h: c.height });
+          } catch (e) { resolve(null); }
+        };
+        img.onerror = () => resolve(null);
+        img.src = dataUrl;
+      });
+    }
+
+    // Render a drawing page with numbered pins to a JPEG data URL (for the report snapshot)
+    async function renderPageSnapshot(pg) {
+      if (!pdfDoc) return null;
+      const page = await pdfDoc.getPage(pg);
+      const v1 = page.getViewport({ scale: 1 });
+      const sc = Math.min(2, 1800 / Math.max(v1.width, v1.height));
+      const vp = page.getViewport({ scale: sc });
+      const c = document.createElement('canvas');
+      c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const cx = c.getContext('2d');
+      cx.fillStyle = '#fff'; cx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: cx, viewport: vp }).promise;
+      const r = Math.max(10, Math.round(c.width / 90));
+      defects.filter(d => d.page === pg).forEach(d => {
+        const x = (d.xr != null ? d.xr : d.x / (canvas.width || c.width)) * c.width;
+        const y = (d.yr != null ? d.yr : d.y / (canvas.height || c.height)) * c.height;
+        cx.beginPath(); cx.arc(x, y - r, r, 0, Math.PI * 2);
+        cx.fillStyle = d.severity === 'safety-critical' ? '#7f1d1d' : '#d32f2f'; cx.fill();
+        cx.lineWidth = Math.max(2, r / 5); cx.strokeStyle = '#fff'; cx.stroke();
+        cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x, y - r * 0.2); cx.stroke();
+        cx.fillStyle = '#fff'; cx.font = 'bold ' + Math.round(r * 1.1) + 'px sans-serif';
+        cx.textAlign = 'center'; cx.textBaseline = 'middle';
+        cx.fillText(String(d.id), x, y - r);
+      });
+      return { data: c.toDataURL('image/jpeg', 0.8), w: c.width, h: c.height };
     }
 
     // Export as PDF
     document.getElementById('exportPDF').addEventListener('click', async () => {
       exportMenu.style.display = 'none';
       const report = getReportData();
+      const proj = report.project;
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF();
       
       let yPos = 20;
       const pageHeight = doc.internal.pageSize.height;
+      const pageWidth = doc.internal.pageSize.width;
       const margin = 20;
+      const usable = pageWidth - 2 * margin;
       
-      // Helper to check if new page needed
       function checkNewPage(requiredSpace) {
         if (yPos + requiredSpace > pageHeight - margin) {
           doc.addPage();
           yPos = 20;
         }
       }
+      function line(txt, x, size, bold) {
+        doc.setFontSize(size || 10);
+        doc.setFont(undefined, bold ? 'bold' : 'normal');
+        doc.splitTextToSize(String(txt), usable - (x - margin)).forEach(l => {
+          checkNewPage(5);
+          doc.text(l, x, yPos);
+          yPos += (size || 10) * 0.5;
+        });
+      }
       
-      // Title
+      // Title & header
       doc.setFontSize(20);
       doc.setFont(undefined, 'bold');
-      doc.text('Site Inspection Report', margin, yPos);
+      doc.text('Electrical Site Inspection Report', margin, yPos);
       yPos += 10;
-      
-      // Export date
-      doc.setFontSize(10);
-      doc.setFont(undefined, 'normal');
-      doc.text(`Generated: ${report.exportDate}`, margin, yPos);
-      yPos += 15;
+      const hdr = [
+        ['Project', proj.project], ['Site', proj.site], ['Inspector', proj.inspector], ['Licence / ID', proj.licence],
+        ['Inspection date', proj.date], ['Report ref.', proj.reference],
+        ['Drawing', report.drawing ? report.drawing.name + (report.drawing.sha256 ? ' (SHA-256 ' + report.drawing.sha256.slice(0, 16) + '...)' : '') : '-'],
+        ['Generated', report.exportDate]
+      ];
+      hdr.forEach(([k, v]) => line(k + ': ' + (v || '-'), margin, 10));
+      yPos += 6;
       
       // Summary section
       checkNewPage(40);
-      doc.setFontSize(14);
-      doc.setFont(undefined, 'bold');
-      doc.text('Summary', margin, yPos);
+      line('Summary', margin, 14, true);
+      yPos += 2;
+      const ps = report.projectSummary;
+      line(`Total observations: ${ps.totalObservations}`, margin);
+      line(`Open: ${ps.byStatus.open}  |  In Progress: ${ps.byStatus['in-progress']}  |  Resolved: ${ps.byStatus.resolved}  |  Verified: ${ps.byStatus.verified}`, margin);
+      line(`Safety-critical: ${ps.bySeverity['safety-critical']}  |  Major: ${ps.bySeverity.major}  |  Minor: ${ps.bySeverity.minor}  |  Test failures: ${ps.testFailures}`, margin);
+      line('By category: ' + (Object.entries(ps.byCategory).map(([k, v]) => catLabel(k) + ' ' + v).join(', ') || '-'), margin);
       yPos += 8;
-      
-      doc.setFontSize(10);
-      doc.setFont(undefined, 'normal');
-      doc.text(`Total Observations: ${report.projectSummary.totalObservations}`, margin, yPos);
-      yPos += 7;
-      doc.text(`Open: ${report.projectSummary.byStatus.open}  |  In Progress: ${report.projectSummary.byStatus['in-progress']}  |  Resolved: ${report.projectSummary.byStatus.resolved}  |  Verified: ${report.projectSummary.byStatus.verified}`, margin, yPos);
-      yPos += 15;
+
+      // Marked-up drawing snapshots
+      const pagesWithPins = [...new Set(defects.map(d => d.page))].sort((a, b) => a - b);
+      if (pdfDoc && pagesWithPins.length) {
+        for (const pg of pagesWithPins) {
+          if (pg > pdfDoc.numPages) continue;
+          try {
+            const snap = await renderPageSnapshot(pg);
+            if (!snap) continue;
+            let w = usable, h = w * snap.h / snap.w;
+            const maxH = pageHeight - 2 * margin - 10;
+            if (h > maxH) { h = maxH; w = h * snap.w / snap.h; }
+            if (yPos + h + 10 > pageHeight - margin) { doc.addPage(); yPos = 20; }
+            line(`Drawing page ${pg} - marked-up`, margin, 12, true);
+            doc.addImage(snap.data, 'JPEG', margin, yPos, w, h);
+            doc.setDrawColor(150); doc.rect(margin, yPos, w, h);
+            yPos += h + 8;
+          } catch (err) {
+            console.error('Snapshot failed', err);
+            line(`[Drawing page ${pg} snapshot unavailable]`, margin);
+          }
+        }
+      } else if (pagesWithPins.length) {
+        line('(Load the drawing PDF to include marked-up page snapshots.)', margin, 9);
+        yPos += 4;
+      }
       
       // Observations
       checkNewPage(30);
-      doc.setFontSize(14);
-      doc.setFont(undefined, 'bold');
-      doc.text('Observations', margin, yPos);
-      yPos += 10;
+      line('Observations', margin, 14, true);
+      yPos += 2;
       
       for (let index = 0; index < report.observations.length; index++) {
         const obs = report.observations[index];
         checkNewPage(35);
-        
-        doc.setFontSize(11);
-        doc.setFont(undefined, 'bold');
-        doc.text(`${index + 1}. Observation #${obs.id}`, margin, yPos);
-        yPos += 6;
-        
-        doc.setFontSize(9);
-        doc.setFont(undefined, 'normal');
-        doc.text(`Status: ${getStatusText(obs.status)}  |  Category: ${obs.category}`, margin + 5, yPos);
-        yPos += 5;
-        
-        if (obs.assignee) {
-          doc.text(`Assignee: ${obs.assignee}`, margin + 5, yPos);
-          yPos += 5;
-        }
-        
-        if (obs.description) {
-          const lines = doc.splitTextToSize(`Description: ${obs.description}`, 170);
-          lines.forEach(line => {
+        line(`#${obs.id}  ${catLabel(obs.category)}  -  ${SEVERITY_LABELS[obs.severity || 'minor']}`, margin, 11, true);
+        line(`Status: ${getStatusText(obs.status)}  |  Page ${obs.page}  |  ${obs.timestamp || ''}`, margin + 5, 9);
+        if (obs.clause) line(`Reference: ${obs.clause}`, margin + 5, 9);
+        if (obs.assignee) line(`Assignee: ${obs.assignee}`, margin + 5, 9);
+        if (obs.description) line(`Description: ${obs.description}`, margin + 5, 9);
+        if (obs.testResults.length) {
+          line(`Test results${obs.tests && obs.tests.tCircuit ? ' - ' + obs.tests.tCircuit : ''}:`, margin + 5, 9, true);
+          obs.testResults.forEach(r => {
             checkNewPage(5);
-            doc.text(line, margin + 5, yPos);
-            yPos += 5;
+            doc.setFontSize(9);
+            doc.setFont(undefined, 'normal');
+            doc.setTextColor(0);
+            doc.text(r.test, margin + 8, yPos);
+            doc.text(r.value, margin + 68, yPos);
+            doc.text(r.limit, margin + 98, yPos);
+            if (r.result.startsWith('FAIL')) doc.setTextColor(200, 0, 0); else if (r.result.startsWith('PASS')) doc.setTextColor(0, 130, 0);
+            doc.setFont(undefined, 'bold');
+            doc.text(r.result, margin + 130, yPos);
+            doc.setTextColor(0);
+            yPos += 4.5;
           });
         }
         
-        // Add photos to PDF
         if (obs.photos && obs.photos.length > 0) {
-          doc.setFontSize(9);
-          doc.setFont(undefined, 'bold');
-          doc.text(`Photos (${obs.photos.length}):`, margin + 5, yPos);
-          yPos += 5;
-          
           for (let i = 0; i < obs.photos.length; i++) {
-            const photo = obs.photos[i];
-            checkNewPage(80); // Space for photo
-            
+            const norm = await normaliseImage(obs.photos[i]);
             try {
-              // Add photo to PDF (Base64 encoded)
-              const imgWidth = 80;
-              const imgHeight = 60;
-              doc.addImage(photo, 'JPEG', margin + 10, yPos, imgWidth, imgHeight);
-              yPos += imgHeight + 5;
+              if (!norm) throw new Error('decode failed');
+              let w = 80, h = w * norm.h / norm.w;
+              if (h > 80) { h = 80; w = h * norm.w / norm.h; }
+              checkNewPage(h + 5);
+              doc.addImage(norm.data, 'JPEG', margin + 10, yPos, w, h);
+              yPos += h + 5;
             } catch (error) {
-              console.error('Error adding photo to PDF:', error);
-              doc.setFont(undefined, 'normal');
-              doc.text(`[Photo ${i + 1} - Error loading]`, margin + 10, yPos);
-              yPos += 5;
+              console.warn('Error adding photo to PDF:', error);
+              line(`[Photo ${i + 1} - could not be embedded]`, margin + 10, 9);
             }
           }
         }
-        
         yPos += 5;
       }
+
+      // Sign-off block
+      checkNewPage(60);
+      yPos += 5;
+      line('Sign-off', margin, 14, true);
+      line('I certify that the installation described above was inspected and tested as recorded in this report (AS/NZS 3000 Section 8 / AS/NZS 3017).', margin, 9);
+      yPos += 4;
+      doc.setFontSize(10);
+      doc.setFont(undefined, 'normal');
+      [['Inspector', proj.inspector], ['Licence / ID', proj.licence], ['Signature', ''], ['Date', proj.date]].forEach(([k, v]) => {
+        checkNewPage(10);
+        doc.text(k + ':', margin, yPos);
+        if (v) doc.text(v, margin + 35, yPos - 1);
+        doc.line(margin + 33, yPos + 1, margin + 120, yPos + 1);
+        yPos += 10;
+      });
       
       doc.save(`inspection-report-${Date.now()}.pdf`);
     });
 
     // Export as Word (HTML format)
-    document.getElementById('exportWord').addEventListener('click', () => {
+    document.getElementById('exportWord').addEventListener('click', async () => {
       exportMenu.style.display = 'none';
       const report = getReportData();
+      const proj = report.project;
+      const ps = report.projectSummary;
       
       let html = `<!DOCTYPE html>
 <html>
@@ -1106,115 +1584,228 @@
     .status-in-progress { background: #fffbeb; color: #ef6c00; }
     .status-resolved { background: #f0fdf4; color: #16a34a; }
     .status-verified { background: #eff6ff; color: #1d4ed8; }
+    table { border-collapse: collapse; margin-top: 8px; }
+    td, th { border: 1px solid #ccc; padding: 3px 8px; font-size: 12px; text-align: left; }
+    .t-pass { color: #16a34a; font-weight: bold; } .t-fail { color: #dc2626; font-weight: bold; }
   </style>
 </head>
 <body>
-  <h1>Site Inspection Report</h1>
-  <p><strong>Generated:</strong> ${report.exportDate}</p>
+  <h1>Electrical Site Inspection Report</h1>
+  <table>
+    <tr><th>Project</th><td>${escHtml(proj.project || '-')}</td><th>Site</th><td>${escHtml(proj.site || '-')}</td></tr>
+    <tr><th>Inspector</th><td>${escHtml(proj.inspector || '-')}</td><th>Licence / ID</th><td>${escHtml(proj.licence || '-')}</td></tr>
+    <tr><th>Inspection date</th><td>${escHtml(proj.date || '-')}</td><th>Report ref.</th><td>${escHtml(proj.reference || '-')}</td></tr>
+    <tr><th>Drawing</th><td colspan="3">${escHtml(report.drawing ? report.drawing.name : '-')}</td></tr>
+  </table>
+  <p><strong>Generated:</strong> ${escHtml(report.exportDate)}</p>
   
   <div class="summary">
     <h2>Summary</h2>
-    <p><strong>Total Observations:</strong> ${report.projectSummary.totalObservations}</p>
-    <p>
-      <strong>By Status:</strong><br>
-      Open: ${report.projectSummary.byStatus.open} | 
-      In Progress: ${report.projectSummary.byStatus['in-progress']} | 
-      Resolved: ${report.projectSummary.byStatus.resolved} | 
-      Verified: ${report.projectSummary.byStatus.verified}
-    </p>
-    <p>
-      <strong>By Category:</strong><br>
-      Electrical: ${report.projectSummary.byCategory.electrical} | 
-      Plumbing: ${report.projectSummary.byCategory.plumbing} | 
-      Structural: ${report.projectSummary.byCategory.structural}<br>
-      HVAC: ${report.projectSummary.byCategory.hvac} | 
-      Safety: ${report.projectSummary.byCategory.safety} | 
-      Other: ${report.projectSummary.byCategory.other}
-    </p>
-  </div>
-  
+    <p><strong>Total Observations:</strong> ${ps.totalObservations}</p>
+    <p><strong>By Status:</strong> Open: ${ps.byStatus.open} | In Progress: ${ps.byStatus['in-progress']} | Resolved: ${ps.byStatus.resolved} | Verified: ${ps.byStatus.verified}</p>
+    <p><strong>By Severity:</strong> Safety-critical: ${ps.bySeverity['safety-critical']} | Major: ${ps.bySeverity.major} | Minor: ${ps.bySeverity.minor} | Test failures: ${ps.testFailures}</p>
+    <p><strong>By Category:</strong> ${escHtml(Object.entries(ps.byCategory).map(([k, v]) => catLabel(k) + ': ' + v).join(' | ') || '-')}</p>
+  </div>`;
+
+      const pagesWithPins = [...new Set(defects.map(d => d.page))].sort((a, b) => a - b);
+      if (pdfDoc && pagesWithPins.length) {
+        html += `<h2>Marked-up Drawing</h2>`;
+        for (const pg of pagesWithPins) {
+          if (pg > pdfDoc.numPages) continue;
+          try {
+            const snap = await renderPageSnapshot(pg);
+            if (snap) html += `<p><strong>Page ${pg}</strong><br><img src="${snap.data}" style="max-width:640px;width:100%;border:1px solid #ccc;" alt="Drawing page ${pg}"></p>`;
+          } catch (e) { console.warn(e); }
+        }
+      }
+      html += `
   <h2>Observations</h2>`;
       
-      report.observations.forEach((obs, index) => {
-        const statusClass = `status-${obs.status}`;
+      report.observations.forEach((obs) => {
+        const statusClass = `status-${escHtml(obs.status)}`;
         html += `
   <div class="observation">
-    <div class="obs-header">${index + 1}. Observation #${obs.id}</div>
+    <div class="obs-header">#${obs.id} ${escHtml(catLabel(obs.category))} &ndash; ${escHtml(SEVERITY_LABELS[obs.severity || 'minor'])}</div>
     <div class="obs-meta">
       <span class="status-badge ${statusClass}">${getStatusText(obs.status)}</span>
-      <span>${obs.category.charAt(0).toUpperCase() + obs.category.slice(1)}</span>
-      ${obs.assignee ? `<br><strong>Assignee:</strong> ${obs.assignee}` : ''}
+      <span>Page ${obs.page}</span>
+      ${obs.clause ? `<br><strong>Reference:</strong> ${escHtml(obs.clause)}` : ''}
+      ${obs.assignee ? `<br><strong>Assignee:</strong> ${escHtml(obs.assignee)}` : ''}
     </div>
-    ${obs.description ? `<div class="obs-desc"><strong>Description:</strong> ${obs.description}</div>` : ''}`;
-    
-        // Add photos to Word document
+    ${obs.description ? `<div class="obs-desc"><strong>Description:</strong> ${escHtml(obs.description)}</div>` : ''}
+    ${testRowsHtml(obs.testResults, obs.tests && obs.tests.tCircuit)}`;
         if (obs.photos && obs.photos.length > 0) {
           html += `<div class="obs-photos"><strong>Photos (${obs.photos.length}):</strong><br>`;
           obs.photos.forEach((photo, photoIndex) => {
-            html += `<img src="${photo}" class="obs-photo" alt="Photo ${photoIndex + 1}">`;
+            html += `<img src="${escHtml(photo)}" class="obs-photo" alt="Photo ${photoIndex + 1}">`;
           });
           html += `</div>`;
         }
-        
         html += `
   </div>`;
       });
       
       html += `
+  <h2>Sign-off</h2>
+  <p>I certify that the installation described above was inspected and tested as recorded in this report (AS/NZS 3000 Section 8 / AS/NZS 3017).</p>
+  <table style="width:100%;">
+    <tr><th style="width:25%;">Inspector</th><td>${escHtml(proj.inspector || '')}</td></tr>
+    <tr><th>Licence / ID</th><td>${escHtml(proj.licence || '')}</td></tr>
+    <tr><th>Signature</th><td style="height:40px;"></td></tr>
+    <tr><th>Date</th><td>${escHtml(proj.date || '')}</td></tr>
+  </table>
 </body>
 </html>`;
       
-      const blob = new Blob([html], { type: 'application/msword' });
+      downloadBlob(new Blob([html], { type: 'application/msword' }), `inspection-report-${Date.now()}.doc`);
+    });
+
+    function downloadBlob(blob, name) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `inspection-report-${Date.now()}.doc`;
+      a.download = name;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
-    });
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
 
-    // Export as JSON
+    // Export as JSON (report data)
     document.getElementById('exportJSON').addEventListener('click', () => {
       exportMenu.style.display = 'none';
       const report = getReportData();
-      
-      const blob = new Blob([JSON.stringify(report, null, 2)], {type: 'application/json'});
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `inspection-report-${Date.now()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(new Blob([JSON.stringify(report, null, 2)], {type: 'application/json'}), `inspection-report-${Date.now()}.json`);
     });
 
-    // Save/Load inspection
+    // ---- Project file save / open (linked to drawing) ----
+    function buildProject() {
+      return {
+        format: 'omni-inspection-project',
+        version: 2,
+        saved: new Date().toISOString(),
+        project: getProject(),
+        drawing: linkedDrawing || pdfInfo || null,
+        defectCounter: defectCounter,
+        observations: defects
+      };
+    }
+
+    function applyProject(data, sourceLabel) {
+      let obs, proj = null, drawing = null;
+      if (Array.isArray(data)) obs = data;                       // legacy: plain array
+      else if (data && Array.isArray(data.observations)) { obs = data.observations; proj = data.project; drawing = data.drawing || null; }
+      else throw new Error('Not an inspection project file');
+      obs = obs.filter(d => d && typeof d.id === 'number').map(d => {
+        // legacy report exports carry description/photos
+        if (d.comment == null && d.description != null) d.comment = d.description;
+        if (d.photo == null && Array.isArray(d.photos) && d.photos[0]) d.photo = d.photos[0];
+        delete d.description; delete d.photos; delete d.testResults;
+        return d;
+      });
+      if (drawing && pdfInfo && !sameDrawing(drawing, pdfInfo)) {
+        if (!confirm(sourceLabel + ' was recorded on drawing "' + drawing.name + '" but "' + pdfInfo.name + '" is loaded. Pins will be in the wrong places. Load anyway?')) return false;
+      }
+      defects = obs;
+      defectCounter = Math.max(data.defectCounter || 0, Math.max(...defects.map(d => d.id), 0) + 1);
+      linkedDrawing = drawing || (pdfInfo ? Object.assign({}, pdfInfo) : null);
+      if (proj) setProject(proj);
+      updateDrawingInfo();
+      updateDefectsList();
+      renderPins();
+      return true;
+    }
+
+    document.getElementById('saveProjectFile').addEventListener('click', () => {
+      const proj = getProject();
+      const base = (proj.project || 'inspection').replace(/[^\w\-]+/g, '_').slice(0, 40);
+      downloadBlob(new Blob([JSON.stringify(buildProject())], { type: 'application/json' }), `${base}-inspection-project.json`);
+    });
+
+    const projectFileInput = document.getElementById('projectFileInput');
+    document.getElementById('openProjectFile').addEventListener('click', () => projectFileInput.click());
+    projectFileInput.addEventListener('change', () => {
+      const f = projectFileInput.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const data = JSON.parse(r.result);
+          if (applyProject(data, 'This project') && data.drawing && !pdfInfo) {
+            alert('Project loaded. Now upload the drawing "' + data.drawing.name + '" to see the pins.');
+          }
+        } catch (err) { alert('Could not open project file: ' + err.message); }
+        projectFileInput.value = '';
+      };
+      r.readAsText(f);
+    });
+
+    // Quick save/load to browser storage
     document.getElementById('saveInspection').addEventListener('click', () => {
-      localStorage.setItem('inspection_data', JSON.stringify(defects));
-      alert('Inspection saved!');
+      try {
+        localStorage.setItem('inspection_data', JSON.stringify(buildProject()));
+        alert('Inspection saved in this browser.');
+      } catch (err) {
+        alert('Could not save inspection (browser storage full or blocked - photos use a lot of space). Use Save Project File instead.');
+      }
     });
 
     document.getElementById('loadInspection').addEventListener('click', () => {
-      const saved = localStorage.getItem('inspection_data');
-      if (saved) {
-        defects = JSON.parse(saved);
-        defectCounter = Math.max(...defects.map(d => d.id), 0) + 1;
-        updateDefectsList();
-        renderPins();
-        alert('Inspection loaded!');
-      } else {
-        alert('No saved inspection found');
-      }
+      let saved = null;
+      try { saved = localStorage.getItem('inspection_data'); } catch (err) {}
+      if (!saved) { alert('No saved inspection found'); return; }
+      let data;
+      try { data = JSON.parse(saved); } catch (err) { alert('Saved inspection is corrupted'); return; }
+      try {
+        if (applyProject(data, 'The saved inspection')) alert('Inspection loaded!');
+      } catch (err) { alert('Saved inspection is corrupted'); }
     });
 
     // Clear all
     document.getElementById('clearAll').addEventListener('click', () => {
-      if (confirm('Are you sure you want to clear all defects?')) {
+      if (confirm('Are you sure you want to clear all observations?')) {
         defects = [];
         defectCounter = 1;
+        linkedDrawing = pdfInfo ? Object.assign({}, pdfInfo) : null;
+        updateDrawingInfo();
         updateDefectsList();
         renderPins();
       }
     });
+
+    // ---- Touch: one-finger pan is native scrolling; two-finger pinch zooms ----
+    let pinch = null;
+    function touchDist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+    viewerInner.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2 && pdfDoc) {
+        pinch = { d0: touchDist(e.touches), z0: zoomLevel, z: zoomLevel };
+        e.preventDefault();
+      }
+    }, { passive: false });
+    viewerInner.addEventListener('touchmove', (e) => {
+      if (pinch && e.touches.length === 2) {
+        e.preventDefault();
+        const z = Math.round(Math.min(300, Math.max(50, pinch.z0 * touchDist(e.touches) / pinch.d0)));
+        pinch.z = z;
+        canvasContainer.style.transform = `scale(${z / pinch.z0})`;
+        document.getElementById('zoomLevel').textContent = z;
+      }
+    }, { passive: false });
+    function endPinch() {
+      if (!pinch) return;
+      const z = pinch.z;
+      pinch = null;
+      canvasContainer.style.transform = '';
+      dragDistance = 999; // suppress the synthetic click after a pinch
+      setTimeout(() => { dragDistance = 0; }, 400);
+      if (z !== zoomLevel) {
+        zoomLevel = z;
+        targetZoom = z;
+        renderPage(pageNum, true);
+      }
+    }
+    viewerInner.addEventListener('touchend', (e) => { if (e.touches.length < 2) endPinch(); });
+    viewerInner.addEventListener('touchcancel', endPinch);
   </script>
 </body>
 </html>

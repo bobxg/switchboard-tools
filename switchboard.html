@@ -346,9 +346,26 @@
     .sb-ghost rect { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 2px; stroke-dasharray: 8 6; }
     .sb-ghost text { fill: var(--accent); font-weight: 700; letter-spacing: 1px; }
 
+    /* side / plan view */
+    #sbSide text { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; text-anchor: middle; dominant-baseline: middle; fill: var(--text-secondary); font-weight: 700; letter-spacing: 2px; }
+    #sbSide text.dim { fill: var(--accent); }
+    #sbSide text.bad { fill: var(--text-fail); }
+    #sbSide text.req-t { fill: var(--text-fail); }
+    #sbSide text.v { writing-mode: vertical-rl; }
+    #sbSide rect, #sbSide line, #sbSide path { vector-effect: non-scaling-stroke; }
+    #sbSide .o { fill: var(--bg-input); stroke: var(--text-heading); stroke-width: 2px; }
+    #sbSide .pl { fill: var(--bg-input); stroke: var(--border-input); stroke-width: 1px; }
+    #sbSide .s { stroke: var(--border-input); stroke-width: 1px; }
+    #sbSide .zone { fill: var(--bg-pass); stroke: var(--text-pass); stroke-width: 1px; stroke-dasharray: 6 4; }
+    #sbSide .door { fill: none; stroke: var(--accent); stroke-width: 1px; stroke-dasharray: 5 4; }
+    #sbSide .req { stroke: var(--text-fail); stroke-width: 1.5px; stroke-dasharray: 10 6; }
+    .sb-panel input.sb-bad { border-color: var(--text-fail) !important; background: var(--bg-fail); }
+    @media print { #sbSide { display: none; } }
+
     /* ===== Responsive ===== */
     @media (max-width: 900px) {
-      .sb-workspace { flex-direction: column; }
+      .sb-workspace { flex-direction: column; align-items: stretch; padding: 16px 16px 34px; }
+      .sb-canvas { width: 100%; }
       .sb-panel { position: static; width: 100%; max-height: none; flex-direction: row; flex-wrap: wrap; }
       .sb-panel .sb-card { flex: 1 1 250px; }
     }
@@ -404,17 +421,6 @@
             <option value="3200">3200 A</option>
           </select>
           <div class="sb-incomer-note" id="incomerNote"></div>
-        </div>
-        <div class="sb-field" style="margin-top:10px">
-          <label for="formSel">Form of separation</label>
-          <select id="formSel" class="sb-select">
-            <option value="2b">Form 2b</option>
-            <option value="3b" selected>Form 3b</option>
-            <option value="3bih">Form 3bih</option>
-            <option value="4a">Form 4a</option>
-            <option value="4b">Form 4b</option>
-          </select>
-          <div class="sb-incomer-note" id="formNote"></div>
         </div>
       </div>
 
@@ -480,35 +486,6 @@
       </div>
 
       <div class="sb-card">
-        <h3><span data-ico="grid"></span>Layout</h3>
-        <div class="sb-count-grid">
-          <div class="sb-field">
-            <label for="busbarSel">Top busbar chamber</label>
-            <select id="busbarSel" class="sb-select">
-              <option value="400">400 mm</option>
-              <option value="300" selected>300 mm</option>
-              <option value="200">200 mm</option>
-              <option value="0">None</option>
-            </select>
-          </div>
-          <div class="sb-field">
-            <label for="tiersPerZone">Tiers per cable zone</label>
-            <input type="number" id="tiersPerZone" min="1" max="6" value="3" />
-          </div>
-        </div>
-        <label class="sb-toggle" for="narrowChk">
-          <input type="checkbox" id="narrowChk" checked />
-          <span class="sb-switch"></span>
-          <span><span class="sb-tlabel">Narrow columns for 250 A</span><span class="sb-tsub">400 wide, after filling gaps in the 600 tiers</span></span>
-        </label>
-        <label class="sb-toggle" for="combineChk">
-          <input type="checkbox" id="combineChk" checked />
-          <span class="sb-switch"></span>
-          <span><span class="sb-tlabel">Incomer + CT in one section</span><span class="sb-tsub">MCCB incomers with CT metering</span></span>
-        </label>
-      </div>
-
-      <div class="sb-card">
         <h3><span data-ico="shield"></span>Checks</h3>
         <ul class="sb-checks" id="sbChecks"></ul>
       </div>
@@ -521,10 +498,64 @@
             <div class="sb-field"><label for="h630">630 A height</label><input type="number" id="h630" min="150" max="1800" step="50" value="600" /></div>
             <div class="sb-field"><label for="h400">400 A height</label><input type="number" id="h400" min="150" max="1800" step="50" value="400" /></div>
             <div class="sb-field"><label for="h250">250 A height</label><input type="number" id="h250" min="150" max="1800" step="50" value="200" /></div>
-            <div class="sb-field"><label for="cableW">Cable zone W</label><input type="number" id="cableW" min="150" max="800" step="50" value="300" /></div>
+            <div class="sb-field"><label for="cableW">Cable zone W</label><input type="number" id="cableW" min="150" max="800" step="50" value="400" /></div>
           </div>
-          <button type="button" class="sb-linkbtn" id="resetSizesBtn">Reset to form defaults</button>
-          <p class="sb-hint">Defaults follow the Form of separation chosen under Incomer, for 3-pole fixed MCCBs. The Form 3b 250 A and 400 A heights assume the breaker is mounted on its side (horizontal); use 300 for a 4-pole or withdrawable 250 A unit. Tier heights vary between switchboard systems &mdash; set them to your builder&rsquo;s module sizes. Feeder tiers are 600 wide (narrow 250 A columns 400); one cable zone serves the number of tiers set under Layout. The incoming section follows the main switch rating.</p>
+          <button type="button" class="sb-linkbtn" id="resetSizesBtn">Reset to defaults</button>
+          <p class="sb-hint">Typical Form 3b values for 3-pole fixed MCCBs. The 250 A and 400 A heights assume the breaker is mounted on its side (horizontal); use 300 for a 4-pole or withdrawable 250 A unit. Tier heights vary between switchboard systems &mdash; set them to your builder&rsquo;s module sizes. Feeder cubicles are 600 wide; the incoming section follows the main switch rating.</p>
+        </details>
+      </div>
+
+      <div class="sb-card">
+        <details class="sb-sizes" id="dataCard" open>
+          <summary>Ratings &amp; drawing data</summary>
+          <div class="sb-count-grid">
+            <div class="sb-field" style="grid-column:1/-1"><label for="dProject">Project</label><input type="text" id="dProject" class="sb-name-input" maxlength="48" placeholder="Project name" /></div>
+            <div class="sb-field"><label for="dDwg">Drawing no.</label><input type="text" id="dDwg" class="sb-name-input" maxlength="24" placeholder="E-SB-001" /></div>
+            <div class="sb-field"><label for="dRev">Revision</label><input type="text" id="dRev" class="sb-name-input" maxlength="6" value="A" /></div>
+            <div class="sb-field"><label for="dIk">Prospective fault kA</label><input type="number" id="dIk" min="0" max="200" step="0.5" value="25" /><div class="sb-sub">Ik at board terminals</div></div>
+            <div class="sb-field"><label for="dIcw">Busbar Icw kA</label><input type="number" id="dIcw" min="0" max="200" step="0.5" value="50" /></div>
+            <div class="sb-field"><label for="dIcwT">Icw duration</label><select id="dIcwT" class="sb-select"><option value="1" selected>1 s</option><option value="3">3 s</option></select></div>
+            <div class="sb-field"><label for="dTk">Required withstand</label><select id="dTk" class="sb-select"><option value="0">n/a (current-limited)</option><option value="1" selected>1 s</option><option value="3">3 s</option></select></div>
+            <div class="sb-field"><label for="dIcu">Incomer Icu kA</label><input type="number" id="dIcu" min="0" max="200" step="1" value="50" /></div>
+            <div class="sb-field"><label for="dBus">Busbar rating A</label><input type="number" id="dBus" min="0" max="6300" step="50" value="800" /></div>
+            <div class="sb-field"><label for="dRdf">Rated diversity factor</label><input type="number" id="dRdf" min="0.1" max="1" step="0.05" value="0.7" /><div class="sb-sub">61439.2 Table 101</div></div>
+            <div class="sb-field"><label for="dLoc">Location</label><select id="dLoc" class="sb-select"><option value="in" selected>Indoor</option><option value="out">Outdoor</option></select></div>
+            <div class="sb-field"><label for="dIP">IP rating</label><input type="text" id="dIP" class="sb-name-input" maxlength="6" value="IP42" /></div>
+            <div class="sb-field"><label for="dIK">IK rating</label><input type="text" id="dIK" class="sb-name-input" maxlength="5" value="IK08" /></div>
+          </div>
+          <p class="sb-hint">Shown in the title block and checked under Design checks. Fault values come from the network/fault study (see <a href="faultlevel.html">Fault Level</a>).</p>
+        </details>
+      </div>
+
+      <div class="sb-card">
+        <details class="sb-sizes" id="heatCard">
+          <summary>Heat &amp; weight (typical)</summary>
+          <div id="heatOut" class="sb-incomer-note" style="font-size:0.78em"></div>
+          <div class="sb-count-grid" style="margin-top:9px">
+            <div class="sb-field"><label for="wl250">250 A loss W</label><input type="number" id="wl250" min="0" max="2000" value="40" /></div>
+            <div class="sb-field"><label for="wl400">400 A loss W</label><input type="number" id="wl400" min="0" max="2000" value="65" /></div>
+            <div class="sb-field"><label for="wl630">630 A loss W</label><input type="number" id="wl630" min="0" max="2000" value="100" /></div>
+            <div class="sb-field"><label for="wl800">800 A loss W</label><input type="number" id="wl800" min="0" max="2000" value="130" /></div>
+            <div class="sb-field"><label for="wlInc">Incomer loss W</label><input type="number" id="wlInc" min="0" max="5000" value="0" /><div class="sb-sub">0 = typical</div></div>
+            <div class="sb-field"><label for="dBusCsa">Busbar mm&sup2;/phase</label><input type="number" id="dBusCsa" min="0" max="20000" value="0" /><div class="sb-sub">0 = 1.6 A/mm&sup2;</div></div>
+            <div class="sb-field"><label for="dDT">Room &Delta;T K</label><input type="number" id="dDT" min="1" max="30" value="10" /></div>
+          </div>
+          <p class="sb-hint">Generic 3-pole losses at rated current (typical catalogue order, not a specific maker) &mdash; override from the device data. Device loss scales with (RDF)&sup2;. Busbar: P = 3&middot;I&sup2;&middot;&rho;&middot;L/A, copper at 90 &deg;C (&rho; = 2.2&times;10<sup>-8</sup> &Omega;m), N not loaded. Supports temperature-rise verification, AS/NZS 61439.1 cl. 10.10. Weights: 2 mm steel shell plus typical device and copper masses.</p>
+        </details>
+      </div>
+
+      <div class="sb-card">
+        <details class="sb-sizes" id="roomCard">
+          <summary>Switchroom clearances</summary>
+          <div class="sb-count-grid">
+            <div class="sb-field"><label for="rFront">Clear in front mm</label><input type="number" id="rFront" min="0" max="10000" step="50" value="1500" /></div>
+            <div class="sb-field"><label for="rLeft">Clear left side mm</label><input type="number" id="rLeft" min="0" max="10000" step="50" value="600" /></div>
+            <div class="sb-field"><label for="rRight">Clear right side mm</label><input type="number" id="rRight" min="0" max="10000" step="50" value="0" /></div>
+            <div class="sb-field"><label for="rDoorW">Room door width mm</label><input type="number" id="rDoorW" min="0" max="3000" step="50" value="900" /></div>
+            <div class="sb-field"><label for="rDoorH">Room door height mm</label><input type="number" id="rDoorH" min="0" max="4000" step="50" value="2200" /></div>
+            <div class="sb-field"><label for="rExits">Exit paths</label><input type="number" id="rExits" min="1" max="4" value="2" /></div>
+          </div>
+          <p class="sb-hint">Side elevation and plan are drawn under the front view. AS/NZS 3000 cl. 2.10.2.2: 1.0 m from accessible faces of the closed board, 0.6 m with doors open and switchgear racked out, door openings 0.9 &times; 2.2 m.</p>
         </details>
       </div>
 
@@ -537,6 +568,21 @@
             <button type="button" class="sb-btn" id="saveBtn" title="Save board to browser">Save</button>
             <button type="button" class="sb-btn" id="loadBtn" title="Load saved board">Load</button>
           </div>
+          <div class="sb-field"><label for="saveSel">Saved boards</label>
+            <select id="saveSel" class="sb-select"></select></div>
+          <div class="sb-btn-row">
+            <button type="button" class="sb-btn" id="delSaveBtn" title="Delete the selected save">Delete</button>
+            <button type="button" class="sb-btn" id="linkBtn" title="Copy a link that encodes this board">Copy link</button>
+          </div>
+          <div class="sb-btn-row">
+            <button type="button" class="sb-btn" id="dxfBtn" title="Download front elevation as DXF (R12)">DXF</button>
+            <button type="button" class="sb-btn" id="pdfBtn" title="Print to PDF with title block">PDF</button>
+          </div>
+          <div class="sb-btn-row">
+            <button type="button" class="sb-btn" id="csvImpBtn" title="Import feeders: section,rating,name,cable">Import CSV</button>
+            <button type="button" class="sb-btn" id="csvExpBtn" title="Export the board schedule">Export CSV</button>
+          </div>
+          <input type="file" id="csvFile" accept=".csv,text/csv" hidden />
           <a class="sb-ext" href="https://www.nhp.com.au/Support/Product-Selectors/Panelboard-Product-Selector" target="_blank" rel="noopener">NHP DB Selector &#8599;</a>
         </div>
       </div>
@@ -550,6 +596,7 @@
     <!-- ===== Drawing canvas ===== -->
     <div class="sb-canvas" id="sbCanvas">
       <svg id="sbSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Switchboard front elevation drawing"></svg>
+      <svg id="sbSide" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Switchboard side elevation and plan" style="display:block;margin:14px auto 0;max-width:100%;height:auto"></svg>
     </div>
   </div>
 
@@ -566,48 +613,15 @@
       '250A': { h: 200 }
     };
     const RATING_ORDER = ['800A', '630A', '400A', '250A'];
-    /* Form of internal separation (AS/NZS 61439.2) sets the default feeder compartment
-       heights and cable zone width. Size order: 2b < 3bih < 3b < 4a / 4b. */
-    const FORM_PRESETS = {
-      // Several devices per kit, allowed only in 2b (Hager quadro evo 3.7.2.1): 2 x P250 in
-      // 300 x 600 -> 150; 2 x P630 (250-630 A) in 400 x 600 -> 200; H1000 single kit 400 x 600
-      '2b':   { h: { '800A': 400,  '630A': 200, '400A': 200, '250A': 150 }, cableW: 300,
-                note: 'Units not separated from each other: the most compact form. Heights are Hager two-devices-per-kit sizes (2b only).' },
-      '3b':   { h: { '800A': 1000, '630A': 600, '400A': 400, '250A': 200 }, cableW: 300, note: '' },
-      // One device per kit/row: Hager single-device kits 250 A 200, 400 A 300; NHP XBP/XCP
-      // insulated chassis pitch + 50 busbar extension each end gives 155 and ~305. 630/800 A judgement.
-      '3bih': { h: { '800A': 600,  '630A': 400, '400A': 300, '250A': 200 }, cableW: 300,
-                note: 'Insulated busbars and the breakers&rsquo; IP2X housings provide the separation. 250/400 A from catalogue kits and NHP chassis; 630/800 A are judgement (no insulated chassis found for these frames).' },
-      // 3b + 100: cable terminates inside each compartment (step from Eaton Form 4 box solution, +50 to +100)
-      '4a':   { h: { '800A': 1100, '630A': 700, '400A': 500, '250A': 300 }, cableW: 300,
-                note: 'Cable terminates inside each compartment. The +100 mm over Form 3b is an assumption; some systems (Siemens SIVACON S4) use the same height.' },
-      // Same cell as 3b (ABB, Hager); cable zone + 200 for one terminal box per circuit (Prisma W200 cover)
-      '4b':   { h: { '800A': 1000, '630A': 600, '400A': 400, '250A': 200 }, cableW: 600,
-                note: 'Cable zone widened to 600 for one terminal box per circuit. Box size for 800 A not verified.' }
-    };
-    let formKey = '3b';
-    function formPreset() { return FORM_PRESETS[formKey] || FORM_PRESETS['3b']; }
-    const DEFAULT_H = FORM_PRESETS['3b'].h;
-    const DEFAULT_CABLE_W = FORM_PRESETS['3b'].cableW;
+    const DEFAULT_H = { '800A': 1000, '630A': 600, '400A': 400, '250A': 200 };
+    const DEFAULT_CABLE_W = 400;
     const MOD_W = 600;          // module / cubicle width
-    const NARROW_W = 400;       // narrow column for 250 A feeders (photos of AU MSBs: about half a main section)
     let CABLE_W = DEFAULT_CABLE_W;   // outgoing cable zone width (user-adjustable)
-    let BUSBAR_H = 300;         // top busbar chamber height (Layout option: 400 / 300 / 200 / none)
+    const BUSBAR_H = 400;       // busbar chamber height
     const USABLE_H = 1800;      // usable cubicle height below busbar
-    let COL_H = BUSBAR_H + USABLE_H;
+    const COL_H = BUSBAR_H + USABLE_H;   // 2200
     const PLINTH_H = 100;
-    let TOTAL_H = COL_H + PLINTH_H;
-    function setBusbarH(h) { BUSBAR_H = h; COL_H = BUSBAR_H + USABLE_H; TOTAL_H = COL_H + PLINTH_H; }
-    let tiersPerZone = 3, useNarrow = true, combineIncCt = true;
-    function readLayout() {
-      setBusbarH(parseInt(document.getElementById('busbarSel').value, 10) || 0);
-      const el = document.getElementById('tiersPerZone');
-      tiersPerZone = Math.min(6, Math.max(1, parseInt(el.value, 10) || 1));
-      el.value = tiersPerZone;
-      useNarrow = document.getElementById('narrowChk').checked;
-      combineIncCt = document.getElementById('combineChk').checked;
-    }
-    function busLabel(w) { return 'BUSBAR ' + w + '&#215;' + BUSBAR_H; }
+    const TOTAL_H = COL_H + PLINTH_H;    // 2300
 
     /* Incomer-driven geometry (typical values, confirm with the switchboard builder).
        MCCB incomers up to 630 A fit a 600 wide, 600 deep section. ACB incomers
@@ -640,15 +654,6 @@
       { max: 1250, ct: 'W 1500/5', w: 800,  limit: 3000 },
       { max: 3200, ct: 'U 2000/5', w: 1050, limit: 4000 }
     ];
-    /* Heights above floor of the CT chamber and meter panel for the two CT arrangements */
-    function combinedCtLayout() {
-      const top = PLINTH_H + USABLE_H;                 // top of the tier above floor
-      return { pTop: top, pBot: top - CT_PANEL_H, chTop: top - CT_PANEL_H, chBot: top - CT_PANEL_H - CT_CHAMBER_H };
-    }
-    function separateCtLayout() {
-      const chTop = PLINTH_H + USABLE_H - CT_TOP_FILL_H, chBot = chTop - CT_CHAMBER_H;
-      return { chTop: chTop, chBot: chBot, pTop: chBot, pBot: chBot - CT_PANEL_H };
-    }
     function ctSpec() {
       for (let i = 0; i < CT_SPEC.length; i++) if (incomerA <= CT_SPEC[i].max) return CT_SPEC[i];
       return CT_SPEC[CT_SPEC.length - 1];
@@ -671,10 +676,8 @@
     function colWidth(col) {
       if (col.kind === 'cable') return CABLE_W;
       if (col.kind === 'incomer200') return incomerSpec().cableW;   // mains cable zone (kind name kept for old saves)
-      if (col.kind === 'incoming' || col.kind === 'genmain') return incomerSpec().w;
+      if (col.kind === 'incoming') return incomerSpec().w;
       if (col.kind === 'ct') return ctSpec().w;
-      if (col.kind === 'incomingct') return Math.max(incomerSpec().w, ctSpec().w);
-      if (col.kind === 'module' && col.narrow) return NARROW_W;
       return MOD_W;
     }
     function ratedHeight(col) {
@@ -694,31 +697,21 @@
       if (gap > 1e-6) col.items.push({ type: 'spare', h: gap, feeder: '' });
     }
 
-    /* Pack a flat list of rated modules into columns, largest first.
-       With narrow columns on, 250 A units first fill gaps in the 600 tiers, and the rest
-       go into 400 wide columns instead of opening another 600 tier. */
+    /* Pack a flat list of rated modules into columns, largest first */
     function packModules(mods) {
-      const order = (a, b) => (b.h - a.h) || (RATING_ORDER.indexOf(a.type) - RATING_ORDER.indexOf(b.type));
-      const small = useNarrow ? mods.filter(m => m.type === '250A') : [];
-      const big = mods.filter(m => small.indexOf(m) === -1).sort(order);
-      // first-fit decreasing: a smaller module drops into the first cubicle with room
-      const cols = [];
-      function place(m, allowNew, narrow) {
+      const sorted = mods.slice().sort((a, b) =>
+        (b.h - a.h) || (RATING_ORDER.indexOf(a.type) - RATING_ORDER.indexOf(b.type)));
+      // first-fit decreasing: a smaller module drops into the first cubicle with
+      // room, so gaps left under large modules are used before a new tier is added
+      const cols = [], used = [];
+      sorted.forEach(m => {
         let i = 0;
-        while (i < cols.length && (cols[i].narrow !== narrow && narrow || cols[i].used + m.h > USABLE_H + 1e-6)) i++;
-        if (i === cols.length) {
-          if (!allowNew) return false;
-          cols.push({ items: [], used: 0, narrow: narrow });
-        }
-        cols[i].items.push(m); cols[i].used += m.h;
-        return true;
-      }
-      big.forEach(m => place(m, true, false));
-      const left = small.sort(order).filter(m => !place(m, false, false));
-      left.forEach(m => place(m, true, true));
-      return cols.map(c => {
-        const col = { kind: 'module', fire: false, items: c.items };
-        if (c.narrow) col.narrow = true;
+        while (i < cols.length && used[i] + m.h > USABLE_H + 1e-6) i++;
+        if (i === cols.length) { cols.push([]); used.push(0); }
+        cols[i].push(m); used[i] += m.h;
+      });
+      return cols.map(items => {
+        const col = { kind: 'module', fire: false, items: items };
         fillSpares(col);
         return col;
       });
@@ -739,22 +732,17 @@
       if (fireActive) {
         const fireCols = packModules(fireMods);
         const run = [];
-        fireCols.forEach((c, i) => {
+        fireCols.forEach(c => {
           c.fire = true;
           run.push(c);
-          // one cable zone shared by each group of tiers (separate from the general section)
-          if ((i + 1) % tiersPerZone === 0 || i === fireCols.length - 1) run.push({ kind: 'cable', fire: true, items: [] });
+          run.push({ kind: 'cable', fire: true, items: [] });
         });
-        run.reverse();   // cable zones sit left of their tiers
+        run.reverse();   // cable zones sit left of their cubicle
         run.forEach(c => columns.push(c));
       }
       // With CT metering the mains cable zone moves to the line side of the incomer, so
       // unmetered mains never cross the sealed CT column: mains | incomer | CTs | feeders
-      if (ctActive && combineIncCt && incomerSpec().device === 'MCCB') {
-        // MCCB incomer, CT chamber and meter panel stacked in one section
-        columns.push({ kind: 'incomer200', fire: false, items: [] });
-        columns.push({ kind: 'incomingct', fire: false, items: [] });
-      } else if (ctActive) {
+      if (ctActive) {
         columns.push({ kind: 'incomer200', fire: false, items: [] });
         columns.push({ kind: 'incoming', fire: false, items: [] });
         columns.push({ kind: 'ct', fire: false, items: [] });
@@ -764,12 +752,9 @@
       }
       // With a safety services section the incomer is the supply isolating device and the
       // general installation gets its own main switch (AS/NZS 3000 cl. 2.3.3.2, 7.2.4.2, Fig 7.2(A))
-      if (fireActive) columns.push({ kind: 'genmain', fire: false, items: [] });
-      const mainCols = packModules(mainMods);
-      mainCols.forEach((c, i) => {
+      packModules(mainMods).forEach(c => {
         columns.push(c);
-        // one cable zone shared by each group of tiers (AU MSB photos: 1-2 zones per board)
-        if ((i + 1) % tiersPerZone === 0 || i === mainCols.length - 1) columns.push({ kind: 'cable', fire: false, items: [] });
+        columns.push({ kind: 'cable', fire: false, items: [] });
       });
       return columns;
     }
@@ -811,9 +796,9 @@
           return '<text x="' + cx + '" y="' + cy + '" font-size="46">SPARE</text>';
         }
         return '<text x="' + cx + '" y="' + (cy - 30) + '" font-size="62">' + (h + 1e-6 >= RATINGS['250A'].h ? '250A SPARE' : 'SPARE') + '</text>' +
-               '<text x="' + cx + '" y="' + (cy + 44) + '" font-size="42">' + w + ' &#215; ' + Math.round(h) + '</text>';
+               '<text x="' + cx + '" y="' + (cy + 44) + '" font-size="42">600 &#215; ' + Math.round(h) + '</text>';
       }
-      const dims = w + ' &#215; ' + m.h;
+      const dims = '600 &#215; ' + m.h;
       const feeder = m.feeder ? esc(fire ? m.feeder.toUpperCase() : m.feeder) : '';
       if (h >= 380) {
         let t = '<text class="rating" x="' + cx + '" y="' + (cy - (feeder ? 95 : 55)) + '" font-size="110">' + m.type + '</text>' +
@@ -835,7 +820,6 @@
     }
 
     function busbarBlock(x, w, label) {
-      if (BUSBAR_H <= 0) return '';
       const cx = x + w / 2, cy = BUSBAR_H / 2;
       if (w < 560) label = 'BUSBAR';          // narrow zones: the size text does not fit
       let plateW = Math.min(w - 40, 470);
@@ -927,10 +911,11 @@
 
     function titleBlock(totalW, viewW, viewH, printLayout) {
       const name = (document.getElementById('boardName').value || 'SWITCHBOARD').toUpperCase();
-      const tbW = 1500, tbH = 360;
+      const tbW = 1500, tbH = 470;
       const x1 = totalW + MARGIN.r - 40;     // right edge near sheet edge
       const x0 = x1 - tbW;
-      const y0 = TOTAL_H + MARGIN.b - tbH - 60;
+      const y0 = TOTAL_H + MARGIN.b - tbH - 40;
+      const D = (typeof sbReadData === 'function') ? sbReadData() : {};
       const d = new Date();
       const date = d.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + ' ' + d.getFullYear();
       const cx = x0 + tbW / 2;
@@ -939,10 +924,15 @@
         '<line x1="' + x0 + '" y1="' + (y0 + 128) + '" x2="' + x1 + '" y2="' + (y0 + 128) + '"/>' +
         '<line x1="' + x0 + '" y1="' + (y0 + 244) + '" x2="' + x1 + '" y2="' + (y0 + 244) + '"/>' +
         '<text class="tb-name" x="' + cx + '" y="' + (y0 + 66) + '" font-size="86">' + esc(name) + '</text>' +
-        '<text class="tb-sub" x="' + cx + '" y="' + (y0 + 188) + '" font-size="52">SWITCHBOARD &mdash; FRONT ELEVATION &#183; FORM ' + formKey + '</text>' +
+        '<text class="tb-sub" x="' + cx + '" y="' + (y0 + 188) + '" font-size="52">SWITCHBOARD &mdash; FRONT ELEVATION</text>' +
         '<text class="tb-meta" x="' + cx + '" y="' + (y0 + 304) + '" font-size="44">' +
           totalW + ' &#215; ' + TOTAL_H + ' &#215; ' + boardDepth() + ' mm &#183; Scale ' + drawingScale(viewW, viewH, printLayout) + ' (' + printLayout.name + ' ' + printLayout.orientation + ') &#183; ' + date +
-        '</text></g>';
+        '</text>' +
+        '<line x1="' + x0 + '" y1="' + (y0 + 354) + '" x2="' + x1 + '" y2="' + (y0 + 354) + '"/>' +
+        '<text class="tb-meta" x="' + cx + '" y="' + (y0 + 386) + '" font-size="34">' +
+          esc((D.project || 'PROJECT') + ' \u00b7 DWG ' + (D.dwg || '-') + ' \u00b7 REV ' + (D.rev || '-')) + '</text>' +
+        '<text class="tb-meta" x="' + cx + '" y="' + (y0 + 434) + '" font-size="34">' +
+          esc(incomerA + ' A \u00b7 Ik ' + (D.ik || 0) + ' kA \u00b7 Icw ' + (D.icw || 0) + ' kA/' + (D.icwT || 1) + ' s \u00b7 ' + (D.ip || '') + ' ' + (D.ikr || '') + ' \u00b7 RDF ' + (D.rdf || '')) + '</text></g>';
     }
 
     function render() {
@@ -959,13 +949,9 @@
       parts.push('<rect class="sb-sheet" x="' + viewX + '" y="' + viewY + '" width="' + viewW + '" height="' + viewH + '"/>');
 
       // section brackets
-      const hasGenMain = currentColumns.some(c => c.kind === 'genmain');
       const fireW = currentColumns.filter(c => c.fire).reduce((s, c) => s + colWidth(c), 0);
       if (fireW > 0) parts.push(sectionLabel(0, fireW, 'SAFETY SERVICES', true));
-      let genX = fireW;
-      currentColumns.reduce((xx, c) => { if (c.kind === 'genmain') genX = xx; return xx + colWidth(c); }, 0);
-      if (hasGenMain) parts.push(sectionLabel(fireW, genX, 'SUPPLY', false));
-      if (fireW > 0 && totalW > genX) parts.push(sectionLabel(genX, totalW, 'GENERAL INSTALLATION', false));
+      if (fireW > 0 && totalW > fireW) parts.push(sectionLabel(fireW, totalW, 'GENERAL INSTALLATION', false));
 
       // columns
       let x = 0;
@@ -975,63 +961,21 @@
         colGeom.push({ x0: x, x1: x + w, colIdx: colIdx, droppable: droppable });
 
         if (col.kind === 'incomer200') {
-          parts.push(busbarBlock(x, w, w >= 380 ? busLabel(w) : 'BUSBAR'));
+          parts.push(busbarBlock(x, w, w >= 380 ? 'BUSBAR ' + w + '&#215;400' : 'BUSBAR'));
           parts.push(cableZone(x, w, USABLE_H, BUSBAR_H, w + ' &#215; 1800', 'MAINS CABLE ZONE'));
         } else if (col.kind === 'cable') {
-          parts.push(busbarBlock(x, w, busLabel(w)));
+          parts.push(busbarBlock(x, w, 'BUSBAR ' + w + '&#215;400'));
           parts.push(cableZone(x, w, USABLE_H, BUSBAR_H, CABLE_W + ' &#215; 1800'));
         } else if (col.kind === 'incoming') {
-          parts.push(busbarBlock(x, w, busLabel(w)));
+          parts.push(busbarBlock(x, w, 'BUSBAR ' + w + '&#215;400'));
           const cy = BUSBAR_H + USABLE_H / 2;
-          const isolator = hasGenMain;   // incomer becomes the supply isolating device
           parts.push('<g class="sb-incoming"><rect class="box" x="' + x + '" y="' + BUSBAR_H + '" width="' + w + '" height="' + USABLE_H + '"/>' +
             '<text class="big" x="' + (x + w / 2) + '" y="' + (cy - 170) + '" font-size="96">INCOMING</text>' +
             '<text class="big" x="' + (x + w / 2) + '" y="' + (cy - 50) + '" font-size="96">SECTION</text>' +
             '<text class="big" x="' + (x + w / 2) + '" y="' + (cy + 80) + '" font-size="84">' + incomerA + ' A ' + incomerSpec().device + '</text>' +
-            '<text class="mdims" x="' + (x + w / 2) + '" y="' + (cy + 190) + '" font-size="52">' + w + ' &#215; 1800</text>' +
-            (isolator ? '<text class="mdims" x="' + (x + w / 2) + '" y="' + (cy + 300) + '" font-size="40">SUPPLY ISOLATING DEVICE</text>' +
-                        '<text class="mdims" x="' + (x + w / 2) + '" y="' + (cy + 360) + '" font-size="40">LOCKED ON &#183; AUTHORIZED PERSONS</text>' : '') +
-            '</g>');
-        } else if (col.kind === 'genmain') {
-          parts.push(busbarBlock(x, w, busLabel(w)));
-          const cy = BUSBAR_H + USABLE_H / 2;
-          parts.push('<g class="sb-incoming"><rect class="box" x="' + x + '" y="' + BUSBAR_H + '" width="' + w + '" height="' + USABLE_H + '"/>' +
-            '<text class="big" x="' + (x + w / 2) + '" y="' + (cy - 170) + '" font-size="96">MAIN</text>' +
-            '<text class="big" x="' + (x + w / 2) + '" y="' + (cy - 50) + '" font-size="96">SWITCH</text>' +
-            '<text class="big" x="' + (x + w / 2) + '" y="' + (cy + 70) + '" font-size="64">GENERAL</text>' +
-            '<text class="big" x="' + (x + w / 2) + '" y="' + (cy + 150) + '" font-size="64">INSTALLATION</text>' +
-            '<text class="mdims" x="' + (x + w / 2) + '" y="' + (cy + 250) + '" font-size="52">' + incomerA + ' A ' + incomerSpec().device + ' &#183; ' + w + ' &#215; 1800</text></g>');
-        } else if (col.kind === 'incomingct') {
-          // top to bottom: meter panel, CT chamber, MCCB incomer - keeps NSW heights
-          // (meter panel <= 2000 and >= 600, CT chamber > 500 above floor)
-          parts.push(busbarBlock(x, w, busLabel(w)));
-          const cx = x + w / 2;
-          const ch = combinedCtLayout();
-          let y = BUSBAR_H;
-          parts.push('<rect class="sb-ctfill" x="' + x + '" y="' + y + '" width="' + w + '" height="' + USABLE_H + '"/>');
-          let cy = y + CT_PANEL_H / 2;
-          parts.push('<g class="sb-ctbox"><rect class="box" x="' + (cx - CT_PANEL_W / 2) + '" y="' + y + '" width="' + CT_PANEL_W + '" height="' + CT_PANEL_H + '"/>' +
-            '<text class="big" x="' + cx + '" y="' + (cy - 120) + '" font-size="76">CT METER</text>' +
-            '<text class="big" x="' + cx + '" y="' + (cy - 35) + '" font-size="76">PANEL</text>' +
-            '<text class="mdims" x="' + cx + '" y="' + (cy + 50) + '" font-size="46">' + CT_PANEL_W + ' &#215; ' + CT_PANEL_H + '</text>' +
-            '<text class="mdims" x="' + cx + '" y="' + (cy + 120) + '" font-size="40">ELECTRICITY METERS</text></g>');
-          y += CT_PANEL_H;
-          cy = y + CT_CHAMBER_H / 2;
-          parts.push('<g class="sb-ctbox"><rect class="box" x="' + x + '" y="' + y + '" width="' + w + '" height="' + CT_CHAMBER_H + '"/>' +
-            '<text class="big" x="' + cx + '" y="' + (cy - 90) + '" font-size="76">CT CHAMBER</text>' +
-            '<text class="big" x="' + cx + '" y="' + (cy + 5) + '" font-size="60">3 &#215; ' + ctSpec().ct + '</text>' +
-            '<text class="mdims" x="' + cx + '" y="' + (cy + 90) + '" font-size="40">METERING CTs ENCLOSED &#183; SEALED</text></g>');
-          y += CT_CHAMBER_H;
-          const ih = USABLE_H - CT_PANEL_H - CT_CHAMBER_H;
-          cy = y + ih / 2;
-          parts.push('<g class="sb-incoming"><rect class="box" x="' + x + '" y="' + y + '" width="' + w + '" height="' + ih + '"/>' +
-            '<text class="big" x="' + cx + '" y="' + (cy - 90) + '" font-size="80">INCOMER</text>' +
-            '<text class="big" x="' + cx + '" y="' + (cy + 10) + '" font-size="72">' + incomerA + ' A ' + incomerSpec().device + '</text>' +
-            '<text class="mdims" x="' + cx + '" y="' + (cy + 100) + '" font-size="46">' + w + ' &#215; ' + ih + '</text>' +
-            (hasGenMain ? '<text class="mdims" x="' + cx + '" y="' + (cy + 170) + '" font-size="38">SUPPLY ISOLATING DEVICE &#183; LOCKED ON</text>' : '') +
-            '</g>');
+            '<text class="mdims" x="' + (x + w / 2) + '" y="' + (cy + 190) + '" font-size="52">' + w + ' &#215; 1800</text></g>');
         } else if (col.kind === 'ct') {
-          parts.push(busbarBlock(x, w, busLabel(w)));
+          parts.push(busbarBlock(x, w, 'BUSBAR ' + w + '&#215;400'));
           const cx = x + w / 2;
           let y = BUSBAR_H;
           parts.push('<rect class="sb-ctfill" x="' + x + '" y="' + y + '" width="' + w + '" height="' + USABLE_H + '"/>');
@@ -1054,7 +998,7 @@
         } else {
           // module cubicle
           parts.push('<rect class="sb-cubicle-bg" data-colbg="' + colIdx + '" x="' + x + '" y="' + BUSBAR_H + '" width="' + w + '" height="' + USABLE_H + '"/>');
-          parts.push(busbarBlock(x, w, busLabel(w)));
+          parts.push(busbarBlock(x, w, 'BUSBAR 600&#215;400'));
           let y = BUSBAR_H;
           const sepLines = [];
           col.items.forEach((m, idx) => {
@@ -1101,6 +1045,7 @@
       };
       showBoardDimensions(totalW);
       updateChecks(totalW);
+      if (typeof sbAfterRender === 'function') sbAfterRender(totalW);
     }
 
     /* ── Design checks shown in the side panel ── */
@@ -1144,20 +1089,9 @@
         add(pct < 20 ? 'warn' : 'ok', 'Spare cubicle space ' + pct + '%',
           pct < 20 ? 'Below the usual 20&ndash;30% allowance for future feeders.' : 'Meets the usual 20&ndash;30% allowance for future feeders.');
       }
-      const formName = 'Form ' + formKey;
       if (incomerA >= 800) {
-        if (formKey === '2b') {
-          add('fail', formName + ' does not meet the internal separation route (&ge; 800 A)',
-            'AS/NZS 3000 <a href="as3000viewer.html#cl-2.5.5.2" target="_blank">cl. 2.5.5.2</a> requires functional units separated from one another (Form 3b, 4a, 4b or their i/h variants). Otherwise limit arc effects to <a href="as3000viewer.html#cl-2.5.5.3" target="_blank">cl. 2.5.5.3</a>.');
-        } else {
-          add('ok', formName + ' meets the internal separation route of <a href="as3000viewer.html#cl-2.5.5.2" target="_blank">cl. 2.5.5.2</a> (&ge; 800 A)',
-            'AS/NZS 3000 <a href="as3000viewer.html#cl-2.5.5" target="_blank">cl. 2.5.5</a> and <a href="as3000viewer.html#cl-K6.2" target="_blank">Appendix K6.2</a>. Mark the form and IP rating on the board (<a href="as3000viewer.html#cl-K8.1" target="_blank">App. K8.1</a>).' +
-            (fireUnits ? ' The safety services section is also separated from the general section.' : ''));
-        }
-      }
-      if (formKey === '3bih') {
-        add('warn', 'Form 3bih: check the client accepts it',
-          'Some client standards (e.g. University of Sydney, Snowy Hydro, Urban Utilities) do not accept the i/h variants. Limited to the insulated chassis rating.');
+        add('warn', 'Arc-fault protection applies (&ge; 800 A)', 'AS/NZS 3000 <a href="as3000viewer.html#cl-2.5.5" target="_blank">cl. 2.5.5</a>: this board is drawn as Form 3b. Internal separation Form 3b/4a/4b (<a href="as3000viewer.html#cl-2.5.5.2" target="_blank">cl. 2.5.5.2</a>), protection settings to <a href="as3000viewer.html#cl-2.5.5.3" target="_blank">cl. 2.5.5.3</a>, or both.' +
+          (fireUnits ? ' Under cl. 2.5.5.2 the safety services section is also separated from the general section.' : ''));
       }
       if (incomerA >= 800 || totalW > 3000) {
         add('warn', 'Two emergency exit paths needed', 'AS/NZS 3000 <a href="as3000viewer.html#cl-2.10.2.2" target="_blank">cl. 2.10.2.2</a>: ' + (incomerA >= 800 ? 'board rated &ge; 800 A' : 'board longer than 3 m') +
@@ -1170,7 +1104,7 @@
       if (fireUnits) {
         add('warn', 'Safety services: confirm main switch arrangement',
           'AS/NZS 3000 <a href="as3000viewer.html#cl-7.2.4.2" target="_blank">cl. 7.2.4.2</a>: their main switches shall be on the supply side of all general main switches, not controlled by any of them, and control only safety services. The ' + incomerA + ' A incomer may stay upstream only as a supply isolating device for authorized persons, e.g. locked on (<a href="as3000viewer.html#cl-7.2.4.2" target="_blank">cl. 7.2.4.2</a> Exception). A separate general installation main switch is then required (<a href="as3000viewer.html#cl-2.3.3.2" target="_blank">cl. 2.3.3.2</a>)' +
-          (currentColumns.some(c => c.kind === 'genmain') ? ' and is drawn, rated as the incomer; mark it MAIN SWITCH GENERAL INSTALLATION (<a href="as3000viewer.html#cl-2.3.3.5" target="_blank">cl. 2.3.3.5</a>).' : ' and is not drawn: press Auto-arrange to add it.'));
+          ' and is not drawn.');
         add(fireUnnamed ? 'warn' : 'ok', fireUnnamed ? fireUnnamed + ' of ' + fireUnits + ' safety services main switch' + (fireUnits > 1 ? 'es' : '') + ' not named' : 'Safety services main switches named',
           '<a href="as3000viewer.html#cl-7.2.4.4" target="_blank">cl. 7.2.4.4</a>: mark each MAIN SWITCH with the equipment it controls and IN THE EVENT OF FIRE, DO NOT SWITCH OFF. One main switch per type of service (<a href="as3000viewer.html#cl-7.2.4.1" target="_blank">cl. 7.2.4.1</a>). Double-click a unit to name it.');
         add('warn', 'Metal partition between safety services and general switchgear',
@@ -1180,16 +1114,14 @@
       }
 
       // ── CT metering (NSW S&IR Metering Annexure, July 2018) ──
-      const combinedCt = currentColumns.some(c => c.kind === 'incomingct');
-      const hasCt = combinedCt || currentColumns.some(c => c.kind === 'ct');
+      const hasCt = currentColumns.some(c => c.kind === 'ct');
       if (!hasCt) {
         add('', 'CT metering is off', 'NSW: CT metering is required above 80 A per phase maximum demand (Metering Annexure cl. 2.1). Leave off only if this board is not the metering point.');
       } else {
         const ct = ctSpec();
-        const L = combinedCt ? combinedCtLayout() : separateCtLayout();
-        const chTop = L.chTop, chBot = L.chBot, pBot = L.pBot, pTop = L.pTop;
-        const htOk = chBot > 500 && chTop < 2500 && pBot >= 600 && pTop <= 2000 && CT_PANEL_H >= 550 && CT_PANEL_W >= 550;
-        add(htOk ? 'ok' : 'fail', 'CT chamber ' + chBot + '&ndash;' + chTop + ' mm, meter panel ' + pBot + '&ndash;' + pTop + ' mm above floor' + (combinedCt ? ' (incomer, CTs and meters in one section)' : ''),
+        const chTop = TOTAL_H - BUSBAR_H - CT_TOP_FILL_H, chBot = chTop - CT_CHAMBER_H, pBot = chBot - CT_PANEL_H;
+        const htOk = chBot > 500 && chTop < 2500 && pBot >= 600 && chBot <= 2000 && CT_PANEL_H >= 550 && CT_PANEL_W >= 550;
+        add(htOk ? 'ok' : 'fail', 'CT chamber ' + chBot + '&ndash;' + chTop + ' mm, meter panel ' + pBot + '&ndash;' + chBot + ' mm above floor',
           'Metering Annexure cl. 2.12.8 (CTs 500&ndash;2500), cl. 2.13 (meters 600&ndash;2000), cl. 2.13.1 (panel at least 550 &times; 550).');
         add('warn', 'CT type ' + ct.ct + ' assumed &mdash; metering provider specifies',
           'Annexure cl. 2.12. Incomer setting must not exceed the CT range (' + ct.limit + ' A). Chamber ' + ct.w + ' &times; ' + CT_CHAMBER_H + ' is derived from CT and link sizes, not a published minimum.');
@@ -1255,7 +1187,12 @@
     /* ════════════════════════════════════════════════════════
        Generation & controls
        ════════════════════════════════════════════════════════ */
-    function val(id) { return parseInt(document.getElementById(id).value, 10) || 0; }
+    function val(id) {
+      const el = document.getElementById(id);
+      const v = parseInt(el.value, 10) || 0;
+      const max = parseInt(el.max, 10);
+      return Math.max(0, isNaN(max) ? v : Math.min(v, max));
+    }
 
     /* Saves made before the incomer existed (or with an unknown rating) load at the 800 A default */
     function setIncomerSelect(a) {
@@ -1277,25 +1214,10 @@
       };
       RATING_ORDER.forEach(t => {
         const n = t.replace('A', '');
-        RATINGS[t].h = snap('h' + n, 150, USABLE_H, formPreset().h[t]);
+        RATINGS[t].h = snap('h' + n, 150, USABLE_H, DEFAULT_H[t]);
         document.getElementById('sub' + n).innerHTML = MOD_W + ' &times; ' + RATINGS[t].h + ' mm';
       });
-      CABLE_W = snap('cableW', 150, 800, formPreset().cableW);
-      const pr = formPreset();
-      const edited = CABLE_W !== pr.cableW || RATING_ORDER.some(t => RATINGS[t].h !== pr.h[t]);
-      document.getElementById('formNote').innerHTML = pr.note + (edited ? ' <strong>Sizes edited from the form defaults.</strong>' : '');
-    }
-
-    /* Load a form's default sizes into the inputs */
-    function setFormSelect(k) {
-      const sel = document.getElementById('formSel');
-      sel.value = FORM_PRESETS[k] ? k : '3b';
-      formKey = sel.value;
-    }
-    function loadFormSizes() {
-      const pr = formPreset();
-      RATING_ORDER.forEach(t => { document.getElementById('h' + t.replace('A', '')).value = pr.h[t]; });
-      document.getElementById('cableW').value = pr.cableW;
+      CABLE_W = snap('cableW', 150, 800, DEFAULT_CABLE_W);
     }
 
     /* Re-pack the modules already on the board (keeps feeder labels) */
@@ -1328,8 +1250,7 @@
       OmniToast.show('Modules re-packed largest first');
     }
 
-    // the incomer rating decides MCCB vs ACB, which changes whether incomer + CT share a section
-    document.getElementById('incomerRating').addEventListener('change', function () { readIncomer(); repack(); });
+    document.getElementById('incomerRating').addEventListener('change', function () { readIncomer(); render(); });
     /* Apply new tier heights in place so a manual arrangement survives;
        re-pack only if a cubicle no longer holds its modules */
     function applySizes() {
@@ -1346,18 +1267,9 @@
     ['h800', 'h630', 'h400', 'h250', 'cableW'].forEach(id => {
       document.getElementById(id).addEventListener('change', applySizes);
     });
-    document.getElementById('busbarSel').addEventListener('change', function () { readLayout(); render(); });
-    ['tiersPerZone', 'narrowChk', 'combineChk'].forEach(id => {
-      document.getElementById(id).addEventListener('change', function () { readLayout(); repack(); });
-    });
-    document.getElementById('formSel').addEventListener('change', function () {
-      formKey = this.value;
-      loadFormSizes();
-      readSizes();
-      repack();   // a different form is a different board: re-pack so its width is comparable
-    });
     document.getElementById('resetSizesBtn').addEventListener('click', function () {
-      loadFormSizes();
+      RATING_ORDER.forEach(t => { document.getElementById('h' + t.replace('A', '')).value = DEFAULT_H[t]; });
+      document.getElementById('cableW').value = DEFAULT_CABLE_W;
       applySizes();
     });
 
@@ -1434,8 +1346,7 @@
         const bg = svg.querySelector('[data-colbg="' + target.colIdx + '"]');
         if (bg) {
           const sameSection = !!currentColumns[target.colIdx].fire === !!currentColumns[drag.col].fire;
-          const narrowOk = !currentColumns[target.colIdx].narrow || drag.mod.type === '250A';
-          const fits = sameSection && narrowOk && ratedHeight(currentColumns[target.colIdx]) + drag.mod.h <= USABLE_H + 1e-6;
+          const fits = sameSection && ratedHeight(currentColumns[target.colIdx]) + drag.mod.h <= USABLE_H + 1e-6;
           bg.classList.add(fits ? 'drop-ok' : 'drop-no');
         }
       }
@@ -1460,10 +1371,6 @@
       const tgtCol = currentColumns[target.colIdx];
       if (!!srcCol.fire !== !!tgtCol.fire) {
         OmniToast.show('Safety services and general units cannot share a cubicle (AS/NZS 3000 cl. 7.2.3.2). Use the section counts to move a unit.', 'warn');
-        return;
-      }
-      if (tgtCol.narrow && d.mod.type !== '250A') {
-        OmniToast.show('Narrow columns take 250 A units only', 'warn');
         return;
       }
       if (ratedHeight(tgtCol) + d.mod.h > USABLE_H + 1e-6) {
@@ -1538,8 +1445,8 @@
     /* ════════════════════════════════════════════════════════
        Save / Load (localStorage 'switchboardConfig', v2 + optional incomer/sizes)
        ════════════════════════════════════════════════════════ */
-    function saveBoardConfig() {
-      const cfg = {
+    function buildCfg() {
+      return {
         v: 2,
         boardName: document.getElementById('boardName').value,
         counts: { m800: val('modules800'), m630: val('modules630'), m400: val('modules400'), m250: val('modules250') },
@@ -1547,22 +1454,40 @@
         fireCounts: { m800: val('fireModules800'), m630: val('fireModules630'), m400: val('fireModules400'), m250: val('fireModules250') },
         ct: document.getElementById('ctMeterChk').checked,
         incomer: incomerA,
-        form: formKey,
-        layout: { busbarH: BUSBAR_H, tiersPerZone: tiersPerZone, narrow: useNarrow, combine: combineIncCt },
         sizes: { h800: RATINGS['800A'].h, h630: RATINGS['630A'].h, h400: RATINGS['400A'].h, h250: RATINGS['250A'].h, cableW: CABLE_W },
         columns: currentColumns.map(c => ({
-          kind: c.kind, fire: c.fire, narrow: !!c.narrow,
-          items: c.items.map(m => ({ type: m.type, h: m.h, feeder: m.feeder || '' }))
-        }))
+          kind: c.kind, fire: c.fire,
+          items: c.items.map(m => ({ type: m.type, h: m.h, feeder: m.feeder || '', cable: m.cable || '' }))
+        })),
+        data: (typeof sbReadData === 'function') ? sbReadData() : null
       };
-      localStorage.setItem('switchboardConfig', JSON.stringify(cfg));
-      OmniToast.show('Board saved', 'success');
+    }
+    function saveBoardConfig() {
+      const cfg = buildCfg();
+      const def = document.getElementById('boardName').value || 'Board';
+      let name = window.prompt('Save board as:', def);
+      if (name === null) return;
+      name = name.trim() || def;
+      try {
+        localStorage.setItem('switchboardConfig', JSON.stringify(cfg));
+        const all = sbSaves(); all[name] = { t: Date.now(), cfg: cfg };
+        localStorage.setItem('switchboardSaves', JSON.stringify(all));
+      } catch (err) { OmniToast.show('Could not save (browser storage blocked)', 'warn'); return; }
+      sbFillSaves(name);
+      OmniToast.show('Board saved as ' + name, 'success');
     }
 
-    function loadBoardConfig() {
+    function loadBoardConfig(cfgArg) {
       let cfg = null;
-      try { cfg = JSON.parse(localStorage.getItem('switchboardConfig') || 'null'); } catch (err) { cfg = null; }
+      if (cfgArg && typeof cfgArg === 'object' && !(cfgArg instanceof Event)) cfg = cfgArg;
+      else {
+        const sel = document.getElementById('saveSel').value;
+        const all = sbSaves();
+        if (sel && all[sel]) cfg = all[sel].cfg;
+        else { try { cfg = JSON.parse(localStorage.getItem('switchboardConfig') || 'null'); } catch (err) { cfg = null; } }
+      }
       if (!cfg) { OmniToast.show('No saved board found', 'warn'); return; }
+      if (cfg.data && typeof sbWriteData === 'function') sbWriteData(cfg.data);
 
       if (cfg.v === 2) {
         document.getElementById('boardName').value = cfg.boardName || 'MSB-01';
@@ -1578,20 +1503,12 @@
         document.getElementById('fireModules250').value = cfg.fireCounts.m250;
         document.getElementById('ctMeterChk').checked = !!cfg.ct;
         setIncomerSelect(cfg.incomer);
-        setFormSelect(cfg.form);
         const sz = cfg.sizes || { h800: 1000, h630: 600, h400: 400, h250: 200, cableW: 400 };
-        if (!cfg.sizes) document.getElementById('cableW').value = 400;
         ['h800', 'h630', 'h400', 'h250', 'cableW'].forEach(id => { if (sz[id]) document.getElementById(id).value = sz[id]; });
-        // saves made before the Layout options load with the old fixed layout
-        const lay = cfg.layout || { busbarH: 400, tiersPerZone: 1, narrow: false, combine: false };
-        document.getElementById('busbarSel').value = String(lay.busbarH);
-        document.getElementById('tiersPerZone').value = lay.tiersPerZone;
-        document.getElementById('narrowChk').checked = !!lay.narrow;
-        document.getElementById('combineChk').checked = !!lay.combine;
-        readIncomer(); readSizes(); readLayout();
-        currentColumns = cfg.columns.map(c => ({
-          kind: c.kind, fire: !!c.fire, narrow: !!c.narrow,
-          items: (c.items || []).map(m => ({ type: m.type, h: m.h, feeder: m.feeder || '' }))
+        readIncomer(); readSizes();
+        currentColumns = cfg.columns.filter(c => c.kind !== 'genmain').map(c => ({
+          kind: c.kind, fire: !!c.fire,
+          items: (c.items || []).map(m => ({ type: m.type, h: m.h, feeder: m.feeder || '', cable: m.cable || '' }))
         }));
         render();
         OmniToast.show('Board loaded', 'success');
@@ -1612,7 +1529,7 @@
         if (cfg.fireModules250 !== null && cfg.fireModules250 !== undefined) document.getElementById('fireModules250').value = cfg.fireModules250;
         document.getElementById('ctMeterChk').checked = !!cfg.ctMeterChk;
         setIncomerSelect(null); readIncomer();
-        setFormSelect('3b'); loadFormSizes(); readSizes();
+        readSizes();
         doGenerate();
         OmniToast.show('Board loaded (legacy save)', 'success');
         return;
@@ -1620,7 +1537,7 @@
       OmniToast.show('Saved board could not be read', 'warn');
     }
     document.getElementById('saveBtn').addEventListener('click', saveBoardConfig);
-    document.getElementById('loadBtn').addEventListener('click', loadBoardConfig);
+    document.getElementById('loadBtn').addEventListener('click', function () { loadBoardConfig(); });
 
     /* ════════════════════════════════════════════════════════
        Init
@@ -1632,8 +1549,370 @@
       });
       readIncomer();
       readSizes();
-      readLayout();
       doGenerate();
+    });
+  </script>
+
+  <script>
+    'use strict';
+    /* ════════════════════════════════════════════════════════
+       Ratings data, heat/weight, side view, CSV, DXF, named saves, share link
+       (shares the globals of the main script above)
+       ════════════════════════════════════════════════════════ */
+    const SB_DATA_IDS = { project: 'dProject', dwg: 'dDwg', rev: 'dRev', ik: 'dIk', icw: 'dIcw', icwT: 'dIcwT', tk: 'dTk', icu: 'dIcu',
+      bus: 'dBus', rdf: 'dRdf', loc: 'dLoc', ip: 'dIP', ikr: 'dIK',
+      wl250: 'wl250', wl400: 'wl400', wl630: 'wl630', wl800: 'wl800', wlInc: 'wlInc', busCsa: 'dBusCsa', dT: 'dDT',
+      rFront: 'rFront', rLeft: 'rLeft', rRight: 'rRight', rDoorW: 'rDoorW', rDoorH: 'rDoorH', rExits: 'rExits' };
+    const SB_TEXT_KEYS = ['project', 'dwg', 'rev', 'loc', 'ip', 'ikr'];
+    function sbNum(id) {
+      const el = document.getElementById(id);
+      let v = parseFloat(el.value);
+      if (!isFinite(v)) v = 0;
+      const mn = el.min !== '' ? parseFloat(el.min) : -Infinity, mx = el.max !== '' ? parseFloat(el.max) : Infinity;
+      return Math.min(Math.max(v, mn), mx);
+    }
+    function sbReadData() {
+      const d = {};
+      Object.keys(SB_DATA_IDS).forEach(k => {
+        const el = document.getElementById(SB_DATA_IDS[k]);
+        d[k] = SB_TEXT_KEYS.indexOf(k) >= 0 ? el.value.trim() : (el.tagName === 'SELECT' ? parseFloat(el.value) : sbNum(SB_DATA_IDS[k]));
+      });
+      return d;
+    }
+    function sbWriteData(d) {
+      if (!d) return;
+      Object.keys(SB_DATA_IDS).forEach(k => { if (d[k] !== undefined && d[k] !== null) document.getElementById(SB_DATA_IDS[k]).value = d[k]; });
+    }
+    Object.keys(SB_DATA_IDS).forEach(k => {
+      const el = document.getElementById(SB_DATA_IDS[k]);
+      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', function () { render(); });
+    });
+
+    /* Out-of-range number inputs: show the clamp instead of silently ignoring it */
+    document.querySelectorAll('.sb-panel input[type="number"]').forEach(function (el) {
+      el.addEventListener('input', function () {
+        const v = parseFloat(el.value);
+        const bad = el.value !== '' && (!isFinite(v) || (el.min !== '' && v < parseFloat(el.min)) || (el.max !== '' && v > parseFloat(el.max)));
+        el.classList.toggle('sb-bad', bad);
+        el.title = bad ? 'Out of range: ' + el.min + ' to ' + el.max + ' (value clamped)' : '';
+      });
+    });
+
+    /* ── Typical (generic) data, user-overridable where shown ── */
+    const INC_LOSS_TYP = [[250, 40], [400, 65], [630, 100], [800, 120], [1000, 150], [1250, 190], [1600, 250], [2000, 330], [2500, 420], [3200, 600]];
+    const DEV_KG = { '250A': 3, '400A': 6, '630A': 9, '800A': 14 };
+    function incomerKg() { return incomerA <= 630 ? 9 : (incomerA <= 1600 ? 50 : 75); }
+    function incomerLossN(d) {
+      if (d.wlInc > 0) return d.wlInc;
+      for (let i = 0; i < INC_LOSS_TYP.length; i++) if (incomerA <= INC_LOSS_TYP[i][0]) return INC_LOSS_TYP[i][1];
+      return 600;
+    }
+    // AS/NZS 61439.2 Table 101 assumed loading factor for outgoing circuits
+    function rdfTable(n) { return n <= 1 ? 1 : n <= 3 ? 0.9 : n <= 5 ? 0.8 : n <= 9 ? 0.7 : 0.6; }
+    // AS/NZS 61439.1 Table 7: peak factor n for short-time current
+    function peakFactor(kA) { return kA <= 5 ? 1.5 : kA <= 10 ? 1.7 : kA <= 20 ? 2.0 : kA <= 50 ? 2.1 : 2.2; }
+
+    function sbAnalysis(totalW) {
+      const d = sbReadData();
+      let sum = 0, n = 0;
+      currentColumns.forEach(c => { if (c.kind === 'module') c.items.forEach(m => { if (RATINGS[m.type]) { sum += parseInt(m.type, 10); n++; } }); });
+      const rdf = d.rdf || 1;
+      const iLoad = Math.min(incomerA, sum * rdf);
+      const f = incomerA ? iLoad / incomerA : 0;
+      const csa = d.busCsa > 0 ? d.busCsa : Math.max(d.bus || incomerA, incomerA) / 1.6;
+      const rho = 2.2e-8;   // Cu at ~90 °C
+      const busW = 3 * iLoad * iLoad * rho * (totalW / 1000) / (csa * 1e-6);
+      const depth = boardDepth();
+      const cols = [];
+      let x = 0;
+      currentColumns.forEach((c, i) => {
+        const w = colWidth(c);
+        let loss = 0, devKg = 0;
+        if (c.kind === 'module') c.items.forEach(m => { if (RATINGS[m.type]) { loss += d['wl' + parseInt(m.type, 10)] * rdf * rdf; devKg += DEV_KG[m.type]; } });
+        else if (c.kind === 'incoming') { loss += incomerLossN(d) * f * f; devKg += incomerKg(); }
+        else if (c.kind === 'ct') devKg += 15;
+        loss += busW * w / (totalW || 1);
+        // 2 mm steel: front + rear + top + base + one side panel per section (+1 end side at the run end)
+        const area = (2 * w * TOTAL_H + 2 * w * depth + depth * TOTAL_H) / 1e6;
+        const steel = area * 0.002 * 7850;
+        const cu = 4 * csa * 1e-6 * (w / 1000) * 8960;   // 3 phases + full neutral
+        cols.push({ i: i + 1, kind: c.kind, w: w, loss: loss, kg: steel + devKg + cu });
+        x += w;
+      });
+      const endSide = (depth * TOTAL_H / 1e6) * 0.002 * 7850;
+      const totLoss = cols.reduce((s, c) => s + c.loss, 0);
+      const totKg = cols.reduce((s, c) => s + c.kg, 0) + endSide;
+      const air = totLoss / (1.2 * 1005 * d.dT) * 3600;   // m3/h
+      return { d: d, sum: sum, n: n, rdf: rdf, iLoad: iLoad, csa: csa, busW: busW, cols: cols, totLoss: totLoss, totKg: totKg, air: air };
+    }
+
+    const KIND_NAME = { module: 'Feeders', cable: 'Cable zone', incomer200: 'Mains cable', incoming: 'Incomer', ct: 'CT metering' };
+
+    function sbAfterRender(totalW) {
+      const A = sbAnalysis(totalW), d = A.d;
+      const out = [];
+      const add = (cls, head, sub) => out.push('<li class="' + cls + '">' + head + (sub ? '<small>' + sub + '</small>' : '') + '</li>');
+      // ── Fault ratings (AS/NZS 61439.1 cl. 5.3, 10.11) ──
+      if (d.ik > 0) {
+        add(d.icu >= d.ik ? 'ok' : 'fail', 'Incomer Icu ' + d.icu + ' kA vs prospective ' + d.ik + ' kA',
+          'Breaking capacity at least the prospective fault current at its terminals (AS/NZS 3000 cl. 2.5.4.5). Or back-up protection verified by the maker.');
+        if (d.tk > 0) {
+          const icwAt = d.icw * Math.sqrt(Math.min(1, d.icwT / d.tk));   // constant I²t; never above rated Icw for shorter times
+          add(icwAt >= d.ik ? 'ok' : 'fail', 'Busbar Icw ' + d.icw + ' kA/' + d.icwT + ' s = ' + icwAt.toFixed(1) + ' kA for ' + d.tk + ' s (need ' + d.ik + ')',
+            'Rated short-time withstand, AS/NZS 61439.1 cl. 5.3.4 and 10.11; converted at constant I&sup2;t. Rated peak Ipk &ge; ' + peakFactor(d.icw) + ' &times; Icw = ' + (peakFactor(d.icw) * d.icw).toFixed(0) + ' kA (Table 7).');
+        } else {
+          add('warn', 'Short-circuit withstand by current-limiting device', 'Use the conditional rating Icc of the assembly with the stated SCPD (AS/NZS 61439.1 cl. 5.3.5) instead of Icw.');
+        }
+      }
+      if (d.bus > 0) add(d.bus >= incomerA ? 'ok' : 'fail', 'Main busbar ' + d.bus + ' A vs ' + incomerA + ' A incomer', 'Rated current of the assembly InA (AS/NZS 61439.1 cl. 5.3.1).');
+      if (A.n) {
+        const t = rdfTable(A.n);
+        add(A.rdf < t ? 'warn' : 'ok', 'RDF ' + A.rdf + ' for ' + A.n + ' outgoing circuits (Table 101 default ' + t + ')',
+          'AS/NZS 61439.2 cl. 5.4 / Table 101. Loaded at ' + Math.round(A.iLoad) + ' A (sum of frames &times; RDF, capped at incomer).' +
+          (A.rdf < t ? ' Below the default: the specifier must confirm the load pattern.' : ''));
+      }
+      const ipm = /^IP\s*([0-6X])([0-9X])/i.exec(d.ip || '');
+      if (!ipm) add('warn', 'IP rating not given as IPxy', 'AS 60529. Mark the IP rating on the board (AS/NZS 3000 App. K8.1).');
+      else {
+        const d1 = ipm[1].toUpperCase() === 'X' ? 0 : +ipm[1], d2 = ipm[2].toUpperCase() === 'X' ? 0 : +ipm[2];
+        if (d1 < 2) add('fail', d.ip + ': below IP2X', 'Enclosed assemblies need at least IP2X / IPXXB (AS/NZS 61439.1 cl. 8.2.2).');
+        else if (d.loc === 'out' && d2 < 3) add('fail', d.ip + ' outdoors: second numeral below 3', 'Outdoor assemblies without further protection need at least IPX3 (AS/NZS 61439.1 cl. 8.2.2); IP54/IP56 is the usual spec.');
+        else add('ok', d.ip + ' ' + (d.ikr || '') + ' (' + (d.loc === 'out' ? 'outdoor' : 'indoor') + ')', 'AS 60529 / IEC 62262 (IK). Outdoor boards usually IK10.');
+      }
+      // ── Heat ──
+      add('', 'Heat loss about ' + Math.round(A.totLoss) + ' W &middot; weight about ' + Math.round(A.totKg) + ' kg',
+        'Typical values (see Heat &amp; weight). Ventilation about ' + Math.round(A.air) + ' m&sup3;/h at &Delta;T ' + d.dT + ' K. Verify temperature rise to AS/NZS 61439.1 cl. 10.10. Floor loading about ' + Math.round(A.totKg / (totalW / 1000 * boardDepth() / 1000)) + ' kg/m&sup2;.');
+      // ── Switchroom (AS/NZS 3000 cl. 2.10.2.2) ──
+      const cl = sbClearance(totalW);
+      add(d.rFront >= cl.req ? 'ok' : 'fail', 'Front clearance ' + d.rFront + ' mm (need ' + cl.req + ')',
+        '<a href="as3000viewer.html#cl-2.10.2.2" target="_blank">cl. 2.10.2.2</a>(i) 1.0 m from the closed board; (ii) 0.6 m beyond the widest open door (' + cl.door + ' mm)' + (cl.rack ? ' and the racked-out ACB (' + cl.rack + ' mm)' : '') + '.');
+      ['rLeft', 'rRight'].forEach(k => {
+        const v = d[k];
+        if (v > 0 && v < 600) add('warn', (k === 'rLeft' ? 'Left' : 'Right') + ' side gap ' + v + ' mm', 'If persons pass here, provide 0.6 m (cl. 2.10.2.2(b)); otherwise close it off.');
+      });
+      const twoExits = incomerA >= 800 || totalW > 3000;
+      if (twoExits) add(d.rExits >= 2 || d.rFront >= 3000 ? 'ok' : 'fail', d.rExits + ' exit path' + (d.rExits > 1 ? 's' : '') + ' provided',
+        'cl. 2.10.2.2(iii): two exit paths for &ge; 800 A or &gt; 3 m long, unless 3 m is clear in front.');
+      add(d.rDoorW >= 900 && d.rDoorH >= 2200 ? (boardDepth() > d.rDoorW || TOTAL_H > d.rDoorH ? 'warn' : 'ok') : 'fail', 'Room door ' + d.rDoorW + ' &times; ' + d.rDoorH + ' mm',
+        'cl. 2.10.2.2(iv): at least 0.9 m &times; 2.2 m, opening in the direction of egress.' +
+        (boardDepth() > d.rDoorW || TOTAL_H > d.rDoorH ? ' The ' + boardDepth() + ' deep, ' + TOTAL_H + ' high sections will not pass through this door: plan delivery.' : ''));
+      document.getElementById('sbChecks').insertAdjacentHTML('beforeend', out.join(''));
+
+      // heat/weight panel
+      document.getElementById('heatOut').innerHTML =
+        '<table style="width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums">' +
+        '<tr><th style="text-align:left">#</th><th style="text-align:left">Section</th><th style="text-align:right">W</th><th style="text-align:right">kg</th></tr>' +
+        A.cols.map(c => '<tr><td>' + c.i + '</td><td>' + KIND_NAME[c.kind] + '</td><td style="text-align:right">' + Math.round(c.loss) + '</td><td style="text-align:right">' + Math.round(c.kg) + '</td></tr>').join('') +
+        '<tr style="font-weight:700;border-top:1px solid var(--border-input)"><td></td><td>Total</td><td style="text-align:right">' + Math.round(A.totLoss) + '</td><td style="text-align:right">' + Math.round(A.totKg) + '</td></tr></table>' +
+        'Busbar ' + Math.round(A.csa) + ' mm&sup2;/ph, ' + Math.round(A.busW) + ' W at ' + Math.round(A.iLoad) + ' A. Air ' + Math.round(A.air) + ' m&sup3;/h.';
+      drawSide(totalW, cl, d);
+    }
+
+    function sbClearance(totalW) {
+      let door = 0;
+      currentColumns.forEach(c => { if (c.kind !== 'cable' && c.kind !== 'incomer200') door = Math.max(door, colWidth(c)); });
+      const rack = incomerSpec().device === 'ACB' ? 450 : 0;   // typical ACB withdrawal travel
+      return { door: door, rack: rack, req: Math.max(1000, door + 600, rack ? rack + 600 : 0) };
+    }
+
+    /* ── Side elevation + plan ── */
+    function drawSide(totalW, cl, d) {
+      const side = document.getElementById('sbSide');
+      const D = boardDepth(), H = TOTAL_H;
+      const front = Math.max(d.rFront, cl.req);
+      const gap = 900, pad = 300;
+      const planX = D + gap + Math.max(d.rLeft, 0);
+      const W = planX + totalW + Math.max(d.rRight, 0) + pad;
+      const planH = D + front;
+      const Hv = Math.max(H, planH) + 2 * pad;
+      const p = [];
+      const r = (x, y, w, h, cls) => p.push('<rect class="' + cls + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"/>');
+      const t = (x, y, s, fs, cls) => p.push('<text class="' + (cls || 'lbl') + '" x="' + x + '" y="' + y + '" font-size="' + 1.8 * (fs || 60) + '">' + s + '</text>');
+      // side elevation (front of board on the right)
+      r(0, 0, D, H - PLINTH_H, 'o'); r(0, H - PLINTH_H, D, PLINTH_H, 'pl');
+      p.push('<line class="s" x1="0" y1="' + BUSBAR_H + '" x2="' + D + '" y2="' + BUSBAR_H + '"/>');
+      t(D / 2, BUSBAR_H / 2, 'BUSBAR', 48);
+      t(D / 2, H / 2, 'SIDE', 70); t(D / 2, H / 2 + 90, 'ELEVATION', 50);
+      t(D / 2, H + 110, D + ' D', 60, 'dim'); t(-110, H / 2, H + ' H', 60, 'dim v');
+      t(D + 60, 100, 'FRONT', 40, 'lbl v');
+      // plan: board, open doors, clearance zone
+      const py = 0;
+      r(planX - Math.max(d.rLeft, 0), py + D, Math.max(d.rLeft, 0) + totalW + Math.max(d.rRight, 0), d.rFront, 'zone');
+      r(planX, py, totalW, D, 'o');
+      let x = planX;
+      currentColumns.forEach(c => {
+        const w = colWidth(c);
+        p.push('<line class="s" x1="' + x + '" y1="' + py + '" x2="' + x + '" y2="' + (py + D) + '"/>');
+        if (c.kind !== 'cable' && c.kind !== 'incomer200') {
+          p.push('<path class="door" d="M' + x + ' ' + (py + D) + ' L' + x + ' ' + (py + D + w) + ' A' + w + ' ' + w + ' 0 0 0 ' + (x + w) + ' ' + (py + D) + '"/>');
+        }
+        x += w;
+      });
+      p.push('<line class="req" x1="' + (planX - 100) + '" y1="' + (py + D + cl.req) + '" x2="' + (planX + totalW + 100) + '" y2="' + (py + D + cl.req) + '"/>');
+      t(planX + totalW / 2, py + D / 2, 'PLAN', 70);
+      t(planX + totalW / 2, py + D + cl.req + 110, 'REQUIRED ' + cl.req + ' (AS/NZS 3000 CL 2.10.2.2)', 44, 'req-t');
+      t(planX + totalW / 2, py + D + Math.min(d.rFront, cl.req) / 2, 'CLEAR SPACE ' + d.rFront, 48, d.rFront >= cl.req ? 'dim' : 'bad');
+      t(planX + totalW / 2, py - 70, totalW + ' W', 60, 'dim');
+      side.setAttribute('viewBox', (-pad - 200) + ' ' + (-pad) + ' ' + (W + 2 * pad) + ' ' + Hv);
+      side.setAttribute('width', Math.round((W + 2 * pad) * 0.12));
+      side.innerHTML = p.join('');
+    }
+
+    /* ── Named saves + share link ── */
+    function sbSaves() { try { return JSON.parse(localStorage.getItem('switchboardSaves') || '{}') || {}; } catch (e) { return {}; } }
+    function sbFillSaves(sel) {
+      const all = sbSaves();
+      const s = document.getElementById('saveSel');
+      const names = Object.keys(all).sort((a, b) => all[b].t - all[a].t);
+      s.innerHTML = names.length ? names.map(n => '<option' + (n === sel ? ' selected' : '') + '>' + esc(n) + '</option>').join('') : '<option value="">(last save)</option>';
+    }
+    document.getElementById('delSaveBtn').addEventListener('click', function () {
+      const n = document.getElementById('saveSel').value;
+      const all = sbSaves();
+      if (!n || !all[n]) return;
+      if (!window.confirm('Delete saved board "' + n + '"?')) return;
+      delete all[n];
+      try { localStorage.setItem('switchboardSaves', JSON.stringify(all)); } catch (e) {}
+      sbFillSaves();
+    });
+    function b64e(str) { return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+    function b64d(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return decodeURIComponent(escape(atob(s))); }
+    document.getElementById('linkBtn').addEventListener('click', function () {
+      const url = location.href.split('#')[0] + '#cfg=' + b64e(JSON.stringify(buildCfg()));
+      history.replaceState(null, '', url);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => OmniToast.show('Link copied (' + url.length + ' chars)', 'success'), () => window.prompt('Copy this link:', url));
+      } else window.prompt('Copy this link:', url);
+    });
+
+    /* ── CSV ── */
+    function parseCsv(text) {
+      const rows = []; let row = [], f = '', q = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (q) { if (ch === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+        else if (ch === '"') q = true;
+        else if (ch === ',') { row.push(f); f = ''; }
+        else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+        else f += ch;
+      }
+      if (f !== '' || row.length) { row.push(f); rows.push(row); }
+      return rows.filter(r => r.some(c => c.trim() !== ''));
+    }
+    const csvCell = v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    function importFeeders(text) {
+      const rows = parseCsv(text);
+      if (rows.length && /rating|section|name/i.test(rows[0].join(','))) {
+        var hdr = rows.shift().map(h => h.trim().toLowerCase());
+      }
+      const idx = k => hdr ? hdr.findIndex(h => h.indexOf(k) === 0) : -1;
+      const iSec = hdr ? idx('section') : 0, iRat = hdr ? idx('rating') : 1, iName = hdr ? (idx('name') >= 0 ? idx('name') : idx('feeder')) : 2, iCab = hdr ? idx('cable') : 3;
+      const LIM = { '800A': 20, '630A': 20, '400A': 30, '250A': 40 };
+      const cnt = { main: {}, fire: {} }, mods = { main: [], fire: [] };
+      let skipped = 0;
+      rows.forEach(r => {
+        const a = parseFloat(String(r[iRat] || '').replace(/[^0-9.]/g, ''));
+        const frame = [250, 400, 630, 800].find(f => a > 0 && a <= f);
+        const sec = /fire|safety|\bss\b/i.test(iSec >= 0 ? r[iSec] || '' : '') ? 'fire' : 'main';
+        if (!frame) { skipped++; return; }
+        const type = frame + 'A';
+        cnt[sec][type] = (cnt[sec][type] || 0) + 1;
+        if (cnt[sec][type] > LIM[type]) { skipped++; return; }
+        const m = newModule(type);
+        m.feeder = String(iName >= 0 ? r[iName] || '' : '').trim().slice(0, 32);
+        m.cable = String(iCab >= 0 ? r[iCab] || '' : '').trim().slice(0, 40);
+        mods[sec].push(m);
+      });
+      if (!mods.main.length && !mods.fire.length) { OmniToast.show('No feeders found in CSV', 'warn'); return; }
+      const setC = (pfx, list) => RATING_ORDER.forEach(t => { document.getElementById(pfx + t.replace('A', '')).value = list.filter(m => m.type === t).length; });
+      setC('modules', mods.main); setC('fireModules', mods.fire);
+      const fire = mods.fire.length > 0;
+      document.getElementById('fireServicesChk').checked = fire;
+      document.getElementById('fireGrid').classList.toggle('hidden', !fire);
+      currentColumns = buildColumns(mods.fire, mods.main, fire, document.getElementById('ctMeterChk').checked);
+      render();
+      OmniToast.show('Imported ' + (mods.main.length + mods.fire.length) + ' feeders' + (skipped ? ', ' + skipped + ' skipped (over 800 A, no rating, or too many)' : ''), skipped ? 'warn' : 'success');
+    }
+    document.getElementById('csvImpBtn').addEventListener('click', () => document.getElementById('csvFile').click());
+    document.getElementById('csvFile').addEventListener('change', function (e) {
+      const f = e.target.files[0]; if (!f) return;
+      f.text().then(importFeeders); e.target.value = '';
+    });
+    function download(name, text, type) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: type }));
+      a.download = name; document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    }
+    function boardSlug() { return (document.getElementById('boardName').value || 'switchboard').replace(/[^A-Za-z0-9_-]+/g, '_'); }
+    function exportSchedule() {
+      const d = sbReadData();
+      const lines = [['board', 'section', 'cubicle', 'tier_from_top', 'rating', 'name', 'cable', 'height_mm', 'typ_loss_W'].join(',')];
+      let cub = 0;
+      currentColumns.forEach(c => {
+        if (c.kind !== 'module') return;
+        cub++;
+        let tier = 0;
+        c.items.forEach(m => {
+          tier++;
+          if (!RATINGS[m.type]) return;
+          lines.push([document.getElementById('boardName').value, c.fire ? 'safety' : 'main', cub, tier, m.type, m.feeder || '', m.cable || '', m.h,
+            Math.round(d['wl' + parseInt(m.type, 10)] * d.rdf * d.rdf)].map(csvCell).join(','));
+        });
+      });
+      download(boardSlug() + '-schedule.csv', lines.join('\r\n') + '\r\n', 'text/csv');
+    }
+    document.getElementById('csvExpBtn').addEventListener('click', exportSchedule);
+
+    /* ── DXF (R12 ASCII, mm, Y up) ── */
+    function exportDxf() {
+      const e = [];
+      const Y = y => TOTAL_H - y;
+      const line = (x1, y1, x2, y2, layer) => e.push('0', 'LINE', '8', layer, '10', x1, '20', Y(y1), '30', 0, '11', x2, '21', Y(y2), '31', 0);
+      const rect = (x, y, w, h, layer) => { line(x, y, x + w, y, layer); line(x + w, y, x + w, y + h, layer); line(x + w, y + h, x, y + h, layer); line(x, y + h, x, y, layer); };
+      const text = (x, y, h, s, layer) => e.push('0', 'TEXT', '8', layer, '10', x, '20', Y(y), '30', 0, '40', h, '1', String(s).replace(/[\r\n]/g, ' '), '72', 1, '11', x, '21', Y(y), '31', 0);
+      let totalW = 0; currentColumns.forEach(c => totalW += colWidth(c));
+      rect(0, 0, totalW, TOTAL_H, 'OUTLINE');
+      rect(0, COL_H, totalW, PLINTH_H, 'OUTLINE');
+      line(0, BUSBAR_H, totalW, BUSBAR_H, 'BUSBAR');
+      let x = 0;
+      currentColumns.forEach(c => {
+        const w = colWidth(c), cx = x + w / 2;
+        if (x > 0) line(x, 0, x, COL_H, 'OUTLINE');
+        if (c.kind === 'module') {
+          let y = BUSBAR_H;
+          c.items.forEach(m => {
+            rect(x, y, w, m.h, RATINGS[m.type] ? 'MODULES' : 'SPARE');
+            text(cx, y + m.h / 2, 50, RATINGS[m.type] ? m.type + (m.feeder ? ' ' + m.feeder : '') : 'SPARE', 'TEXT');
+            y += m.h;
+          });
+        } else {
+          text(cx, BUSBAR_H + USABLE_H / 2, 60, ({ cable: 'CABLE ZONE', incomer200: 'MAINS CABLE ZONE', incoming: 'INCOMER ' + incomerA + ' A', ct: 'CT METERING' })[c.kind] || '', 'TEXT');
+        }
+        x += w;
+      });
+      const D = sbReadData();
+      const tb = [ (document.getElementById('boardName').value || '').toUpperCase() + ' - FRONT ELEVATION',
+        (D.project || '') + '  DWG ' + (D.dwg || '-') + '  REV ' + (D.rev || '-'),
+        totalW + ' x ' + TOTAL_H + ' x ' + boardDepth() + ' mm  ' + incomerA + ' A  Ik ' + D.ik + ' kA  Icw ' + D.icw + ' kA/' + D.icwT + ' s  ' + D.ip + ' ' + D.ikr + '  RDF ' + D.rdf ];
+      rect(totalW - 1600, TOTAL_H + 200, 1600, 420, 'TITLE');
+      tb.forEach((s, i) => text(totalW - 800, TOTAL_H + 300 + i * 120, i ? 50 : 70, s, 'TITLE'));
+      const out = ['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', 4, '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES'].concat(e, ['0', 'ENDSEC', '0', 'EOF']);
+      download(boardSlug() + '-front.dxf', out.join('\r\n') + '\r\n', 'application/dxf');
+    }
+    document.getElementById('dxfBtn').addEventListener('click', exportDxf);
+    document.getElementById('pdfBtn').addEventListener('click', function () {
+      OmniToast.show('Choose "Save as PDF" as the printer', 'info');
+      applyPrintLayout();
+      setTimeout(() => window.print(), 50);
+    });
+
+    window.addEventListener('DOMContentLoaded', function () {
+      sbFillSaves();
+      const m = /#cfg=([A-Za-z0-9_-]+)/.exec(location.hash);
+      if (m) {
+        try { loadBoardConfig(JSON.parse(b64d(m[1]))); } catch (err) { OmniToast.show('Shared link could not be read', 'warn'); }
+      }
     });
   </script>
 

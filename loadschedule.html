@@ -18,6 +18,13 @@
         .summary-item { background: var(--bg-info); border: 1px solid var(--accent); padding: 12px; text-align: center; }
         .summary-item .value { font-size: 1.5em; font-weight: bold; color: var(--accent); }
         .summary-item .label { font-size: 0.85em; color: var(--text-secondary); }
+        .phase-balance { margin-top: 16px; border: 1px solid var(--accent); padding: 12px; background: var(--bg-info); }
+        .phase-balance table { border-collapse: collapse; font-size: 0.9em; margin-top: 8px; }
+        .phase-balance th, .phase-balance td { border: 1px solid var(--border-light); padding: 4px 10px; text-align: center; }
+        .phase-balance th { background: var(--accent); color: white; }
+        .imb-badge { display: inline-block; padding: 2px 8px; font-weight: bold; font-size: 0.85em; color: white; background: #2e7d32; }
+        .imb-badge.warn { background: #c62828; }
+        .schedule-table td.pfcell input { width: 50px; }
         @media (max-width: 768px) { .summary-grid { grid-template-columns: 1fr 1fr; } }
         @media print { .top-tabs, .calc-button, .btn-row { display: none !important; } .schedule-table input, .schedule-table select { border: none !important; background: transparent !important; } }
   </style>
@@ -26,7 +33,7 @@
   <div class="top-tabs"></div>
   <div class="main-content">
     <h1>Load Schedule Builder</h1>
-    <p>Build an electrical load schedule with automatic demand calculation per AS/NZS 3000 diversity principles. Running totals update automatically.</p>
+    <p>Build an electrical load schedule with demand calculation using either manual per-circuit diversity or a simplified AS/NZS 3000 Appendix C load-group method, power factor (kW/kVAR), phase balance, essential subtotals and main switch spare capacity. Running totals update automatically.</p>
 
     <div class="calc-section">
       <h2>Board Details</h2>
@@ -37,10 +44,25 @@
         </div>
         <div class="input-group">
           <label>Supply Voltage (V)</label>
-          <select id="supplyVoltage">
+          <select id="supplyVoltage" onchange="recalcAll()">
             <option value="230">230V Single Phase</option>
             <option value="400" selected>400V Three Phase</option>
           </select>
+        </div>
+        <div class="input-group">
+          <label>Demand Method</label>
+          <select id="demandMethod" onchange="recalcAll()">
+            <option value="manual" selected>Manual % diversity per circuit</option>
+            <option value="appc">Appendix C load groups (simplified)</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label>Main Switch / Supply Rating (A)</label>
+          <input type="number" id="mainRating" value="250" min="0" onchange="recalcAll()" />
+        </div>
+        <div class="input-group">
+          <label>Future Spare Allowance (%)</label>
+          <input type="number" id="spareAllow" value="25" min="0" step="5" onchange="recalcAll()" />
         </div>
       </div>
     </div>
@@ -50,7 +72,13 @@
       <button class="calc-button sm" onclick="addMultipleRows(5)">+ Add 5 Rows</button>
       <button class="calc-button sm red" onclick="deleteLastRow()">- Delete Last</button>
       <button class="calc-button sm" onclick="recalcAll()">Recalculate All</button>
+      <button class="calc-button sm" onclick="autoBalance()" title="Assign single-phase loads, largest first, to the least loaded phase">Auto-balance Phases</button>
       <button class="btn-export" onclick="exportCSV()">Export CSV</button>
+      <button class="calc-button sm" onclick="saveLocal()">Save (browser)</button>
+      <button class="calc-button sm" onclick="loadLocal()">Load (browser)</button>
+      <button class="calc-button sm" onclick="exportJSON()">Save JSON File</button>
+      <button class="calc-button sm" onclick="document.getElementById('importFile').click()">Import JSON/CSV</button>
+      <input type="file" id="importFile" accept=".json,.csv,application/json,text/csv" style="display:none" onchange="importFile(this)" />
       <button class="calc-button sm" onclick="window.print()">Print</button>
       <button class="calc-button sm red" onclick="clearAll()">Clear All</button>
     </div>
@@ -69,6 +97,9 @@
             <th>Diversity (%)</th>
             <th>Demand (VA)</th>
             <th>Current (A)</th>
+            <th>PF</th>
+            <th>kW</th>
+            <th>kVAR</th>
             <th>Category</th>
             <th>Essential</th>
           </tr>
@@ -81,10 +112,31 @@
             <td>&mdash;</td>
             <td id="totalDemand">0</td>
             <td id="totalCurrent">0</td>
+            <td id="totalPF">&mdash;</td>
+            <td id="totalKW">0</td>
+            <td id="totalKVAR">0</td>
             <td colspan="2"></td>
           </tr>
         </tfoot>
       </table>
+    </div>
+
+    <div class="phase-balance" id="phaseBalance">
+      <strong>Phase Allocation &amp; Imbalance</strong>
+      <span class="imb-badge" id="imbBadge">OK</span>
+      <label style="margin-left:12px;font-size:0.9em;">Warning threshold (%):
+        <input type="number" id="imbThreshold" value="10" min="0" step="1" style="width:60px;" onchange="recalcAll()" /></label>
+      <table>
+        <thead><tr><th>L1 (A)</th><th>L2 (A)</th><th>L3 (A)</th><th>Average (A)</th><th>Imbalance</th></tr></thead>
+        <tbody><tr><td id="phL1">0.0</td><td id="phL2">0.0</td><td id="phL3">0.0</td><td id="phAvg">0.0</td><td id="phImb">0.0%</td></tr></tbody>
+      </table>
+      <div style="font-size:0.8em;color:var(--text-secondary);margin-top:6px;">Imbalance = (max &minus; avg) / avg. 1P loads at 230 V on their assigned phase; 3P loads add their line current to every phase.</div>
+    </div>
+
+    <div class="phase-balance" id="appcBox" style="display:none;">
+      <strong>Appendix C Load-Group Factors (simplified, editable)</strong>
+      <div style="font-size:0.8em;color:var(--text-secondary);margin:4px 0;">In this mode the per-circuit Diversity column is ignored. Each category's connected load is multiplied by the group factor below; for motor groups (HVAC, Mechanical, Lifts) the largest single item is taken at 100% and the remainder at the group factor (largest-motor approach, cf. AS/NZS 3000 <a href="as3000viewer.html#cl-C1" target="_blank">Appendix C</a>, Tables C1/C2). Factors are typical generic values only &mdash; the actual Table C1/C2 allowances depend on installation type and are not reproduced here; override them to match the Standard.</div>
+      <div style="overflow-x:auto;"><table id="appcTable"><thead><tr><th>Group</th><th>Factor (%)</th><th>Connected (kVA)</th><th>Demand (kVA)</th><th>Basis</th></tr></thead><tbody></tbody></table></div>
     </div>
 
     <div class="summary-grid" id="summaryGrid">
@@ -92,6 +144,25 @@
       <div class="summary-item"><div class="value" id="sumDemand">0</div><div class="label">Total Demand (kVA)</div></div>
       <div class="summary-item"><div class="value" id="sumCurrent">0</div><div class="label">Total Current (A)</div></div>
       <div class="summary-item"><div class="value" id="sumDiversity">0%</div><div class="label">Overall Diversity</div></div>
+      <div class="summary-item"><div class="value" id="sumKW">0</div><div class="label">Demand (kW)</div></div>
+      <div class="summary-item"><div class="value" id="sumKVAR">0</div><div class="label">Demand (kVAR)</div></div>
+      <div class="summary-item"><div class="value" id="sumPF">&mdash;</div><div class="label">Overall PF</div></div>
+      <div class="summary-item"><div class="value" id="sumPFC">0</div><div class="label">kVAR to correct to target PF</div></div>
+    </div>
+    <div style="font-size:0.85em;margin-top:6px;">PFC target PF: <input type="number" id="pfTarget" value="0.95" min="0.8" max="1" step="0.01" style="width:70px;" onchange="recalcAll()" />
+      <span style="color:var(--text-secondary);">Q<sub>c</sub> = P(tan&phi;<sub>1</sub> &minus; tan&phi;<sub>2</sub>). PF values default by category (typical generic values) &mdash; override with nameplate data. Check your DNSP's minimum PF requirement.</span></div>
+
+    <div class="phase-balance" id="spareBox">
+      <strong>Spare Capacity &amp; Main Switch Check</strong> <span class="imb-badge" id="spareBadge">OK</span>
+      <div style="overflow-x:auto;"><table><thead><tr><th>Design current (A)</th><th>Rating (A)</th><th>Utilisation</th><th>Spare (A)</th><th>Spare (kVA)</th><th>Recommended main (A)</th></tr></thead>
+        <tbody><tr><td id="spDesign">0</td><td id="spRating">0</td><td id="spUtil">0%</td><td id="spA">0</td><td id="spKVA">0</td><td id="spRec">-</td></tr></tbody></table></div>
+      <div style="font-size:0.8em;color:var(--text-secondary);margin-top:6px;">Design current = highest phase current (3P supply) or total current (1P supply). Recommended main = next standard rating &ge; design current &times; (1 + spare allowance). Coordinate with cable current rating (AS/NZS 3008.1.1) and the DNSP supply capacity.</div>
+    </div>
+
+    <div class="phase-balance" id="subtotalBox">
+      <strong>Subtotals by Category and Essential Supply</strong>
+      <div style="overflow-x:auto;"><table id="subTable"><thead><tr><th>Group</th><th>Connected (kVA)</th><th>Demand (kVA)</th><th>kW</th><th>kVAR</th><th>Current (A)</th></tr></thead><tbody></tbody></table></div>
+      <div style="font-size:0.8em;color:var(--text-secondary);margin-top:6px;">Current per subtotal is on the selected supply (balanced). Essential demand is a starting point for generator/ATS sizing; add motor starting and step-load checks separately.</div>
     </div>
 
     <div class="info-box" style="margin-top:24px;">
@@ -111,33 +182,55 @@
   </div>
   <script>
     let rowCount = 0;
-    const phaseOptions = ['1P', '3P'];
+    const phaseOptions = ['L1', 'L2', 'L3', '3P'];
     const categoryOptions = ['Lighting', 'GPO', 'Small Power', 'HVAC', 'Mechanical', 'Lifts', 'Fire Systems', 'IT / Comms', 'EV Charging', 'Spare', 'Other'];
+    // Typical generic power factors by category (user can override per row)
+    const defaultPF = { 'Lighting': 0.95, 'GPO': 0.9, 'Small Power': 0.9, 'HVAC': 0.85, 'Mechanical': 0.85, 'Lifts': 0.8, 'Fire Systems': 0.9, 'IT / Comms': 0.95, 'EV Charging': 0.99, 'Spare': 0.9, 'Other': 0.9 };
+    // Simplified Appendix C group factors (typical generic values, editable) — not reproductions of Table C1/C2
+    const motorGroups = ['HVAC', 'Mechanical', 'Lifts'];
+    const appcFactors = { 'Lighting': 100, 'GPO': 50, 'Small Power': 50, 'HVAC': 75, 'Mechanical': 75, 'Lifts': 75, 'Fire Systems': 100, 'IT / Comms': 100, 'EV Charging': 100, 'Spare': 100, 'Other': 100 };
+    const appcBasis = { 'Lighting': 'Full connected load (C2 lighting)', 'GPO': 'Socket-outlet allowance (C2)', 'Small Power': 'Socket-outlet / appliance allowance', 'HVAC': 'Largest 100% + rest at factor', 'Mechanical': 'Largest 100% + rest at factor', 'Lifts': 'Largest 100% + rest at factor', 'Fire Systems': 'Full load (safety service)', 'IT / Comms': 'Full load (continuous)', 'EV Charging': 'Full load unless managed (EVSE load mgmt)', 'Spare': 'Full allowance', 'Other': 'Full load unless assessed' };
+    const stdBreakers = [16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 320, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3200, 4000];
+    const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
-    function addRow(data) {
+    // input order per row: 0 id, 1 desc, 2 phase, 3 va, 4 qty, 5 div, 6 pf, 7 category, 8 essential
+    function addRow(data, noRecalc) {
       rowCount++;
       const d = data || {};
       const tr = document.createElement('tr');
-      const phSel = phaseOptions.map(o => `<option${o===(d.phase||'3P')?' selected':''}>${o}</option>`).join('');
-      const catSel = categoryOptions.map(o => `<option${o===(d.category||'Lighting')?' selected':''}>${o}</option>`).join('');
+      const ph = d.phase === '1P' ? 'L1' : (phaseOptions.includes(d.phase) ? d.phase : '3P'); // legacy '1P' maps to L1
+      const cat = categoryOptions.includes(d.category) ? d.category : 'Lighting';
+      const phSel = phaseOptions.map(o => `<option${o===ph?' selected':''}>${o}</option>`).join('');
+      const catSel = categoryOptions.map(o => `<option${o===cat?' selected':''}>${o}</option>`).join('');
+      const pf = d.pf != null && d.pf !== '' ? d.pf : defaultPF[cat];
       tr.innerHTML = `
         <td style="text-align:center;font-weight:bold;color:var(--text-secondary);">${rowCount}</td>
-        <td><input type="text" value="${d.id || ''}" placeholder="C${rowCount}" onchange="recalcAll()" /></td>
-        <td><input type="text" value="${d.desc || ''}" placeholder="Description" /></td>
+        <td><input type="text" value="${esc(d.id)}" placeholder="C${rowCount}" onchange="recalcAll()" /></td>
+        <td><input type="text" value="${esc(d.desc)}" placeholder="Description" /></td>
         <td><select onchange="recalcAll()">${phSel}</select></td>
-        <td><input type="number" value="${d.va || ''}" placeholder="0" onchange="recalcAll()" /></td>
-        <td><input type="number" value="${d.qty || 1}" min="1" style="width:40px;" onchange="recalcAll()" /></td>
+        <td><input type="number" value="${esc(d.va)}" placeholder="0" min="0" onchange="recalcAll()" /></td>
+        <td><input type="number" value="${esc(d.qty != null ? d.qty : 1)}" min="0" style="width:40px;" onchange="recalcAll()" /></td>
         <td class="calc-cell">0</td>
-        <td><input type="number" value="${d.div || 100}" min="0" max="100" style="width:50px;" onchange="recalcAll()" /> </td>
+        <td><input type="number" value="${esc(d.div != null ? d.div : 100)}" min="0" max="100" style="width:50px;" onchange="recalcAll()" /> </td>
         <td class="calc-cell">0</td>
         <td class="calc-cell">0</td>
-        <td><select>${catSel}</select></td>
-        <td style="text-align:center;"><input type="checkbox" ${d.essential ? 'checked' : ''} /></td>`;
+        <td class="pfcell"><input type="number" value="${esc(pf)}" min="0.1" max="1" step="0.01" onchange="recalcAll()" /></td>
+        <td class="calc-cell">0</td>
+        <td class="calc-cell">0</td>
+        <td><select onchange="catChanged(this)">${catSel}</select></td>
+        <td style="text-align:center;"><input type="checkbox" ${d.essential ? 'checked' : ''} onchange="recalcAll()" /></td>`;
       document.getElementById('scheduleBody').appendChild(tr);
+      if (!noRecalc) recalcAll();
+    }
+
+    function catChanged(sel) {
+      // apply typical PF for the new category (user can still override)
+      const pfIn = sel.closest('tr').querySelectorAll('input, select')[6];
+      pfIn.value = defaultPF[sel.value];
       recalcAll();
     }
 
-    function addMultipleRows(n) { for (let i = 0; i < n; i++) addRow(); }
+    function addMultipleRows(n) { for (let i = 0; i < n; i++) addRow(null, true); recalcAll(); }
 
     function deleteLastRow() {
       const body = document.getElementById('scheduleBody');
@@ -152,84 +245,312 @@
       }
     }
 
+    function readRow(row) {
+      const inputs = row.querySelectorAll('input, select');
+      const qtyRaw = parseFloat(inputs[4].value);
+      const divRaw = parseFloat(inputs[5].value);
+      const pfRaw = parseFloat(inputs[6].value);
+      return {
+        row, inputs,
+        id: inputs[0].value, desc: inputs[1].value, phase: inputs[2].value,
+        va: Math.max(0, parseFloat(inputs[3].value) || 0),
+        qty: isNaN(qtyRaw) ? 1 : Math.max(0, qtyRaw),
+        div: isNaN(divRaw) ? 100 : Math.min(100, Math.max(0, divRaw)),
+        pf: isNaN(pfRaw) ? 1 : Math.min(1, Math.max(0.1, pfRaw)),
+        category: inputs[7].value, essential: inputs[8].checked
+      };
+    }
+
+    function renderAppcTable() {
+      const tb = document.querySelector('#appcTable tbody');
+      if (tb.children.length) return;
+      tb.innerHTML = categoryOptions.map(c => `<tr><td style="text-align:left;">${c}</td><td><input type="number" data-cat="${c}" value="${appcFactors[c]}" min="0" max="100" style="width:60px;" onchange="appcFactors[this.dataset.cat]=Math.min(100,Math.max(0,parseFloat(this.value)||0));recalcAll()" /></td><td data-k="c">0</td><td data-k="d">0</td><td style="text-align:left;font-size:0.85em;">${appcBasis[c]}</td></tr>`).join('');
+    }
+
     function recalcAll() {
-      const rows = document.querySelectorAll('#scheduleBody tr');
+      const rows = Array.from(document.querySelectorAll('#scheduleBody tr')).map(readRow);
       const voltage = parseFloat(document.getElementById('supplyVoltage').value);
-      let totalVA = 0, totalDemand = 0, totalCurrent = 0;
+      const method = document.getElementById('demandMethod').value;
+      const appc = method === 'appc';
+      document.getElementById('appcBox').style.display = appc ? '' : 'none';
+      if (appc) renderAppcTable();
+      let totalVA = 0, totalDemand = 0, totalKW = 0, totalKVAR = 0;
+      const phaseI = { L1: 0, L2: 0, L3: 0 };
+      const groups = {};
+      const ensure = k => groups[k] || (groups[k] = { c: 0, d: 0, p: 0, q: 0 });
 
-      rows.forEach(row => {
-        const inputs = row.querySelectorAll('input, select');
-        const phase = inputs[2].value; // phase select
-        const vaPerUnit = parseFloat(inputs[3].value) || 0;
-        const qty = parseFloat(inputs[4].value) || 1;
-        const diversity = parseFloat(inputs[6].value) || 100;
-
-        const connectedVA = vaPerUnit * qty;
-        const demandVA = connectedVA * (diversity / 100);
-        let current;
-        if (phase === '3P') {
-          current = demandVA / (voltage * Math.sqrt(3));
-          if (voltage === 230) current = demandVA / (400 * Math.sqrt(3)); // assume 400V for 3P
-        } else {
-          current = demandVA / 230; // single phase always 230V
-        }
-
-        const calcCells = row.querySelectorAll('.calc-cell');
-        calcCells[0].textContent = Math.round(connectedVA).toLocaleString();
-        calcCells[1].textContent = Math.round(demandVA).toLocaleString();
-        calcCells[2].textContent = current.toFixed(1);
-
-        totalVA += connectedVA;
-        totalDemand += demandVA;
-        totalCurrent += current;
+      // Appendix C mode: find the largest single circuit in each motor group (taken at 100%)
+      const largest = {};
+      if (appc) rows.forEach((r, i) => {
+        if (!motorGroups.includes(r.category)) return;
+        const unit = r.va; // largest single item
+        if (largest[r.category] == null || unit > rows[largest[r.category]].va) largest[r.category] = i;
       });
 
+      rows.forEach((r, i) => {
+        const connectedVA = r.va * r.qty;
+        let factor = r.div / 100;
+        if (appc) {
+          const f = (appcFactors[r.category] != null ? appcFactors[r.category] : 100) / 100;
+          if (largest[r.category] === i && r.qty > 0) {
+            // largest single item at 100%, remaining items in this row at group factor
+            factor = connectedVA > 0 ? (r.va + r.va * (r.qty - 1) * f) / connectedVA : 1;
+          } else factor = f;
+          r.inputs[5].disabled = true;
+          r.inputs[5].title = 'Ignored in Appendix C mode';
+        } else { r.inputs[5].disabled = false; r.inputs[5].title = ''; }
+        const demandVA = connectedVA * factor;
+        const kW = demandVA * r.pf / 1000;
+        const kVAR = demandVA * Math.sqrt(1 - r.pf * r.pf) / 1000;
+        const current = r.phase === '3P' ? demandVA / (400 * Math.sqrt(3)) : demandVA / 230;
+
+        const calc = r.row.querySelectorAll('.calc-cell');
+        calc[0].textContent = Math.round(connectedVA).toLocaleString();
+        calc[1].textContent = Math.round(demandVA).toLocaleString();
+        calc[1].title = appc ? 'Effective factor ' + (factor * 100).toFixed(0) + '%' : '';
+        calc[2].textContent = current.toFixed(1);
+        calc[3].textContent = kW.toFixed(2);
+        calc[4].textContent = kVAR.toFixed(2);
+
+        if (r.phase === '3P') { phaseI.L1 += current; phaseI.L2 += current; phaseI.L3 += current; }
+        else if (phaseI[r.phase] !== undefined) phaseI[r.phase] += current;
+
+        totalVA += connectedVA; totalDemand += demandVA; totalKW += kW; totalKVAR += kVAR;
+        [r.category, r.essential ? '__ESS' : '__NON'].forEach(k => { const g = ensure(k); g.c += connectedVA; g.d += demandVA; g.p += kW; g.q += kVAR; });
+      });
+
+      const iOf = va => voltage === 230 ? va / 230 : va / (400 * Math.sqrt(3));
+      const totalCurrent = iOf(totalDemand);
+      // kVA from vector sum of kW/kVAR (arithmetic VA sum is the conservative figure shown in Demand column)
+      const vecKVA = Math.hypot(totalKW, totalKVAR);
+      const pfAll = vecKVA > 0 ? totalKW / vecKVA : 0;
       document.getElementById('totalVA').textContent = Math.round(totalVA).toLocaleString();
       document.getElementById('totalDemand').textContent = Math.round(totalDemand).toLocaleString();
       document.getElementById('totalCurrent').textContent = totalCurrent.toFixed(1);
+      document.getElementById('totalKW').textContent = totalKW.toFixed(1);
+      document.getElementById('totalKVAR').textContent = totalKVAR.toFixed(1);
+      document.getElementById('totalPF').textContent = vecKVA > 0 ? pfAll.toFixed(2) : '—';
 
       document.getElementById('sumConnected').textContent = (totalVA / 1000).toFixed(1);
       document.getElementById('sumDemand').textContent = (totalDemand / 1000).toFixed(1);
       document.getElementById('sumCurrent').textContent = totalCurrent.toFixed(1);
       document.getElementById('sumDiversity').textContent = totalVA > 0 ? Math.round((totalDemand / totalVA) * 100) + '%' : '0%';
+      document.getElementById('sumKW').textContent = totalKW.toFixed(1);
+      document.getElementById('sumKVAR').textContent = totalKVAR.toFixed(1);
+      document.getElementById('sumPF').textContent = vecKVA > 0 ? pfAll.toFixed(2) : '—';
+      const tgtRaw = parseFloat(document.getElementById('pfTarget').value);
+      const tgt = isNaN(tgtRaw) ? 0.95 : Math.min(1, Math.max(0.5, tgtRaw));
+      const qc = vecKVA > 0 && pfAll < tgt ? totalKW * (Math.tan(Math.acos(pfAll)) - Math.tan(Math.acos(tgt))) : 0;
+      document.getElementById('sumPFC').textContent = qc.toFixed(1);
+
+      updatePhaseBalance(phaseI);
+      updateSpare(voltage, totalCurrent, phaseI);
+      updateSubtotals(groups, iOf);
+      if (appc) document.querySelectorAll('#appcTable tbody tr').forEach(tr => {
+        const g = groups[tr.querySelector('input').dataset.cat] || { c: 0, d: 0 };
+        tr.querySelector('[data-k=c]').textContent = (g.c / 1000).toFixed(1);
+        tr.querySelector('[data-k=d]').textContent = (g.d / 1000).toFixed(1);
+      });
+      window._groups = groups;
+    }
+
+    function updateSpare(voltage, totalCurrent, phaseI) {
+      const design = voltage === 230 ? totalCurrent : Math.max(phaseI.L1, phaseI.L2, phaseI.L3);
+      const rating = Math.max(0, parseFloat(document.getElementById('mainRating').value) || 0);
+      const allow = Math.max(0, parseFloat(document.getElementById('spareAllow').value) || 0);
+      const util = rating > 0 ? design / rating * 100 : 0;
+      const spareA = rating - design;
+      const spareKVA = voltage === 230 ? spareA * 230 / 1000 : spareA * 400 * Math.sqrt(3) / 1000;
+      const need = design * (1 + allow / 100);
+      const rec = stdBreakers.find(b => b >= need);
+      document.getElementById('spDesign').textContent = design.toFixed(1);
+      document.getElementById('spRating').textContent = rating ? rating : '-';
+      document.getElementById('spUtil').textContent = rating ? util.toFixed(0) + '%' : '-';
+      document.getElementById('spA').textContent = rating ? spareA.toFixed(1) : '-';
+      document.getElementById('spKVA').textContent = rating ? spareKVA.toFixed(1) : '-';
+      document.getElementById('spRec').textContent = rec ? rec : '> 4000 (review)';
+      const b = document.getElementById('spareBadge');
+      const over = rating > 0 && design > rating;
+      const low = rating > 0 && !over && need > rating;
+      b.classList.toggle('warn', over || low);
+      b.textContent = !rating ? 'Enter rating' : over ? '⚠ Overloaded' : low ? '⚠ Below ' + allow + '% spare' : 'OK (' + util.toFixed(0) + '% used)';
+    }
+
+    function updateSubtotals(groups, iOf) {
+      const fmt = (label, g, bold) => `<tr${bold ? ' style="font-weight:bold;"' : ''}><td style="text-align:left;">${label}</td><td>${(g.c/1000).toFixed(1)}</td><td>${(g.d/1000).toFixed(1)}</td><td>${g.p.toFixed(1)}</td><td>${g.q.toFixed(1)}</td><td>${iOf(g.d).toFixed(1)}</td></tr>`;
+      const z = { c: 0, d: 0, p: 0, q: 0 };
+      let html = categoryOptions.filter(c => groups[c]).map(c => fmt(c, groups[c])).join('');
+      html += fmt('Essential (generator / ATS)', groups.__ESS || z, true);
+      html += fmt('Non-essential', groups.__NON || z, true);
+      document.querySelector('#subTable tbody').innerHTML = html;
+    }
+
+    function phaseStats(phaseI) {
+      const vals = [phaseI.L1, phaseI.L2, phaseI.L3];
+      const avg = (vals[0] + vals[1] + vals[2]) / 3;
+      const imb = avg > 0 ? (Math.max(...vals) - avg) / avg * 100 : 0;
+      return { avg, imb };
+    }
+
+    function updatePhaseBalance(phaseI) {
+      const { avg, imb } = phaseStats(phaseI);
+      const thrRaw = parseFloat(document.getElementById('imbThreshold').value);
+      const thr = isNaN(thrRaw) ? 10 : thrRaw;
+      ['L1', 'L2', 'L3'].forEach(p => { document.getElementById('ph' + p).textContent = phaseI[p].toFixed(1); });
+      document.getElementById('phAvg').textContent = avg.toFixed(1);
+      document.getElementById('phImb').textContent = imb.toFixed(1) + '%';
+      const badge = document.getElementById('imbBadge');
+      const warn = imb > thr;
+      badge.classList.toggle('warn', warn);
+      badge.textContent = warn ? '⚠ Imbalance ' + imb.toFixed(1) + '% > ' + thr + '%' : 'Balanced (' + imb.toFixed(1) + '%)';
+      window._phaseI = phaseI;
+    }
+
+    function autoBalance() {
+      recalcAll();
+      const load = { L1: 0, L2: 0, L3: 0 };
+      const singles = [];
+      document.querySelectorAll('#scheduleBody tr').forEach(row => {
+        const sel = row.querySelectorAll('input, select')[2];
+        const amps = parseFloat(row.querySelectorAll('.calc-cell')[2].textContent) || 0;
+        if (sel.value === '3P') { load.L1 += amps; load.L2 += amps; load.L3 += amps; }
+        else singles.push({ sel, amps });
+      });
+      singles.sort((a, b) => b.amps - a.amps);
+      singles.forEach(s => {
+        const p = ['L1', 'L2', 'L3'].reduce((m, k) => load[k] < load[m] ? k : m, 'L1');
+        s.sel.value = p; load[p] += s.amps;
+      });
+      recalcAll();
+    }
+
+    // ---------- Save / load ----------
+    const LS_KEY = 'omni_loadschedule_v1';
+    function getState() {
+      return {
+        version: 1,
+        board: document.getElementById('boardName').value,
+        voltage: document.getElementById('supplyVoltage').value,
+        method: document.getElementById('demandMethod').value,
+        mainRating: document.getElementById('mainRating').value,
+        spareAllow: document.getElementById('spareAllow').value,
+        imbThreshold: document.getElementById('imbThreshold').value,
+        pfTarget: document.getElementById('pfTarget').value,
+        appcFactors: Object.assign({}, appcFactors),
+        rows: Array.from(document.querySelectorAll('#scheduleBody tr')).map(tr => {
+          const r = readRow(tr);
+          return { id: r.id, desc: r.desc, phase: r.phase, va: r.inputs[3].value, qty: r.inputs[4].value, div: r.inputs[5].value, pf: r.inputs[6].value, category: r.category, essential: r.essential };
+        })
+      };
+    }
+    function setState(st) {
+      if (!st || !Array.isArray(st.rows)) throw new Error('Invalid schedule file');
+      const set = (id, v) => { if (v != null && v !== '') document.getElementById(id).value = v; };
+      set('boardName', st.board); set('supplyVoltage', st.voltage); set('demandMethod', st.method);
+      set('mainRating', st.mainRating); set('spareAllow', st.spareAllow); set('imbThreshold', st.imbThreshold); set('pfTarget', st.pfTarget);
+      if (st.appcFactors) {
+        Object.keys(appcFactors).forEach(k => { const v = parseFloat(st.appcFactors[k]); if (!isNaN(v)) appcFactors[k] = v; });
+        document.querySelectorAll('#appcTable tbody input').forEach(i => { i.value = appcFactors[i.dataset.cat]; });
+      }
+      document.getElementById('scheduleBody').innerHTML = '';
+      rowCount = 0;
+      st.rows.forEach(r => addRow(r, true));
+      recalcAll();
+    }
+    function saveLocal() {
+      try { localStorage.setItem(LS_KEY, JSON.stringify(getState())); alert('Schedule saved in this browser.'); }
+      catch (e) { alert('Could not save to browser storage: ' + e.message); }
+    }
+    function loadLocal() {
+      let raw = null;
+      try { raw = localStorage.getItem(LS_KEY); } catch (e) {}
+      if (!raw) { alert('No saved schedule found in this browser.'); return; }
+      try { setState(JSON.parse(raw)); } catch (e) { alert('Saved schedule is corrupt: ' + e.message); }
+    }
+    function download(text, name, type) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type }));
+      a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    function fileBase() { return (document.getElementById('boardName').value || 'board').replace(/[^\w-]+/g, '_'); }
+    function exportJSON() { download(JSON.stringify(getState(), null, 2), fileBase() + '_load_schedule.json', 'application/json'); }
+
+    function parseCSV(text) {
+      const out = []; let row = [], f = '', q = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+        else if (c === '"') q = true;
+        else if (c === ',') { row.push(f); f = ''; }
+        else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(f); out.push(row); row = []; f = ''; }
+        else f += c;
+      }
+      if (f !== '' || row.length) { row.push(f); out.push(row); }
+      return out;
+    }
+    function importCSVText(text) {
+      const lines = parseCSV(text);
+      const hi = lines.findIndex(l => l.some(c => /circuit id/i.test(c)));
+      if (hi < 0) throw new Error('CSV header row with "Circuit ID" not found');
+      const h = lines[hi].map(x => x.trim().toLowerCase());
+      const col = (...names) => h.findIndex(x => names.some(n => x.startsWith(n)));
+      const ix = { id: col('circuit id'), desc: col('description'), phase: col('phase'), va: col('va per unit', 'connected load'), qty: col('qty'), div: col('diversity'), pf: col('pf', 'power factor'), category: col('category'), essential: col('essential') };
+      const rows = [];
+      for (let i = hi + 1; i < lines.length; i++) {
+        const l = lines[i];
+        if (!l.length || l.every(c => c.trim() === '') || /^phase currents/i.test(l[0])) break;
+        const g = k => ix[k] >= 0 ? (l[ix[k]] || '').trim() : '';
+        rows.push({ id: g('id'), desc: g('desc'), phase: g('phase'), va: g('va'), qty: g('qty') || 1, div: g('div') || 100, pf: g('pf'), category: g('category'), essential: /^(yes|y|true|1)$/i.test(g('essential')) });
+      }
+      const m = lines[0] && lines[0][0] && lines[0][0].match(/^Board:\s*(.*)$/);
+      return { board: m ? m[1] : null, rows };
+    }
+    function importFile(inp) {
+      const file = inp.files && inp.files[0];
+      if (!file) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          const txt = String(rd.result);
+          setState(/\.json$/i.test(file.name) || txt.trim().startsWith('{') ? JSON.parse(txt) : importCSVText(txt));
+        } catch (e) { alert('Import failed: ' + e.message); }
+        inp.value = '';
+      };
+      rd.readAsText(file);
     }
 
     function exportCSV() {
+      recalcAll();
       const board = document.getElementById('boardName').value;
-      const headers = ['#', 'Circuit ID', 'Description', 'Phase', 'VA per Unit', 'Qty', 'Total VA', 'Diversity %', 'Demand VA', 'Current A', 'Category', 'Essential'];
-      const rows = document.querySelectorAll('#scheduleBody tr');
-      let csv = `Board: ${board}\n` + headers.join(',') + '\n';
-      rows.forEach((row, i) => {
-        const cells = row.querySelectorAll('input, select');
-        const calcCells = row.querySelectorAll('.calc-cell');
-        csv += [
-          i + 1,
-          '"' + (cells[0].value || '') + '"',
-          '"' + (cells[1].value || '') + '"',
-          cells[2].value,
-          cells[3].value || 0,
-          cells[4].value || 1,
-          calcCells[0].textContent,
-          cells[6].value || 100,
-          calcCells[1].textContent,
-          calcCells[2].textContent,
-          cells[7] ? cells[7].value : '',
-          cells[8] && cells[8].checked ? 'Yes' : 'No'
-        ].join(',') + '\n';
+      const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const headers = ['#', 'Circuit ID', 'Description', 'Phase', 'VA per Unit', 'Qty', 'Total VA', 'Diversity %', 'Demand VA', 'Current A', 'PF', 'kW', 'kVAR', 'Category', 'Essential'];
+      let csv = q('Board: ' + board) + '\n' + headers.join(',') + '\n';
+      document.querySelectorAll('#scheduleBody tr').forEach((row, i) => {
+        const r = readRow(row);
+        const c = row.querySelectorAll('.calc-cell');
+        csv += [i + 1, q(r.id), q(r.desc), r.phase, r.va, r.qty, c[0].textContent.replace(/,/g, ''), r.div, c[1].textContent.replace(/,/g, ''),
+          c[2].textContent, r.pf, c[3].textContent, c[4].textContent, q(r.category), r.essential ? 'Yes' : 'No'].join(',') + '\n';
       });
-      const blob = new Blob([csv], { type: 'text/csv' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = board.replace(/\s+/g, '_') + '_load_schedule.csv';
-      a.click();
+      if (window._phaseI) {
+        const pi = window._phaseI, st = phaseStats(pi);
+        csv += `\nPhase Currents (A),L1,${pi.L1.toFixed(1)},L2,${pi.L2.toFixed(1)},L3,${pi.L3.toFixed(1)},Average,${st.avg.toFixed(1)},Imbalance %,${st.imb.toFixed(1)}\n`;
+      }
+      const g = window._groups || {};
+      csv += `Demand method,${document.getElementById('demandMethod').value === 'appc' ? 'Appendix C groups (simplified)' : 'Manual diversity'}\n`;
+      csv += `Totals,kW,${document.getElementById('totalKW').textContent},kVAR,${document.getElementById('totalKVAR').textContent},PF,${document.getElementById('totalPF').textContent}\n`;
+      csv += `Essential demand kVA,${((g.__ESS ? g.__ESS.d : 0) / 1000).toFixed(1)},Non-essential demand kVA,${((g.__NON ? g.__NON.d : 0) / 1000).toFixed(1)}\n`;
+      csv += `Main rating A,${document.getElementById('spRating').textContent},Utilisation,${document.getElementById('spUtil').textContent},Recommended main A,${document.getElementById('spRec').textContent}\n`;
+      download(csv, fileBase() + '_load_schedule.csv', 'text/csv');
     }
 
     // Start with sample rows
-    addRow({ id: 'C01', desc: 'Level 1 Lighting', phase: '3P', va: 5000, qty: 1, div: 90, category: 'Lighting' });
-    addRow({ id: 'C02', desc: 'Level 1 GPOs', phase: '1P', va: 2300, qty: 10, div: 50, category: 'GPO' });
-    addRow({ id: 'C03', desc: 'AHU-01', phase: '3P', va: 15000, qty: 1, div: 100, category: 'HVAC' });
-    addRow({ id: 'C04', desc: 'Lift Motor', phase: '3P', va: 22000, qty: 1, div: 70, category: 'Lifts' });
-    addRow({ id: 'C05', desc: 'Fire Panel', phase: '1P', va: 500, qty: 1, div: 100, category: 'Fire Systems', essential: true });
+    addRow({ id: 'C01', desc: 'Level 1 Lighting', phase: '3P', va: 5000, qty: 1, div: 90, category: 'Lighting' }, true);
+    addRow({ id: 'C02', desc: 'Level 1 GPOs', phase: '1P', va: 2300, qty: 10, div: 50, category: 'GPO' }, true);
+    addRow({ id: 'C03', desc: 'AHU-01', phase: '3P', va: 15000, qty: 1, div: 100, category: 'HVAC' }, true);
+    addRow({ id: 'C04', desc: 'Lift Motor', phase: '3P', va: 22000, qty: 1, div: 70, category: 'Lifts' }, true);
+    addRow({ id: 'C05', desc: 'Fire Panel', phase: '1P', va: 500, qty: 1, div: 100, category: 'Fire Systems', essential: true }, true);
+    recalcAll();
   </script>
   <script src="omni-utils.js"></script></body>
 </html>

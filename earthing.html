@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -42,6 +42,49 @@
           <span style="font-size:0.8em;color:var(--text-secondary);">Earthing impedance must be low enough to achieve automatic disconnection. Low values (often around 1 &#937; or below by design) are commonly targeted, but the acceptable value depends on the fault path and protective device.</span>
         </div>
       </div>
+      <div class="input-row three">
+        <div class="input-group">
+          <label for="seasonSel">Seasonal / Moisture Correction</label>
+          <select id="seasonSel" onchange="setSeason()">
+            <option value="1">None &mdash; measured in dry season (&times;1.0)</option>
+            <option value="1.5" selected>Typical wet-season test (&times;1.5)</option>
+            <option value="2">Severe drying / shallow electrodes (&times;2.0)</option>
+            <option value="custom">Custom&hellip;</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label for="seasonF">Seasonal Factor (&times;&#961;)</label>
+          <input type="number" id="seasonF" value="1.5" min="1" max="5" step="0.1" />
+          <span style="font-size:0.8em;color:var(--text-secondary);">Generic guide values, not from a standard table. Resistivity rises as soil dries; scale measured &#961; up to a dry-season design value. Override with local data.</span>
+        </div>
+        <div class="input-group">
+          <label>Design Resistivity &#961;<sub>d</sub> (&#937;&middot;m)</label>
+          <div class="result-value" id="designRho" style="font-size:1.2em;">150</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="calc-section">
+      <h2>Wenner Test Interpreter &amp; Two-Layer Soil Model</h2>
+      <div class="info-box">Enter Wenner 4-pin readings (AS/NZS 1768 / IEEE 81 method). Apparent resistivity &#961;<sub>a</sub> = 2&#960;aR (probe depth &#8810; a). A two-layer model (upper &#961;<sub>1</sub>, thickness h, lower &#961;<sub>2</sub>) is fitted by least squares on log &#961;<sub>a</sub> using the image-series solution (IEEE 81 / Tagg). Needs &#8805; 3 readings.</div>
+      <div style="overflow-x:auto;">
+      <table class="ref-table" id="wennerTable">
+        <thead><tr><th>Spacing a (m)</th><th>Measured R (&#937;)</th><th>&#961;<sub>a</sub> (&#937;&middot;m)</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      </div>
+      <button class="btn-export" onclick="addWennerRow()">+ Add Reading</button>
+      <button class="calc-button" onclick="interpretWenner()">Interpret Readings</button>
+      <div id="wennerResult" style="display:none;margin-top:12px;">
+        <div class="result-grid">
+          <div class="result-item"><div class="result-label">Upper &#961;<sub>1</sub> (&#937;&middot;m)</div><div class="result-value" id="wRho1">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Upper Layer h (m)</div><div class="result-value" id="wH">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Lower &#961;<sub>2</sub> (&#937;&middot;m)</div><div class="result-value" id="wRho2">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Fit RMS Error</div><div class="result-value" id="wErr">&mdash;</div></div>
+        </div>
+        <div id="wennerPlot" style="margin-top:12px;max-width:100%;"></div>
+        <div id="wennerAdvice" class="info-box" style="margin-top:12px;"></div>
+      </div>
     </div>
 
     <div class="calc-section">
@@ -54,6 +97,7 @@
             <option value="strip">Horizontal Strip / Conductor</option>
             <option value="grid">Earth Grid (mesh)</option>
             <option value="plate">Earth Plate</option>
+            <option value="rodgrid">Rod + Grid (Schwarz / IEEE 80)</option>
           </select>
         </div>
         <div class="input-group">
@@ -62,6 +106,14 @@
             <option value="cu">Copper</option>
             <option value="galv" selected>Galvanised Steel</option>
             <option value="cuclad">Copper-Clad Steel</option>
+          </select>
+        </div>
+        <div class="input-group" id="rodArrGroup">
+          <label for="rodArr">Rod Arrangement</label>
+          <select id="rodArr">
+            <option value="line" selected>Straight line</option>
+            <option value="ring">Ring (circle)</option>
+            <option value="square">Hollow square (perimeter)</option>
           </select>
         </div>
         <div class="input-group" id="numElectrodesGroup">
@@ -96,7 +148,7 @@
           <div class="input-group">
             <label for="rodSpacing">Spacing Between Rods (m)</label>
             <input type="number" id="rodSpacing" value="3" min="1" step="0.5" />
-            <span style="font-size:0.8em;color:var(--text-secondary);">Recommended &#8805; rod length for full benefit</span>
+            <span style="font-size:0.8em;color:var(--text-secondary);">Recommended &#8805; rod length for full benefit. Hollow square needs 4(k&minus;1) rods (4, 8, 12&hellip;).</span>
           </div>
         </div>
       </div>
@@ -133,6 +185,22 @@
             <input type="number" id="gridSpacing" value="3" min="0.5" step="0.5" />
           </div>
         </div>
+        <div class="input-row three" id="rodGridExtra" style="display:none;">
+          <div class="input-group">
+            <label for="gridDepth">Grid Burial Depth h (m)</label>
+            <input type="number" id="gridDepth" value="0.5" min="0.1" step="0.1" />
+          </div>
+          <div class="input-group">
+            <label for="gridCondDia">Grid Conductor Diameter (mm)</label>
+            <input type="number" id="gridCondDia" value="10" min="1" step="0.5" />
+            <span style="font-size:0.8em;color:var(--text-secondary);">e.g. 70 mm&sup2; Cu &asymp; 10.7 mm</span>
+          </div>
+          <div class="input-group">
+            <label for="rgNum">Number of Rods n<sub>R</sub></label>
+            <input type="number" id="rgNum" value="4" min="1" step="1" />
+            <span style="font-size:0.8em;color:var(--text-secondary);">Rod length &amp; diameter use the Vertical Rod selections below.</span>
+          </div>
+        </div>
       </div>
 
       <div id="plateInputs" style="display:none;">
@@ -150,6 +218,10 @@
 
       <button class="calc-button" onclick="calculate()">Calculate Earth Resistance</button>
       <button class="btn-export" onclick="exportEarthResult()">Export Result as CSV</button>
+      <button class="btn-export" onclick="printReport()">Print Calc Sheet / PDF</button>
+      <button class="btn-export" onclick="saveJSON()">Save Inputs (JSON)</button>
+      <button class="btn-export" onclick="document.getElementById('loadFile').click()">Load Inputs</button>
+      <input type="file" id="loadFile" accept=".json,application/json" style="display:none" onchange="loadJSON(this)" />
     </div>
 
     <div id="resultSection" style="display:none;">
@@ -175,6 +247,68 @@
         </div>
       </div>
       <div id="recommendation" class="info-box" style="margin-top:16px;"></div>
+      <div id="calcDetail" class="info-box" style="margin-top:16px;"></div>
+    </div>
+
+    <div class="calc-section">
+      <h2>Fault Current, EPR &amp; Touch / Step Voltage</h2>
+      <div class="info-box">Uses the system resistance R from the electrode calculation. <strong>TT check</strong> (AS/NZS 3000 / IEC 60364-4-41): R<sub>A</sub> &times; I<sub>a</sub> &le; 50 V, where I<sub>a</sub> is the current that operates the protective device (RCD I&#916;n). <strong>HV / EPR check</strong>: tolerable touch/step voltages are from IEEE 80 eqs. 32&ndash;33 (50 kg / 70 kg body, Dalziel), which AS 2067 permits as an alternative to the IEC 61936-1 / EN 50522 curves (not reproduced here). Worst-case touch voltage is taken as the full EPR (conservative); a detailed mesh/step study per IEEE 80 or ENA EG-0 is needed if EPR exceeds the limit.</div>
+      <div class="input-row three">
+        <div class="input-group"><label for="ia">TT: Protective Device Operating Current I<sub>a</sub> (A)</label><input type="number" id="ia" value="0.03" min="0.001" step="0.01" /><span style="font-size:0.8em;color:var(--text-secondary);">0.03 A for a 30 mA RCD</span></div>
+        <div class="input-group"><label for="faultI">Earth Fault Current Into Electrode I<sub>G</sub> (A)</label><input type="number" id="faultI" value="500" min="0" step="10" /></div>
+        <div class="input-group"><label for="faultT">Fault Clearing Time t<sub>s</sub> (s)</label><input type="number" id="faultT" value="0.5" min="0.03" max="3" step="0.05" /></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="rhoS">Surface Layer &#961;<sub>s</sub> (&#937;&middot;m)</label><input type="number" id="rhoS" value="3000" min="1" step="100" /><span style="font-size:0.8em;color:var(--text-secondary);">Crushed rock typically 1000&ndash;5000 (wet). Set = &#961; if no surface layer.</span></div>
+        <div class="input-group"><label for="hS">Surface Layer Thickness h<sub>s</sub> (m)</label><input type="number" id="hS" value="0.1" min="0" step="0.05" /></div>
+        <div class="input-group"><label for="bodyW">Body Weight Criterion</label><select id="bodyW"><option value="0.116">50 kg (0.116)</option><option value="0.157">70 kg (0.157)</option></select></div>
+      </div>
+      <button class="calc-button" onclick="calcTouch()">Check EPR &amp; Touch Voltage</button>
+      <div id="touchResult" style="display:none;margin-top:12px;">
+        <div class="result-grid">
+          <div class="result-item"><div class="result-label">TT: R<sub>A</sub>&times;I<sub>a</sub> (V)</div><div class="result-value" id="ttV">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">EPR (V)</div><div class="result-value" id="eprV">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Tolerable Touch (V)</div><div class="result-value" id="eTouch">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Tolerable Step (V)</div><div class="result-value" id="eStep">&mdash;</div></div>
+        </div>
+        <div id="touchAdvice" class="info-box" style="margin-top:12px;"></div>
+      </div>
+    </div>
+
+    <div class="calc-section">
+      <h2>Earthing Conductor Sizing</h2>
+      <div class="info-box">Two checks; the larger governs. (1) <strong>AS/NZS 3000 Table 5.1</strong> minimum copper earthing conductor vs copper active size (indicative values &mdash; verify against your copy of the standard). (2) <strong>Adiabatic</strong> S = I&radic;t / k (AS/NZS 3000 cl. 5.3.3 / IEC 60364-5-54 Annex A, AS/NZS 3008.1.1 k values). k values below are typical for initial 30 &deg;C; override if your conditions differ.</div>
+      <div class="input-row three">
+        <div class="input-group"><label for="activeSize">Active Conductor Size (mm&sup2; Cu)</label><select id="activeSize"></select></div>
+        <div class="input-group"><label for="ecI">Earth Fault Current I (kA)</label><input type="number" id="ecI" value="10" min="0.01" step="0.5" /></div>
+        <div class="input-group"><label for="ecT">Fault Duration t (s)</label><input type="number" id="ecT" value="0.2" min="0.01" max="5" step="0.05" /></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="kSel">Conductor / Insulation (k)</label>
+          <select id="kSel" onchange="if(this.value)document.getElementById('kVal').value=this.value">
+            <option value="143" selected>Cu, PVC-insulated separate conductor (143)</option>
+            <option value="176">Cu, XLPE/EPR-insulated separate conductor (176)</option>
+            <option value="159">Cu, bare, normal conditions 200 &deg;C (159)</option>
+            <option value="138">Cu, bare, fire risk 150 &deg;C (138)</option>
+            <option value="115">Cu, PVC core in multicore cable (115)</option>
+            <option value="58">Steel, bare, normal conditions (58)</option>
+            <option value="">Custom&hellip;</option>
+          </select></div>
+        <div class="input-group"><label for="kVal">k (A&middot;&radic;s/mm&sup2;)</label><input type="number" id="kVal" value="143" min="1" step="1" /></div>
+      </div>
+      <button class="calc-button" onclick="calcConductor()">Size Earthing Conductor</button>
+      <div id="condResult" style="display:none;margin-top:12px;">
+        <div class="result-grid">
+          <div class="result-item"><div class="result-label">Table 5.1 Min (mm&sup2;)</div><div class="result-value" id="tblS">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Adiabatic S (mm&sup2;)</div><div class="result-value" id="adS">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Selected Size (mm&sup2;)</div><div class="result-value" id="selS">&mdash;</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="reportSheet" style="display:none;"></div>
+
+    <div>
 
       <div class="calc-section" style="margin-top:24px;">
         <h2>Quick Reference &mdash; Typical Soil Resistivity (&#937;&middot;m)</h2>
@@ -194,88 +328,179 @@
     </div>
   </div>
 
+  <script src="omni-utils.js"></script>
+  <style>
+    .main-content .input-group { min-width: 0; } .main-content select { max-width: 100%; }
+    .st-pass { color: var(--text-pass); } .st-fail { color: var(--text-fail); }
+    #wennerTable { width: 100%; table-layout: fixed; } #wennerTable th:last-child { width: 44px; } #wennerTable td, #wennerTable th { padding: 4px; } #wennerTable input { width: 100%; min-width: 0; box-sizing: border-box; }
+    #wennerPlot svg { width: 100%; height: auto; }
+    @media print {
+      body.printing > *:not(.main-content), body.printing .main-content > *:not(#reportSheet) { display: none !important; }
+      body.printing #reportSheet { display: block !important; }
+    }
+    #reportSheet table { border-collapse: collapse; width: 100%; } #reportSheet td, #reportSheet th { border: 1px solid #999; padding: 4px 6px; text-align: left; }
+  </style>
   <script>
-    let lastEarthResult = null;
+    let lastEarthResult = null, lastTouch = null, lastCond = null, lastWenner = null;
+    const LS_KEY = 'omni-earthing-v1';
+    const fmt = (v, d = 2) => isFinite(v) ? Number(v).toFixed(d) : '—';
+    const num = id => parseFloat(document.getElementById(id).value);
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
     function exportEarthResult() {
       if (!lastEarthResult) { OmniToast.show('Calculate first', 'warn'); return; }
       const r = lastEarthResult;
-      OmniExport.toCSV(
-        ['Parameter', 'Value'],
-        [
-          ['Electrode Type', r.type],
-          ['Soil Resistivity', r.rho + ' \u03A9\u00B7m'],
-          ['Single Electrode R', r.singleR + ' \u03A9'],
-          ['Combined System R', r.combinedR + ' \u03A9'],
-          ['Target R', r.target + ' \u03A9'],
-          ['Status', r.pass ? 'PASS' : 'FAIL']
-        ],
-        'earthing-result'
-      );
+      const rows = [
+        ['Electrode Type', r.type],
+        ['Measured Soil Resistivity', r.rho + ' Ω·m'],
+        ['Seasonal Factor', r.season],
+        ['Design Resistivity', r.rhoD + ' Ω·m'],
+        ['Single Electrode R', r.singleR + ' Ω'],
+        ['Combined System R', r.combinedR + ' Ω'],
+        ['Target R', r.target + ' Ω'],
+        ['Status', r.pass ? 'PASS' : 'FAIL']
+      ];
+      (r.extra || []).forEach(e => rows.push(e));
+      OmniExport.toCSV(['Parameter', 'Value'], rows, 'earthing-result');
     }
 
     function setSoilRes() {
       const v = document.getElementById('soilType').value;
       if (v) document.getElementById('soilRes').value = v;
+      updateDesignRho();
     }
+    function setSeason() {
+      const v = document.getElementById('seasonSel').value;
+      if (v !== 'custom') document.getElementById('seasonF').value = v;
+      updateDesignRho();
+    }
+    function designRho() {
+      const rho = num('soilRes'), f = num('seasonF');
+      return rho * (f > 0 ? f : 1);
+    }
+    function updateDesignRho() { document.getElementById('designRho').textContent = fmt(designRho(), 0); }
 
     function toggleElectrodeInputs() {
       const t = document.getElementById('electrodeType').value;
-      document.getElementById('rodInputs').style.display = t === 'rod' ? '' : 'none';
+      document.getElementById('rodInputs').style.display = (t === 'rod' || t === 'rodgrid') ? '' : 'none';
       document.getElementById('stripInputs').style.display = t === 'strip' ? '' : 'none';
-      document.getElementById('gridInputs').style.display = t === 'grid' ? '' : 'none';
+      document.getElementById('gridInputs').style.display = (t === 'grid' || t === 'rodgrid') ? '' : 'none';
+      document.getElementById('rodGridExtra').style.display = t === 'rodgrid' ? '' : 'none';
       document.getElementById('plateInputs').style.display = t === 'plate' ? '' : 'none';
       document.getElementById('numElectrodesGroup').style.display = (t === 'rod') ? '' : 'none';
+      document.getElementById('rodArrGroup').style.display = (t === 'rod') ? '' : 'none';
     }
+
+    // ---- Multi-rod: BS 7430 / IEEE 80 mutual-resistance (lambda) method ----
+    function rodPositions(arr, n, s) {
+      const p = [];
+      if (arr === 'line') { for (let i = 0; i < n; i++) p.push([i * s, 0]); }
+      else if (arr === 'ring') {
+        const r = s / (2 * Math.sin(Math.PI / n));
+        for (let i = 0; i < n; i++) p.push([r * Math.cos(2 * Math.PI * i / n), r * Math.sin(2 * Math.PI * i / n)]);
+      } else if (arr === 'square') {
+        const k = n / 4 + 1, side = (k - 1) * s;
+        for (let i = 0; i < k - 1; i++) { p.push([i * s, 0]); p.push([side, i * s]); p.push([side - i * s, side]); p.push([0, side - i * s]); }
+      }
+      return p;
+    }
+    // lambda = (1/n) * sum_i sum_{j!=i} s/d_ij  (reproduces BS 7430 Table tabulated values)
+    function lambdaFactor(arr, n, s) {
+      const p = rodPositions(arr, n, s);
+      let sum = 0;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (i !== j) sum += s / Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]);
+      return sum / n;
+    }
+    function multiRodR(R1, rho, arr, n, s) {
+      if (n <= 1) return { R: R1, lambda: 0, alpha: 0 };
+      const lambda = lambdaFactor(arr, n, s);
+      const alpha = rho / (2 * Math.PI * R1 * s);
+      return { R: R1 * (1 + lambda * alpha) / n, lambda, alpha };
+    }
+
+    // ---- Schwarz rod + grid (IEEE 80-2013 eqs. 53-56) ----
+    function schwarzK(hr, x) {
+      // IEEE 80 Fig. 25 linear fits at h = 0, 0.1*sqrt(A), sqrt(A)/6
+      const pts = [[0, -0.04 * x + 1.41, 0.15 * x + 5.50], [0.1, -0.05 * x + 1.20, 0.10 * x + 4.68], [1 / 6, -0.05 * x + 1.13, -0.05 * x + 4.40]];
+      hr = Math.max(0, Math.min(1 / 6, hr));
+      const i = hr <= 0.1 ? 0 : 1, a = pts[i], b = pts[i + 1], f = (hr - a[0]) / (b[0] - a[0]);
+      return { k1: a[1] + f * (b[1] - a[1]), k2: a[2] + f * (b[2] - a[2]) };
+    }
+    function gridConductorLength(gL, gW, sp) { return (Math.floor(gW / sp) + 1) * gL + (Math.floor(gL / sp) + 1) * gW; }
 
     function calculate() {
       OmniValidate.clearErrors();
-      const rho = OmniValidate.parseNum('soilRes', 100);
+      const rhoM = OmniValidate.parseNum('soilRes', 100);
       const target = OmniValidate.parseNum('targetR', 1);
-      if (rho <= 0) { OmniToast.show('Soil resistivity must be > 0', 'warn'); return; }
+      const season = num('seasonF');
+      if (!(rhoM > 0)) { OmniToast.show('Soil resistivity must be > 0', 'warn'); return; }
+      if (!(season >= 1)) { OmniToast.show('Seasonal factor must be ≥ 1', 'warn'); return; }
+      const rho = rhoM * season;
+      updateDesignRho();
       const type = document.getElementById('electrodeType').value;
-      let singleR = 0, combinedR = 0;
+      let singleR = 0, combinedR = 0, detail = '', extra = [], neededN = null;
+      const pos = id => { const v = parseFloat(document.getElementById(id).value); return isFinite(v) && v > 0 ? v : NaN; };
+      const need = { rod: ['rodLength','rodDia','numElectrodes','rodSpacing'], strip: ['stripLength','stripWidth','stripDepth'], grid: ['gridL','gridW','gridSpacing'], plate: ['plateArea','plateDepth'], rodgrid: ['gridL','gridW','gridSpacing','gridDepth','gridCondDia','rgNum','rodLength','rodDia'] }[type] || [];
+      if (!(target > 0)) { OmniToast.show('Target resistance must be > 0', 'warn'); return; }
+      for (const id of need) { if (isNaN(pos(id))) { OmniToast.show('Enter a positive value for all electrode inputs', 'warn'); return; } }
 
       if (type === 'rod') {
-        const L = parseFloat(document.getElementById('rodLength').value);
-        const d = parseFloat(document.getElementById('rodDia').value) / 1000;
+        const L = num('rodLength'), d = num('rodDia') / 1000;
         const n = parseInt(document.getElementById('numElectrodes').value);
-        const s = parseFloat(document.getElementById('rodSpacing').value);
-
-        // R = (&#961; / 2&#960;L) &times; ln(4L/d)  &mdash; single vertical rod formula
-        singleR = (rho / (2 * Math.PI * L)) * Math.log(4 * L / d);
-
-        // Parallel rods with utilisation factor
-        if (n === 1) {
-          combinedR = singleR;
-        } else {
-          // Indicative parallel-rod utilisation factor including spacing interaction.
-          const eta = Math.min(1, 1 / (1 + (n - 1) * 0.5 * (L / s > 1 ? L / s * 0.3 : 0.15)));
-          combinedR = singleR / (n * eta);
+        const s = num('rodSpacing');
+        const arr = document.getElementById('rodArr').value;
+        if (arr === 'square' && n > 1 && (n % 4 !== 0)) { OmniToast.show('Hollow square needs a multiple of 4 rods (4, 8, 12, ...)', 'warn'); return; }
+        if (arr === 'ring' && n === 2) { /* ring of 2 = line */ }
+        // R1 = (rho / 2piL) x ln(8L/d) - 1  -- BS 7430 / IEEE 80 Dwight single rod
+        singleR = (rho / (2 * Math.PI * L)) * (Math.log(8 * L / d) - 1);
+        const m = multiRodR(singleR, rho, arr, n, s);
+        combinedR = m.R;
+        const ideal = singleR / n;
+        detail = `<strong>Method:</strong> Single rod R<sub>1</sub> = &#961;/(2&#960;L)&middot;[ln(8L/d) &minus; 1] (BS 7430 / IEEE 80). `;
+        if (n > 1) {
+          detail += `Rods in parallel R<sub>n</sub> = R<sub>1</sub>(1 + &#955;&#945;)/n, &#945; = &#961;/(2&#960;R<sub>1</sub>s) (BS 7430 lambda-factor method). &#955; = <strong>${fmt(m.lambda, 3)}</strong> (${arr}), &#945; = ${fmt(m.alpha, 3)}.<br>`
+            + `Ideal (no mutual coupling) R<sub>1</sub>/n = ${fmt(ideal)} &#937;; with mutual resistance R<sub>n</sub> = ${fmt(combinedR)} &#937; &rarr; utilisation ${fmt(100 * ideal / combinedR, 0)}% (mutual-resistance penalty +${fmt(100 * (combinedR / ideal - 1), 0)}%).`;
+          if (s < L) detail += `<br><em>Spacing is less than rod length &mdash; the method becomes approximate and the benefit of extra rods diminishes.</em>`;
+          extra.push(['Arrangement', arr], ['Lambda', fmt(m.lambda, 3)], ['Alpha', fmt(m.alpha, 3)], ['Utilisation %', fmt(100 * ideal / combinedR, 0)]);
+        }
+        // Rods needed for target, same arrangement & spacing (mutual resistance included)
+        for (let k = 1; k <= 200; k++) {
+          if (arr === 'square' && k > 1 && k % 4) continue;
+          if (multiRodR(singleR, rho, arr, k, s).R <= target) { neededN = k; break; }
         }
       } else if (type === 'strip') {
-        const L = parseFloat(document.getElementById('stripLength').value);
-        const w = parseFloat(document.getElementById('stripWidth').value) / 1000;
-        const d = parseFloat(document.getElementById('stripDepth').value);
-        // R = (&#961; / &#960;L) &times; ln(2L&sup2; / (w&times;d))
-        singleR = (rho / (Math.PI * L)) * Math.log((2 * L * L) / (w * d));
+        const L = num('stripLength'), w = num('stripWidth') / 1000, d = num('stripDepth');
+        singleR = (rho / (2 * Math.PI * L)) * Math.log((2 * L * L) / (w * d));
         combinedR = singleR;
+        detail = '<strong>Method:</strong> R = &#961;/(2&#960;L)&middot;ln(2L&sup2;/(w&middot;h)) (BS 7430 / IEEE 80 horizontal strip).';
       } else if (type === 'grid') {
-        const gL = parseFloat(document.getElementById('gridL').value);
-        const gW = parseFloat(document.getElementById('gridW').value);
-        const sp = parseFloat(document.getElementById('gridSpacing').value);
-        const A = gL * gW;
-        const totalConductor = (Math.floor(gW / sp) + 1) * gL + (Math.floor(gL / sp) + 1) * gW;
-        // Laurent-Niemann: R &#8776; &#961;/(4&#8730;A) + &#961;/L_total
-        singleR = rho / (4 * Math.sqrt(A)) + rho / totalConductor;
+        const gL = num('gridL'), gW = num('gridW'), sp = num('gridSpacing');
+        const A = gL * gW, Lt = gridConductorLength(gL, gW, sp);
+        singleR = (rho / 4) * Math.sqrt(Math.PI / A) + rho / Lt;
         combinedR = singleR;
+        detail = `<strong>Method:</strong> Laurent&ndash;Niemann R = (&#961;/4)&radic;(&#960;/A) + &#961;/L<sub>T</sub>, A = ${fmt(A, 0)} m&sup2;, L<sub>T</sub> = ${fmt(Lt, 0)} m (IEEE 80 eq. 51).`;
       } else if (type === 'plate') {
-        const Ap = parseFloat(document.getElementById('plateArea').value);
-        const dp = parseFloat(document.getElementById('plateDepth').value);
-        // R = &#961; / (4 &times; &#8730;(A/&#960;)) &mdash; circular plate approximation
-        const eqR = Math.sqrt(Ap / Math.PI);
-        singleR = rho / (4 * eqR);
+        const Ap = num('plateArea'), h = num('plateDepth');
+        const r = Math.sqrt(Ap / Math.PI);
+        // BS 7430: R = rho/(8r) * [1 + r/(2.5h + r)]  -- includes burial depth
+        singleR = (rho / (8 * r)) * (1 + r / (2.5 * h + r));
         combinedR = singleR;
+        detail = `<strong>Method:</strong> R = &#961;/(8r)&middot;[1 + r/(2.5h + r)], equivalent radius r = &radic;(A/&#960;) = ${fmt(r, 3)} m, depth h = ${fmt(h)} m (BS 7430 plate formula).`;
+      } else if (type === 'rodgrid') {
+        const gL = num('gridL'), gW = num('gridW'), sp = num('gridSpacing'), h = num('gridDepth');
+        const a = num('gridCondDia') / 2000, nR = parseInt(document.getElementById('rgNum').value);
+        const Lr = num('rodLength'), b = num('rodDia') / 2000;
+        const A = gL * gW, L1 = gridConductorLength(gL, gW, sp), sA = Math.sqrt(A);
+        const x = Math.max(gL, gW) / Math.min(gL, gW);
+        const { k1, k2 } = schwarzK(h / sA, x);
+        const ap = Math.sqrt(a * 2 * h);
+        const R1 = rho / (Math.PI * L1) * (Math.log(2 * L1 / ap) + k1 * L1 / sA - k2);
+        const R2 = rho / (2 * Math.PI * nR * Lr) * (Math.log(4 * Lr / b) - 1 + 2 * k1 * Lr / sA * Math.pow(Math.sqrt(nR) - 1, 2));
+        const Rm = rho / (Math.PI * L1) * (Math.log(2 * L1 / Lr) + k1 * L1 / sA - k2 + 1);
+        combinedR = (R1 * R2 - Rm * Rm) / (R1 + R2 - 2 * Rm);
+        singleR = R1;
+        detail = `<strong>Method:</strong> Schwarz (IEEE 80-2013 eqs. 53&ndash;56). Grid alone R<sub>1</sub> = ${fmt(R1, 3)} &#937;, rods alone R<sub>2</sub> = ${fmt(R2, 3)} &#937;, mutual R<sub>m</sub> = ${fmt(Rm, 3)} &#937;; R<sub>g</sub> = (R<sub>1</sub>R<sub>2</sub> &minus; R<sub>m</sub>&sup2;)/(R<sub>1</sub>+R<sub>2</sub>&minus;2R<sub>m</sub>). k<sub>1</sub> = ${fmt(k1, 3)}, k<sub>2</sub> = ${fmt(k2, 3)} (aspect ${fmt(x)}), L<sub>1</sub> = ${fmt(L1, 0)} m. Assumes rods spread around the grid in uniform soil; "Single" column shows grid alone.`;
+        extra.push(['Grid alone R1', fmt(R1, 3)], ['Rods alone R2', fmt(R2, 3)], ['Mutual Rm', fmt(Rm, 3)], ['k1', fmt(k1, 3)], ['k2', fmt(k2, 3)]);
       }
 
       document.getElementById('singleR').textContent = singleR.toFixed(2);
@@ -283,11 +508,13 @@
       document.getElementById('targetRval').textContent = target.toFixed(1);
 
       const pass = combinedR <= target;
-      lastEarthResult = { type, rho, singleR: singleR.toFixed(2), combinedR: combinedR.toFixed(2), target, pass };
-      document.getElementById('status').textContent = pass ? '\u2713 OK' : '\u2717 Too High';
-      document.getElementById('status').style.color = pass ? '#a5d6a7' : '#ef9a9a';
+      lastEarthResult = { type, rho: rhoM, season, rhoD: fmt(rho, 1), singleR: singleR.toFixed(2), combinedR: combinedR.toFixed(2), R: combinedR, target, pass, extra, detail };
+      const st = document.getElementById('status');
+      st.textContent = pass ? '✓ OK' : '✗ Too High';
+      st.style.color = '';
+      st.className = 'result-value ' + (pass ? 'st-pass' : 'st-fail');
+      document.getElementById('calcDetail').innerHTML = detail + `<br>Design &#961;<sub>d</sub> = ${fmt(rhoM, 0)} &times; ${fmt(season, 2)} (seasonal) = <strong>${fmt(rho, 0)} &#937;&middot;m</strong>.`;
 
-      // Recommendation
       const rec = document.getElementById('recommendation');
       if (pass) {
         rec.innerHTML = `<strong>&#10003; Result:</strong> Estimated earth resistance of <strong>${combinedR.toFixed(2)} &#937;</strong> meets the target of <strong>${target.toFixed(1)} &#937;</strong>. Confirm with field measurements per AS/NZS 3017 (fall-of-potential test).`;
@@ -297,8 +524,8 @@
       } else {
         let advice = `<strong>&#10005; Result:</strong> Estimated earth resistance of <strong>${combinedR.toFixed(2)} &#937;</strong> exceeds target of <strong>${target.toFixed(1)} &#937;</strong>.<br><strong>Options:</strong><ul>`;
         if (type === 'rod') {
-          const neededN = Math.ceil(singleR / target * 1.3);
-          advice += `<li>Increase to approximately <strong>${neededN} rods</strong> (with spacing &#8805; rod length)</li>`;
+          advice += neededN ? `<li>Increase to <strong>${neededN} rods</strong> in the same arrangement at the same spacing (mutual resistance included)</li>`
+                            : `<li>Adding rods at this spacing cannot reach the target (mutual resistance limits the benefit) &mdash; increase spacing or rod length</li>`;
           advice += `<li>Use longer rods (3.0&ndash;6.0 m) to reach lower-resistivity layers</li>`;
         }
         advice += `<li>Augment with horizontal strip/ring earth</li>`;
@@ -306,10 +533,227 @@
         advice += `<li>Combine rod + grid configuration</li></ul>`;
         rec.innerHTML = advice;
         rec.className = 'warn-box';
+        rec.style.borderLeftColor = ''; rec.style.background = '';
       }
 
       document.getElementById('resultSection').style.display = 'block';
+      saveLocal();
     }
+
+    // ---- EPR / touch / step ----
+    function calcTouch() {
+      if (!lastEarthResult) { OmniToast.show('Calculate earth resistance first', 'warn'); return; }
+      const R = lastEarthResult.R, Ia = num('ia'), IG = num('faultI'), t = num('faultT');
+      const rhoS = num('rhoS'), hs = num('hS'), kb = parseFloat(document.getElementById('bodyW').value);
+      const rho = designRho();
+      if (!(Ia > 0) || !(IG >= 0) || !(t > 0) || !(rhoS > 0) || !(hs >= 0)) { OmniToast.show('Enter valid fault / surface inputs', 'warn'); return; }
+      const ttV = R * Ia, epr = R * IG;
+      // IEEE 80 eq. 27 surface derating; eqs. 32/33 (50 kg: 0.116, 70 kg: 0.157)
+      const Cs = hs > 0 ? 1 - 0.09 * (1 - rho / rhoS) / (2 * hs + 0.09) : 1;
+      const rs = hs > 0 ? rhoS : rho;
+      const eT = (1000 + 1.5 * Cs * rs) * kb / Math.sqrt(t);
+      const eS = (1000 + 6 * Cs * rs) * kb / Math.sqrt(t);
+      const set = (id, v, ok) => { const e = document.getElementById(id); e.textContent = fmt(v, 0); e.className = 'result-value ' + (ok ? 'st-pass' : 'st-fail'); };
+      set('ttV', ttV, ttV <= 50); document.getElementById('ttV').textContent = fmt(ttV, 2);
+      set('eprV', epr, epr <= eT);
+      set('eTouch', eT, true); set('eStep', eS, true);
+      document.getElementById('eTouch').className = document.getElementById('eStep').className = 'result-value';
+      const ttOk = ttV <= 50, eprOk = epr <= eT;
+      const adv = document.getElementById('touchAdvice');
+      adv.className = (ttOk && eprOk) ? 'info-box' : 'warn-box';
+      adv.innerHTML = `<strong>TT:</strong> R<sub>A</sub>&times;I<sub>a</sub> = ${fmt(R, 2)} &times; ${Ia} = <strong>${fmt(ttV, 2)} V</strong> ${ttOk ? '&le; 50 V &#10003;' : '&gt; 50 V &#10007; &mdash; max R<sub>A</sub> = ' + fmt(50 / Ia, 1) + ' &#937;'}.<br>`
+        + `<strong>EPR:</strong> ${fmt(IG, 0)} A &times; ${fmt(R, 2)} &#937; = <strong>${fmt(epr, 0)} V</strong>. Surface derating C<sub>s</sub> = ${fmt(Cs, 3)}. `
+        + (eprOk ? 'EPR is below the tolerable touch voltage, so touch/step are inherently compliant (IEEE 80 &sect;16).'
+                 : 'EPR exceeds tolerable touch voltage &mdash; a detailed mesh/step voltage study (IEEE 80 &sect;16, ENA EG-0) and transferred-potential review (AS 2067, AS/NZS 3835) is required.')
+        + `<br><em>Uses the design (seasonal) &#961; for C<sub>s</sub>. I<sub>G</sub> should be the grid current after split factor, not the total fault current.</em>`;
+      lastTouch = { ttV, epr, eT, eS, Cs, Ia, IG, t, rhoS, hs, kb, ttOk, eprOk };
+      document.getElementById('touchResult').style.display = 'block';
+      saveLocal();
+    }
+
+    // ---- Conductor sizing ----
+    // AS/NZS 3000:2018 Table 5.1 (copper active -> copper earthing conductor), indicative
+    const TABLE51 = [[1,1],[1.5,1.5],[2.5,2.5],[4,2.5],[6,2.5],[10,4],[16,6],[25,6],[35,10],[50,16],[70,25],[95,25],[120,35],[150,50],[185,70],[240,95],[300,120],[400,120],[500,120],[630,120]];
+    const STD_SIZES = [1,1.5,2.5,4,6,10,16,25,35,50,70,95,120,150,185,240,300,400,500,630];
+    function calcConductor() {
+      const act = parseFloat(document.getElementById('activeSize').value);
+      const I = num('ecI') * 1000, t = num('ecT'), k = num('kVal');
+      if (!(I > 0) || !(t > 0) || !(k > 0)) { OmniToast.show('Enter positive I, t and k', 'warn'); return; }
+      const tbl = (TABLE51.find(r => r[0] === act) || [0, 0])[1];
+      const S = I * Math.sqrt(t) / k;
+      const need = Math.max(tbl, S);
+      const sel = STD_SIZES.find(x => x >= need);
+      document.getElementById('tblS').textContent = tbl;
+      document.getElementById('adS').textContent = fmt(S, 1);
+      document.getElementById('selS').textContent = sel ? sel : '> 630';
+      lastCond = { act, I, t, k, tbl, S, sel };
+      document.getElementById('condResult').style.display = 'block';
+      saveLocal();
+    }
+
+    // ---- Wenner interpreter ----
+    function addWennerRow(a = '', r = '') {
+      const tb = document.querySelector('#wennerTable tbody');
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><input type="number" class="wa" min="0.1" step="0.5" value="${a}"></td><td><input type="number" class="wr" min="0" step="0.1" value="${r}"></td><td class="wrho">&mdash;</td><td><button class="btn-export" onclick="this.closest('tr').remove()" aria-label="Remove">&times;</button></td>`;
+      tb.appendChild(tr);
+    }
+    function wennerRows() {
+      return [...document.querySelectorAll('#wennerTable tbody tr')].map(tr => ({ a: parseFloat(tr.querySelector('.wa').value), R: parseFloat(tr.querySelector('.wr').value), tr }));
+    }
+    function twoLayerRhoA(r1, r2, h, a) {
+      const K = (r2 - r1) / (r2 + r1);
+      let s = 0, Kn = 1;
+      for (let n = 1; n <= 200; n++) {
+        Kn *= K;
+        if (Math.abs(Kn) < 1e-7) break;
+        const q = 2 * n * h / a;
+        s += Kn / Math.sqrt(1 + q * q) - Kn / Math.sqrt(4 + q * q);
+      }
+      return r1 * (1 + 4 * s);
+    }
+    function interpretWenner() {
+      const rows = wennerRows();
+      const pts = [];
+      rows.forEach(o => {
+        const ok = o.a > 0 && o.R > 0;
+        o.tr.querySelector('.wrho').textContent = ok ? fmt(2 * Math.PI * o.a * o.R, 1) : '—';
+        if (ok) pts.push({ a: o.a, rho: 2 * Math.PI * o.a * o.R });
+      });
+      if (pts.length < 3) { OmniToast.show('Enter at least 3 valid readings', 'warn'); return; }
+      pts.sort((p, q) => p.a - q.a);
+      const lo = Math.min(...pts.map(p => p.rho)), hi = Math.max(...pts.map(p => p.rho));
+      const aMin = pts[0].a, aMax = pts[pts.length - 1].a;
+      const err = (r1, r2, h) => { let e = 0; pts.forEach(p => { const d = Math.log(twoLayerRhoA(r1, r2, h, p.a) / p.rho); e += d * d; }); return e / pts.length; };
+      let best = { e: Infinity };
+      const N = 24, ls = (x0, x1, i) => x0 * Math.pow(x1 / x0, i / (N - 1));
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (let k = 0; k < N; k++) {
+        const r1 = ls(lo / 2, hi * 2, i), r2 = ls(lo / 5, hi * 5, j), h = ls(aMin / 10, aMax * 2, k);
+        const e = err(r1, r2, h); if (e < best.e) best = { e, r1, r2, h };
+      }
+      // pattern search refinement in log space
+      let step = 0.2;
+      while (step > 1e-4) {
+        let improved = false;
+        for (const key of ['r1', 'r2', 'h']) for (const sgn of [1, -1]) {
+          const c = { ...best }; c[key] *= Math.exp(sgn * step);
+          c.e = err(c.r1, c.r2, c.h);
+          if (c.e < best.e) { best = c; improved = true; }
+        }
+        if (!improved) step /= 2;
+      }
+      const rms = Math.sqrt(best.e) * 100;
+      document.getElementById('wRho1').textContent = fmt(best.r1, 0);
+      document.getElementById('wH').textContent = fmt(best.h, 2);
+      document.getElementById('wRho2').textContent = fmt(best.r2, 0);
+      document.getElementById('wErr').textContent = fmt(rms, 1) + '%';
+      lastWenner = { pts, ...best, rms };
+      drawWenner();
+      const L = num('rodLength') || 2.4;
+      const atL = twoLayerRhoA(best.r1, best.r2, best.h, Math.max(L, aMin));
+      const cons = Math.max(best.r1, best.r2);
+      const outside = best.h > aMax || best.h < aMin / 2;
+      document.getElementById('wennerAdvice').innerHTML =
+        `Model: &#961;<sub>1</sub> = ${fmt(best.r1, 0)} &#937;&middot;m over h = ${fmt(best.h, 2)} m, &#961;<sub>2</sub> = ${fmt(best.r2, 0)} &#937;&middot;m (reflection K = ${fmt((best.r2 - best.r1) / (best.r2 + best.r1), 3)}).`
+        + (outside ? ' <em>Layer depth is outside the tested spacings &mdash; treat as poorly constrained.</em>' : '')
+        + (rms > 15 ? ' <em>Poor fit &mdash; soil may not be two-layer; consider the conservative value.</em>' : '')
+        + `<br>Uniform-soil design value: <button class="btn-export" onclick="useRho(${atL.toFixed(1)})">Use &#961;<sub>a</sub> at a = ${fmt(Math.max(L, aMin), 1)} m (${fmt(atL, 0)})</button> <button class="btn-export" onclick="useRho(${cons.toFixed(1)})">Use conservative max(&#961;<sub>1</sub>,&#961;<sub>2</sub>) (${fmt(cons, 0)})</button>`;
+      document.getElementById('wennerResult').style.display = 'block';
+      saveLocal();
+    }
+    function useRho(v) {
+      document.getElementById('soilRes').value = Math.round(v);
+      document.getElementById('soilType').value = '';
+      updateDesignRho();
+      OmniToast.show('Measured ρ set to ' + Math.round(v) + ' Ω·m (seasonal factor still applies)', 'info');
+    }
+    function drawWenner() {
+      const w = lastWenner; if (!w) return;
+      const W = 360, H = 200, m = { l: 48, r: 10, t: 10, b: 32 };
+      const aMin = w.pts[0].a, aMax = w.pts[w.pts.length - 1].a;
+      const xs = [], curve = [];
+      for (let i = 0; i <= 60; i++) { const a = aMin * Math.pow(aMax / aMin || 1, i / 60); curve.push([a, twoLayerRhoA(w.r1, w.r2, w.h, a)]); }
+      const ys = curve.map(c => c[1]).concat(w.pts.map(p => p.rho));
+      const yMin = Math.min(...ys) * 0.9, yMax = Math.max(...ys) * 1.1;
+      const lx = a => m.l + (aMax > aMin ? Math.log(a / aMin) / Math.log(aMax / aMin) : 0.5) * (W - m.l - m.r);
+      const ly = r => H - m.b - (r - yMin) / (yMax - yMin) * (H - m.t - m.b);
+      const path = curve.map((c, i) => (i ? 'L' : 'M') + lx(c[0]).toFixed(1) + ',' + ly(c[1]).toFixed(1)).join('');
+      const dots = w.pts.map(p => `<circle cx="${lx(p.a).toFixed(1)}" cy="${ly(p.rho).toFixed(1)}" r="4" fill="var(--text-fail)"/>`).join('');
+      const tick = v => `<text x="${m.l - 4}" y="${ly(v) + 4}" text-anchor="end" font-size="10" fill="currentColor">${fmt(v, 0)}</text>`;
+      document.getElementById('wennerPlot').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Apparent resistivity vs spacing" style="color:var(--text-primary)">
+        <line x1="${m.l}" y1="${H - m.b}" x2="${W - m.r}" y2="${H - m.b}" stroke="currentColor" stroke-width="0.6"/>
+        <line x1="${m.l}" y1="${m.t}" x2="${m.l}" y2="${H - m.b}" stroke="currentColor" stroke-width="0.6"/>
+        ${tick(yMin / 0.9 * 0.9 + 0)}${tick((yMin + yMax) / 2)}${tick(yMax)}
+        <text x="${m.l}" y="${H - 18}" font-size="10" fill="currentColor">${fmt(aMin, 1)}</text><text x="${W - m.r}" y="${H - 18}" text-anchor="end" font-size="10" fill="currentColor">${fmt(aMax, 1)}</text>
+        <text x="${(W + m.l) / 2}" y="${H - 4}" text-anchor="middle" font-size="10" fill="currentColor">Spacing a (m, log)  &#8212; line: two-layer model, dots: measured &#961;a</text>
+        <path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2"/>${dots}</svg>`;
+    }
+
+    // ---- Save / load ----
+    const SAVE_IDS = () => [...document.querySelectorAll('.main-content input[id], .main-content select[id]')].filter(e => e.type !== 'file').map(e => e.id);
+    function gatherState() {
+      const st = { v: 1, fields: {}, wenner: wennerRows().map(o => [o.a, o.R]) };
+      SAVE_IDS().forEach(id => st.fields[id] = document.getElementById(id).value);
+      return st;
+    }
+    function applyState(st) {
+      if (!st || !st.fields) return;
+      Object.entries(st.fields).forEach(([id, v]) => { const e = document.getElementById(id); if (e && e.type !== 'file') e.value = v; });
+      if (Array.isArray(st.wenner)) {
+        document.querySelector('#wennerTable tbody').innerHTML = '';
+        st.wenner.forEach(([a, r]) => addWennerRow(Number.isFinite(a) ? a : '', Number.isFinite(r) ? r : ''));
+      }
+      toggleElectrodeInputs(); updateDesignRho();
+    }
+    function saveLocal() { try { localStorage.setItem(LS_KEY, JSON.stringify(gatherState())); } catch (e) {} }
+    function saveJSON() {
+      const blob = new Blob([JSON.stringify(gatherState(), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'earthing-inputs.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    function loadJSON(inp) {
+      const f = inp.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => { try { applyState(JSON.parse(rd.result)); saveLocal(); OmniToast.show('Inputs loaded', 'info'); } catch (e) { OmniToast.show('Invalid JSON file', 'warn'); } inp.value = ''; };
+      rd.readAsText(f);
+    }
+
+    // ---- Printable calc sheet ----
+    function printReport() {
+      if (!lastEarthResult) { OmniToast.show('Calculate first', 'warn'); return; }
+      const r = lastEarthResult, sel = id => { const e = document.getElementById(id); return e.options ? e.options[e.selectedIndex].text : e.value; };
+      const typeIn = { rod: ['rodArr','numElectrodes','rodLength','rodDia','rodSpacing'], strip: ['stripLength','stripWidth','stripDepth'], grid: ['gridL','gridW','gridSpacing'], plate: ['plateArea','plateDepth'], rodgrid: ['gridL','gridW','gridSpacing','gridDepth','gridCondDia','rgNum','rodLength','rodDia'] }[r.type];
+      const lbl = id => { const l = document.querySelector(`label[for="${id}"]`); return l ? l.textContent : id; };
+      let rows = ['soilRes','seasonF','targetR','electrodeType','electrodeMat'].concat(typeIn).map(id => `<tr><td>${esc(lbl(id))}</td><td>${esc(sel(id))}</td></tr>`).join('');
+      let h = `<h2>Earthing Calculation Sheet</h2><p>Generated ${esc(new Date().toLocaleString())} &mdash; OMNI Earthing Calculator. Estimates only; verify by measurement (AS/NZS 3017, IEEE 81).</p>
+        <h3>Inputs</h3><table>${rows}</table>
+        <h3>Results</h3><table><tr><td>Design resistivity &#961;<sub>d</sub></td><td>${r.rhoD} &#937;&middot;m</td></tr><tr><td>Single electrode / grid R</td><td>${r.singleR} &#937;</td></tr><tr><td>System R</td><td>${r.combinedR} &#937;</td></tr><tr><td>Target</td><td>${r.target} &#937; &mdash; ${r.pass ? 'PASS' : 'FAIL'}</td></tr></table>
+        <p>${r.detail}</p>`;
+      if (lastTouch) { const t = lastTouch; h += `<h3>EPR &amp; Touch Voltage</h3><table><tr><td>TT R<sub>A</sub>&times;I<sub>a</sub> (&le; 50 V, AS/NZS 3000)</td><td>${fmt(t.ttV)} V &mdash; ${t.ttOk ? 'PASS' : 'FAIL'}</td></tr><tr><td>EPR = I<sub>G</sub>&times;R (I<sub>G</sub> = ${t.IG} A)</td><td>${fmt(t.epr, 0)} V</td></tr><tr><td>Tolerable touch / step (IEEE 80, t = ${t.t} s, C<sub>s</sub> = ${fmt(t.Cs, 3)})</td><td>${fmt(t.eT, 0)} V / ${fmt(t.eS, 0)} V &mdash; ${t.eprOk ? 'EPR below touch limit' : 'Detailed study required'}</td></tr></table>`; }
+      if (lastCond) { const c = lastCond; h += `<h3>Earthing Conductor</h3><table><tr><td>AS/NZS 3000 Table 5.1 (active ${c.act} mm&sup2;)</td><td>${c.tbl} mm&sup2;</td></tr><tr><td>Adiabatic S = I&radic;t/k (I = ${fmt(c.I / 1000, 2)} kA, t = ${c.t} s, k = ${c.k})</td><td>${fmt(c.S, 1)} mm&sup2;</td></tr><tr><td>Selected</td><td>${c.sel || '> 630'} mm&sup2; Cu</td></tr></table>`; }
+      if (lastWenner) { const w = lastWenner; h += `<h3>Wenner Soil Survey</h3><table><tr><th>a (m)</th><th>&#961;<sub>a</sub> (&#937;&middot;m)</th></tr>${w.pts.map(p => `<tr><td>${p.a}</td><td>${fmt(p.rho, 1)}</td></tr>`).join('')}</table><p>Two-layer fit: &#961;<sub>1</sub> = ${fmt(w.r1, 0)}, h = ${fmt(w.h, 2)} m, &#961;<sub>2</sub> = ${fmt(w.r2, 0)} &#937;&middot;m (RMS ${fmt(w.rms, 1)}%).</p>`; }
+      h += `<h3>References</h3><p>AS/NZS 3000:2018 Section 5; AS/NZS 3017; AS 2067; ENA EG-0; BS 7430; IEEE 80-2013; IEEE 81; IEC 60364-5-54.</p>`;
+      const rs = document.getElementById('reportSheet');
+      rs.innerHTML = h;
+      document.body.classList.add('printing');
+      const done = () => { document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done);
+      window.print();
+      setTimeout(done, 500);
+    }
+
+    // ---- init ----
+    (function init() {
+      const as = document.getElementById('activeSize');
+      as.innerHTML = TABLE51.map(r => `<option value="${r[0]}"${r[0] === 16 ? ' selected' : ''}>${r[0]}</option>`).join('');
+      let st = null; try { st = JSON.parse(localStorage.getItem(LS_KEY)); } catch (e) {}
+      if (st) applyState(st);
+      if (!document.querySelector('#wennerTable tbody tr')) [[1, 15.9], [2, 7.2], [4, 3.2], [8, 1.5], [16, 0.8]].forEach(p => addWennerRow(p[0], p[1]));
+      document.getElementById('soilRes').addEventListener('input', updateDesignRho);
+      document.getElementById('seasonF').addEventListener('input', () => { document.getElementById('seasonSel').value = 'custom'; updateDesignRho(); });
+      document.querySelector('.main-content').addEventListener('change', saveLocal);
+      toggleElectrodeInputs(); updateDesignRho();
+    })();
   </script>
-  <script src="omni-utils.js"></script></body>
+</body>
 </html>

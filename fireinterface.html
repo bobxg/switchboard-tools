@@ -24,8 +24,19 @@
         .filter-row label { display: flex; align-items: center; gap: 4px; cursor: pointer; padding: 6px 12px; border: 1px solid var(--border-light); background: var(--bg-input); font-size: 0.9em; color: var(--text-primary); }
         .filter-row label:hover { background: var(--bg-info); }
         .filter-row input[type="checkbox"] { margin: 0; }
+        .matrix-table td.cell-edit { cursor: pointer; position: relative; user-select: none; }
+        .matrix-table td.has-note::after { content: ''; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: #7c3aed; }
+        .matrix-table td.cell-sel { outline: 2px solid #7c3aed; outline-offset: -2px; }
+        .matrix-table th .hdr-btn { background: none; border: none; color: inherit; cursor: pointer; padding: 0 2px; font-size: 0.95em; opacity: 0.8; }
+        .fi-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+        .fi-tools input[type=text], .fi-tools select, .fi-note textarea, .fi-zones textarea { padding: 6px 8px; border: 1px solid var(--border-light); background: var(--bg-input); color: var(--text-primary); font: inherit; max-width: 100%; box-sizing: border-box; }
+        .fi-note { border: 1px solid var(--border-light); border-left: 4px solid #7c3aed; padding: 12px 16px; margin: 12px 0; background: var(--bg-input); }
+        .fi-note textarea, .fi-zones textarea { width: 100%; min-height: 60px; }
+        .fi-zones .zl { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.9em; margin: 6px 0 10px; }
+        .fi-zones .zl label { display: flex; gap: 4px; align-items: center; }
+        .fi-mode label { margin-right: 10px; }
         @media (max-width: 768px) { .matrix-table { font-size: 0.75em; } .matrix-table th, .matrix-table td { padding: 4px; } }
-        @media print { .top-tabs, .calc-button, .filter-row { display: none !important; } .matrix-table th { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+        @media print { .top-tabs, .calc-button, .btn-export, .filter-row, .fi-tools, .fi-note, .fi-zones, .fi-noprint { display: none !important; } .matrix-table th { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
   </style>
 </head>
 <body>
@@ -34,11 +45,58 @@
     <h1>Fire Systems Interface Matrix</h1>
     <p>Cause-and-effect interface matrix for fire detection and essential services per <strong>AS 1670.1</strong>, <strong>AS 1668.1</strong>, <strong>NCC E1/E2</strong>. Shows what electrical systems respond to fire alarm signals.</p>
 
+    <div class="calc-section fi-noprint">
+      <h2>Building / NCC Preset</h2>
+      <div class="fi-tools">
+        <label>Class <select id="bClass">
+          <option value="2">2 &mdash; Residential units</option><option value="3">3 &mdash; Hotel / boarding</option>
+          <option value="5" selected>5 &mdash; Office</option><option value="6">6 &mdash; Retail</option>
+          <option value="7">7 &mdash; Carpark / warehouse</option><option value="8">8 &mdash; Factory / lab</option>
+          <option value="9a">9a &mdash; Health care</option><option value="9b">9b &mdash; Assembly / school</option><option value="9c">9c &mdash; Aged care</option>
+        </select></label>
+        <label><input type="checkbox" id="bSprink" checked /> Sprinklered</label>
+        <label><input type="checkbox" id="bTall" /> Effective height &gt; 25 m</label>
+        <label><input type="checkbox" id="bKitchen" /> Commercial kitchen</label>
+        <label><input type="checkbox" id="bGas" /> Gas suppression room</label>
+        <button class="calc-button" onclick="applyPreset()">Apply Preset</button>
+      </div>
+      <div id="presetOut" style="font-size:0.9em;"></div>
+      <p style="font-size:0.85em;color:var(--text-secondary);">Simplified screening only. It removes systems that typically don't apply and adds back ones that do (NCC 2022 Vol 1: E1D5 sprinklers over 25 m, Part E2 smoke hazard management / Spec 21 stair pressurisation, E3D4 emergency lifts over 25 m, E4D9 EWIS). Confirm against the fire engineering brief and the NCC clauses and edition for your project.</p>
+    </div>
+
     <div class="calc-section">
       <h2>Filter Systems</h2>
       <div class="filter-row" id="filterRow"></div>
+      <div class="fi-tools fi-mode">
+        <strong>Click a cell to:</strong>
+        <label><input type="radio" name="cellMode" value="note" checked onchange="setMode()" /> View notes / clause</label>
+        <label><input type="radio" name="cellMode" value="cycle" onchange="setMode()" /> Edit (cycle ON &rarr; OFF &rarr; TRIP &rarr; MON &rarr; N/A)</label>
+      </div>
+      <div class="fi-tools" id="editTools" style="display:none;">
+        <input type="text" id="newTrig" placeholder="New trigger (cause)" />
+        <button class="calc-button" onclick="addTrigger()">+ Trigger</button>
+        <input type="text" id="newSys" placeholder="New system (effect)" />
+        <input type="text" id="newSysCat" placeholder="Category" style="width:110px;" />
+        <button class="calc-button" onclick="addSystem()">+ System</button>
+        <span style="font-size:0.85em;color:var(--text-secondary);">Use &#9998; / &times; in the headers to rename or delete.</span>
+      </div>
       <button class="calc-button" onclick="generateMatrix()">Generate Matrix</button>
       <button class="btn-export" onclick="exportFireMatrix()">Export CSV</button>
+      <button class="btn-export" onclick="commissioningSheet()">Commissioning Test Sheet</button>
+      <button class="btn-export" onclick="saveJSON()">Save JSON</button>
+      <button class="btn-export" onclick="document.getElementById('loadFile').click()">Load JSON</button>
+      <input type="file" id="loadFile" accept=".json,application/json" style="display:none" onchange="loadJSON(this)" />
+      <button class="btn-export" onclick="resetMatrix()">Reset to Typical</button>
+      <div id="saveStatus" style="font-size:0.8em;color:var(--text-secondary);margin-top:6px;"></div>
+    </div>
+
+    <div class="calc-section fi-zones">
+      <h2>Fire Zones (optional)</h2>
+      <p style="font-size:0.9em;">Enter zones or floors, one per line or comma-separated. Each zone-scoped trigger gets one row per zone, and each zone-scoped system gets one column per zone. A zone trigger then acts only on its own zone's equipment; other zones default to N/A. Leave this blank for a building-wide matrix.</p>
+      <textarea id="zoneList" placeholder="e.g. L1, L2, L3, Basement"></textarea>
+      <div><strong style="font-size:0.9em;">Zone-scoped triggers:</strong><div class="zl" id="zTrig"></div></div>
+      <div><strong style="font-size:0.9em;">Zone-scoped systems:</strong><div class="zl" id="zSys"></div></div>
+      <button class="calc-button" onclick="applyZones()">Apply Zones</button>
     </div>
 
     <div class="legend">
@@ -47,9 +105,11 @@
       <div class="legend-item"><div class="legend-box" style="background:var(--bg-legend-trip);"></div> TRIP &mdash; Trip/Isolate</div>
       <div class="legend-item"><div class="legend-box" style="background:var(--bg-legend-mon);"></div> MON &mdash; Monitor/Alarm</div>
       <div class="legend-item"><div class="legend-box" style="background:var(--bg-legend-na);"></div> N/A &mdash; Not Applicable</div>
+      <div class="legend-item"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#7c3aed;"></span> Project note</div>
     </div>
 
     <div id="matrixContainer" style="overflow-x:auto;"></div>
+    <div id="notePanel"></div>
 
     <div class="calc-section" style="margin-top:24px;">
       <h2>Standards Reference</h2>
@@ -69,28 +129,28 @@
     </div>
   </div>
   <script>
-    // Define the fire interface matrix data
-    const triggers = [
+    // ---- Typical (default) data ----
+    const DEF_TRIGGERS = [
       { id: 'alarm', name: 'Fire Alarm (General)' },
       { id: 'evac', name: 'Evacuation Signal' },
       { id: 'alert', name: 'Alert Signal' },
-      { id: 'sprinkler', name: 'Sprinkler Flow Switch' },
-      { id: 'smoke_zone', name: 'Smoke Detector (Zone)' },
-      { id: 'thermal', name: 'Thermal Detector' },
-      { id: 'manual', name: 'Manual Call Point (MCP)' },
+      { id: 'sprinkler', name: 'Sprinkler Flow Switch', zoned: true },
+      { id: 'smoke_zone', name: 'Smoke Detector (Zone)', zoned: true },
+      { id: 'thermal', name: 'Thermal Detector', zoned: true },
+      { id: 'manual', name: 'Manual Call Point (MCP)', zoned: true },
       { id: 'gas', name: 'Gas Suppression Trigger' },
       { id: 'power_fail', name: 'Mains Power Failure' },
     ];
 
-    const systems = [
+    const DEF_SYSTEMS = [
       { id: 'em_light', name: 'Emergency Lighting', cat: 'Essential' },
       { id: 'exit_signs', name: 'Exit Signs', cat: 'Essential' },
       { id: 'ewis', name: 'EWIS Speakers', cat: 'Fire' },
       { id: 'fire_pump', name: 'Fire Pump', cat: 'Fire' },
-      { id: 'smoke_fan', name: 'Smoke Exhaust Fans', cat: 'Smoke' },
+      { id: 'smoke_fan', name: 'Smoke Exhaust Fans', cat: 'Smoke', zoned: true },
       { id: 'stair_press', name: 'Stairwell Pressurisation', cat: 'Smoke' },
-      { id: 'smoke_damper', name: 'Smoke/Fire Dampers', cat: 'Smoke' },
-      { id: 'hvac', name: 'HVAC Systems', cat: 'HVAC' },
+      { id: 'smoke_damper', name: 'Smoke/Fire Dampers', cat: 'Smoke', zoned: true },
+      { id: 'hvac', name: 'HVAC Systems', cat: 'HVAC', zoned: true },
       { id: 'lifts', name: 'Passenger Lifts', cat: 'Vertical' },
       { id: 'fire_lift', name: 'Fire Service Lift', cat: 'Vertical' },
       { id: 'access', name: 'Access Control (Mag Locks)', cat: 'Security' },
@@ -103,71 +163,356 @@
       { id: 'normal_power', name: 'Normal Power (GPOs)', cat: 'General' },
     ];
 
-    // Matrix: trigger &#8594; system &#8594; action (ON/OFF/TRIP/MON/NA)
-    const matrix = {
-      'alarm':      { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'MON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'TRIP', kitchen_hood:'OFF', gen:'ON', normal_light:'NA', normal_power:'NA' },
+    // Matrix: trigger -> system -> action (ON/OFF/TRIP/MON/NA)
+    const DEF_MATRIX = {
+      'alarm':      { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'MON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'TRIP', kitchen_hood:'OFF', gen:'MON', normal_light:'NA', normal_power:'NA' },
       'evac':       { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'NA', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'NA', kitchen_hood:'OFF', gen:'NA', normal_light:'NA', normal_power:'NA' },
       'alert':      { em_light:'NA', exit_signs:'NA', ewis:'ON', fire_pump:'NA', smoke_fan:'NA', stair_press:'NA', smoke_damper:'NA', hvac:'NA', lifts:'NA', fire_lift:'NA', access:'NA', cctv:'MON', bms:'MON', gas_shut:'NA', kitchen_hood:'NA', gen:'NA', normal_light:'NA', normal_power:'NA' },
-      'sprinkler':  { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'ON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'TRIP', kitchen_hood:'OFF', gen:'ON', normal_light:'NA', normal_power:'NA' },
-      'smoke_zone': { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'MON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'MON', fire_lift:'MON', access:'NA', cctv:'MON', bms:'MON', gas_shut:'NA', kitchen_hood:'NA', gen:'NA', normal_light:'NA', normal_power:'NA' },
+      'sprinkler':  { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'ON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'TRIP', kitchen_hood:'OFF', gen:'MON', normal_light:'NA', normal_power:'NA' },
+      'smoke_zone': { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'MON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'NA', kitchen_hood:'NA', gen:'NA', normal_light:'NA', normal_power:'NA' },
       'thermal':    { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'MON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'TRIP', kitchen_hood:'OFF', gen:'NA', normal_light:'NA', normal_power:'NA' },
-      'manual':     { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'MON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'TRIP', kitchen_hood:'OFF', gen:'ON', normal_light:'NA', normal_power:'NA' },
-      'gas':        { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'NA', smoke_fan:'OFF', stair_press:'NA', smoke_damper:'TRIP', hvac:'OFF', lifts:'NA', fire_lift:'NA', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'NA', kitchen_hood:'OFF', gen:'NA', normal_light:'OFF', normal_power:'OFF' },
+      'manual':     { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'MON', smoke_fan:'ON', stair_press:'ON', smoke_damper:'TRIP', hvac:'OFF', lifts:'TRIP', fire_lift:'ON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'TRIP', kitchen_hood:'OFF', gen:'MON', normal_light:'NA', normal_power:'NA' },
+      // Gas suppression: normal light/power TRIP = protected room's supplies only (see default note), not whole building
+      'gas':        { em_light:'ON', exit_signs:'ON', ewis:'ON', fire_pump:'NA', smoke_fan:'OFF', stair_press:'NA', smoke_damper:'TRIP', hvac:'OFF', lifts:'NA', fire_lift:'NA', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'NA', kitchen_hood:'OFF', gen:'NA', normal_light:'TRIP', normal_power:'TRIP' },
       'power_fail': { em_light:'ON', exit_signs:'ON', ewis:'MON', fire_pump:'ON', smoke_fan:'MON', stair_press:'MON', smoke_damper:'NA', hvac:'NA', lifts:'MON', fire_lift:'MON', access:'TRIP', cctv:'MON', bms:'MON', gas_shut:'NA', kitchen_hood:'NA', gen:'ON', normal_light:'OFF', normal_power:'OFF' },
     };
 
-    const categories = [...new Set(systems.map(s => s.cat))];
+    // Default per-cell notes (trigger|system)
+    const DEF_NOTES = {
+      'gas|normal_light': 'Protected room only (agent hold-off / ventilation isolation). Do not isolate building-wide supplies; scope per fire engineer.',
+      'gas|normal_power': 'Protected room only, e.g. IT room UPS/PDU isolation where the design requires it. Scope per fire engineer.',
+      'power_fail|gen': 'Generator start on mains failure via ATS. It is not started by a fire alarm.',
+      'alarm|access': 'Fail-safe locks release on fire alarm so occupants can get out. Coordinate with the security consultant.',
+    };
 
-    // Build filter checkboxes
+    // Rationale + clause by system (typical guidance; verify against current editions)
+    const SYS_CLAUSE = {
+      em_light: 'Maintained/non-maintained luminaires operate on loss of normal supply. Fire alarm does not normally switch them. AS/NZS 2293.1; NCC E4D2-E4D4.',
+      exit_signs: 'Exit signs remain illuminated; operate on loss of supply. AS/NZS 2293.1; NCC E4D5.',
+      ewis: 'Alert / evacuation tones and PA via the FIP-EWIS interface. AS 1670.4; NCC E4D9.',
+      fire_pump: 'Starts on pressure drop / sprinkler flow; FIP monitors run and fault. AS 2941; AS 2118.1; supply as safety service AS/NZS 3000 cl 7.2.',
+      smoke_fan: 'Smoke exhaust starts in the fire zone under FIP control, with fire fan control panel override. AS 1668.1 smoke control; supply per AS/NZS 3000 cl 7.2.',
+      stair_press: 'Stair pressurisation starts on alarm. AS 1668.1 pressurisation systems; NCC E2D (Spec 21 where applicable).',
+      smoke_damper: 'Dampers drive to fire mode (close/open per smoke control design). AS 1668.1; AS 1682.',
+      hvac: 'Air-handling plant shuts down or goes to smoke mode in the affected zone. AS 1668.1 cl on zone smoke control and shutdown.',
+      lifts: 'Lifts home to the designated level and park doors-open. AS 1735.2 fire service recall; AS 1670.1 ancillary control.',
+      fire_lift: 'Emergency lift transfers to fire service control. NCC E3D4 (emergency lifts); AS 1735.2.',
+      access: 'Electromagnetic locks on paths of travel release on alarm. NCC D3D (door hardware); AS 1670.1 ancillary control.',
+      cctv: 'Monitor only; may call up cameras for the alarm zone. AS 1670.1 ancillary (non-fire) interface.',
+      bms: 'Monitor only; BMS receives status. Smoke control commands come from the FIP, not the BMS. AS 1670.1 ancillary interface.',
+      gas_shut: 'Gas solenoid closes on alarm where the gas design requires it. AS/NZS 5601.1.',
+      kitchen_hood: 'Kitchen exhaust stops, or keeps running per the fire engineer. Hood suppression interlocks. AS 1668.1; AS 1668.2.',
+      gen: 'Starts on mains failure. Monitored by the FIP where it supplies safety services. AS/NZS 3000 cl 7.2; AS/NZS 3010.',
+      normal_light: 'Normally unaffected by a fire alarm. Project-specific.',
+      normal_power: 'Normally unaffected by a fire alarm. Project-specific.',
+    };
+
+    const ACTIONS = ['ON', 'OFF', 'TRIP', 'MON', 'NA'];
+    const STORE_KEY = 'omni-fire-matrix-v1';
+    const clone = o => JSON.parse(JSON.stringify(o));
+    const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function defaultState() {
+      return { triggers: clone(DEF_TRIGGERS), systems: clone(DEF_SYSTEMS), matrix: clone(DEF_MATRIX), notes: clone(DEF_NOTES), over: {}, zones: [], preset: null };
+    }
+    let st = defaultState();
+    try { const raw = localStorage.getItem(STORE_KEY); if (raw) { const p = JSON.parse(raw); if (p && p.triggers && p.systems && p.matrix) st = Object.assign(defaultState(), p); } } catch (e) {}
+
+    let mode = 'note';
+    let selKey = null;
+
+    function save() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(st)); document.getElementById('saveStatus').textContent = 'Saved to this browser ' + new Date().toLocaleTimeString(); } catch (e) {}
+    }
+
+    // ---- Expanded rows/cols (zones) ----
+    function rows() {
+      const out = [];
+      st.triggers.forEach(t => {
+        if (t.zoned && st.zones.length) st.zones.forEach(z => out.push({ key: t.id + '@' + z, base: t.id, zone: z, name: t.name + ' — ' + z }));
+        else out.push({ key: t.id, base: t.id, zone: null, name: t.name });
+      });
+      return out;
+    }
+    function cols(sysList) {
+      const out = [];
+      sysList.forEach(s => {
+        if (s.zoned && st.zones.length) st.zones.forEach(z => out.push({ key: s.id + '@' + z, base: s.id, zone: z, name: s.name + ' — ' + z, cat: s.cat }));
+        else out.push({ key: s.id, base: s.id, zone: null, name: s.name, cat: s.cat });
+      });
+      return out;
+    }
+    function cellVal(r, c) {
+      const k = r.key + '|' + c.key;
+      if (st.over[k]) return st.over[k];
+      if (r.zone && c.zone && r.zone !== c.zone) return 'NA';
+      return (st.matrix[r.base] && st.matrix[r.base][c.base]) || 'NA';
+    }
+    function setCell(r, c, v) {
+      if (r.key === r.base && c.key === c.base) { (st.matrix[r.base] = st.matrix[r.base] || {})[c.base] = v; delete st.over[r.key + '|' + c.key]; }
+      else st.over[r.key + '|' + c.key] = v;
+    }
+    function cellNote(r, c) {
+      return st.notes[r.key + '|' + c.key] || (r.key !== r.base || c.key !== c.base ? st.notes[r.base + '|' + c.base] : '') || '';
+    }
+    const clsFor = a => ({ ON: 'cell-on', OFF: 'cell-off', TRIP: 'cell-trip', MON: 'cell-monitor' }[a] || 'cell-na');
+
+    function categories() { return [...new Set(st.systems.map(s => s.cat))]; }
+
     function buildFilters() {
       const row = document.getElementById('filterRow');
-      categories.forEach(cat => {
+      const prev = {}; row.querySelectorAll('input').forEach(i => prev[i.value] = i.checked);
+      row.innerHTML = '';
+      categories().forEach(cat => {
         const label = document.createElement('label');
-        label.innerHTML = `<input type="checkbox" checked value="${cat}" onchange="generateMatrix()" /> ${cat}`;
+        label.innerHTML = `<input type="checkbox" ${prev[cat] === false ? '' : 'checked'} value="${esc(cat)}" onchange="generateMatrix()" /> ${esc(cat)}`;
         row.appendChild(label);
       });
     }
+    function visibleCols() {
+      const checked = [...document.querySelectorAll('#filterRow input:checked')].map(i => i.value);
+      return cols(st.systems.filter(s => checked.includes(s.cat)));
+    }
 
     function generateMatrix() {
-      const checked = [...document.querySelectorAll('#filterRow input:checked')].map(i => i.value);
-      const filteredSystems = systems.filter(s => checked.includes(s.cat));
-
-      if (filteredSystems.length === 0) {
+      const cs = visibleCols();
+      if (cs.length === 0) {
         document.getElementById('matrixContainer').innerHTML = '<div class="warn-box">No system categories selected. Check at least one filter above.</div>';
         return;
       }
-
+      const ed = mode === 'cycle';
       let html = '<table class="matrix-table"><thead><tr><th class="row-header">Trigger &#8595; / Response &#8594;</th>';
-      filteredSystems.forEach(s => {
-        html += `<th style="writing-mode:vertical-rl;text-orientation:mixed;min-width:35px;padding:8px 4px;">${s.name}</th>`;
+      cs.forEach(c => {
+        const btns = ed && (!c.zone || c.zone === st.zones[0]) ? `<br><button class="hdr-btn" title="Rename" onclick="renameItem('s','${c.base}')">&#9998;</button><button class="hdr-btn" title="Delete" onclick="deleteItem('s','${c.base}')">&times;</button>` : '';
+        html += `<th style="writing-mode:vertical-rl;text-orientation:mixed;min-width:35px;padding:8px 4px;" title="${esc(c.name)}">${esc(c.name)}${btns}</th>`;
       });
       html += '</tr></thead><tbody>';
-
-      triggers.forEach(t => {
-        html += `<tr><th class="row-header">${t.name}</th>`;
-        filteredSystems.forEach(s => {
-          const action = matrix[t.id]?.[s.id] || 'NA';
-          let cls = 'cell-na';
-          if (action === 'ON') cls = 'cell-on';
-          else if (action === 'OFF') cls = 'cell-off';
-          else if (action === 'TRIP') cls = 'cell-trip';
-          else if (action === 'MON') cls = 'cell-monitor';
-          html += `<td class="${cls}">${action}</td>`;
+      rows().forEach((r, ri) => {
+        const btns = ed && (!r.zone || r.zone === st.zones[0]) ? ` <button class="hdr-btn" title="Rename" onclick="renameItem('t','${r.base}')">&#9998;</button><button class="hdr-btn" title="Delete" onclick="deleteItem('t','${r.base}')">&times;</button>` : '';
+        html += `<tr><th class="row-header">${esc(r.name)}${btns}</th>`;
+        cs.forEach((c, ci) => {
+          const a = cellVal(r, c);
+          const note = cellNote(r, c);
+          const k = r.key + '|' + c.key;
+          const tip = (note ? 'Note: ' + note + '\n' : '') + (SYS_CLAUSE[c.base] || '');
+          html += `<td class="${clsFor(a)} cell-edit${note ? ' has-note' : ''}${k === selKey ? ' cell-sel' : ''}" data-r="${ri}" data-c="${ci}" title="${esc(tip)}">${a}</td>`;
         });
         html += '</tr>';
       });
-
       html += '</tbody></table>';
-      document.getElementById('matrixContainer').innerHTML = html;
+      const cont = document.getElementById('matrixContainer');
+      cont.innerHTML = html;
+      const rs = rows();
+      cont.querySelectorAll('td.cell-edit').forEach(td => td.addEventListener('click', () => onCell(rs[+td.dataset.r], cs[+td.dataset.c])));
+    }
+
+    function onCell(r, c) {
+      if (mode === 'cycle') {
+        const cur = cellVal(r, c);
+        setCell(r, c, ACTIONS[(ACTIONS.indexOf(cur) + 1) % ACTIONS.length]);
+        save(); generateMatrix(); return;
+      }
+      selKey = r.key + '|' + c.key;
+      showNote(r, c);
+      generateMatrix();
+    }
+
+    function showNote(r, c) {
+      const k = r.key + '|' + c.key;
+      const sys = st.systems.find(s => s.id === c.base);
+      document.getElementById('notePanel').innerHTML = `<div class="fi-note">
+        <strong>${esc(r.name)} &rarr; ${esc(c.name)}: ${cellVal(r, c)}</strong>
+        <p style="margin:6px 0;font-size:0.9em;"><em>Typical basis:</em> ${esc(SYS_CLAUSE[c.base] || (sys ? 'User-defined system; add the basis in the project note.' : ''))}</p>
+        <label style="font-size:0.9em;">Project note (delay timers, zone conditions, cause/effect logic):</label>
+        <textarea id="noteText">${esc(cellNote(r, c))}</textarea>
+        <div class="fi-tools"><button class="calc-button" id="noteSave">Save Note</button><button class="btn-export" id="noteClose">Close</button></div></div>`;
+      document.getElementById('noteSave').onclick = () => {
+        const v = document.getElementById('noteText').value.trim();
+        if (v) st.notes[k] = v; else delete st.notes[k];
+        save(); generateMatrix(); OmniToast.show('Note saved', 'success');
+      };
+      document.getElementById('noteClose').onclick = () => { selKey = null; document.getElementById('notePanel').innerHTML = ''; generateMatrix(); };
+    }
+
+    function setMode() {
+      mode = document.querySelector('input[name=cellMode]:checked').value;
+      document.getElementById('editTools').style.display = mode === 'cycle' ? 'flex' : 'none';
+      generateMatrix();
+    }
+
+    function slug(name, list) {
+      let b = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'item', id = b, n = 2;
+      while (list.some(x => x.id === id)) id = b + '_' + n++;
+      return id;
+    }
+    function addTrigger() {
+      const el = document.getElementById('newTrig'), name = el.value.trim();
+      if (!name) { OmniToast.show('Enter a trigger name', 'warn'); return; }
+      const id = slug(name, st.triggers);
+      st.triggers.push({ id, name }); st.matrix[id] = {};
+      el.value = ''; refreshAll();
+    }
+    function addSystem() {
+      const el = document.getElementById('newSys'), name = el.value.trim();
+      const cat = document.getElementById('newSysCat').value.trim() || 'Other';
+      if (!name) { OmniToast.show('Enter a system name', 'warn'); return; }
+      st.systems.push({ id: slug(name, st.systems), name, cat });
+      el.value = ''; refreshAll();
+    }
+    function renameItem(kind, id) {
+      const list = kind === 't' ? st.triggers : st.systems;
+      const it = list.find(x => x.id === id); if (!it) return;
+      const n = prompt('Rename:', it.name);
+      if (n && n.trim()) { it.name = n.trim(); refreshAll(); }
+    }
+    function deleteItem(kind, id) {
+      const list = kind === 't' ? st.triggers : st.systems;
+      const it = list.find(x => x.id === id); if (!it) return;
+      if (!confirm('Delete "' + it.name + '"?')) return;
+      list.splice(list.indexOf(it), 1);
+      if (kind === 't') delete st.matrix[id];
+      else Object.values(st.matrix).forEach(m => delete m[id]);
+      refreshAll();
+    }
+
+    // ---- Zones ----
+    function buildZoneUI() {
+      document.getElementById('zoneList').value = st.zones.join(', ');
+      document.getElementById('zTrig').innerHTML = st.triggers.map(t => `<label><input type="checkbox" value="${esc(t.id)}" ${t.zoned ? 'checked' : ''} /> ${esc(t.name)}</label>`).join('');
+      document.getElementById('zSys').innerHTML = st.systems.map(s => `<label><input type="checkbox" value="${esc(s.id)}" ${s.zoned ? 'checked' : ''} /> ${esc(s.name)}</label>`).join('');
+    }
+    function applyZones() {
+      const zs = [...new Set(document.getElementById('zoneList').value.split(/[,\n]/).map(z => z.trim()).filter(Boolean))];
+      if (zs.length > 30) { OmniToast.show('Maximum 30 zones', 'warn'); return; }
+      st.zones = zs;
+      const zt = new Set([...document.querySelectorAll('#zTrig input:checked')].map(i => i.value));
+      const zsy = new Set([...document.querySelectorAll('#zSys input:checked')].map(i => i.value));
+      st.triggers.forEach(t => t.zoned = zt.has(t.id));
+      st.systems.forEach(s => s.zoned = zsy.has(s.id));
+      save(); generateMatrix();
+      OmniToast.show(zs.length ? zs.length + ' zones applied' : 'Zones cleared (building-wide matrix)', 'success');
+    }
+
+    // ---- NCC presets (simplified screening) ----
+    function applyPreset() {
+      const cls = document.getElementById('bClass').value;
+      const spr = document.getElementById('bSprink').checked;
+      const tall = document.getElementById('bTall').checked;
+      const kit = document.getElementById('bKitchen').checked;
+      const gasR = document.getElementById('bGas').checked;
+      const msgs = [];
+      const want = {
+        fire_pump: spr, sprinkler: spr,
+        stair_press: tall,
+        fire_lift: tall,
+        ewis: tall || ['3', '9a', '9b', '9c'].includes(cls),
+        kitchen_hood: kit, gas_shut: true, gas: gasR,
+        smoke_fan: tall || ['6', '7', '9b'].includes(cls) || !spr,
+      };
+      if (tall && !spr) msgs.push('Over 25 m effective height generally needs sprinklers (NCC E1D5). Check whether "Sprinklered" should be ticked.');
+      if (['9a', '9c'].includes(cls) && !spr) msgs.push('Class 9a/9c usually needs sprinklers and smoke detection with zone smoke control. Check NCC E1D, E2D and Spec 20/21.');
+      if (cls === '2' || cls === '3') msgs.push('Class 2/3: smoke alarms or detection per Spec 20. EWIS is generally needed for Class 3 and for buildings over 25 m (NCC E4D9).');
+      if (!tall) msgs.push('Not over 25 m: stair pressurisation and the emergency lift are removed. Add them back if the fire engineering brief requires them.');
+      const removed = [], added = [];
+      Object.entries(want).forEach(([id, on]) => {
+        const isT = !!DEF_TRIGGERS.find(t => t.id === id);
+        const list = isT ? st.triggers : st.systems, defs = isT ? DEF_TRIGGERS : DEF_SYSTEMS;
+        const have = list.find(x => x.id === id);
+        if (!on && have) { list.splice(list.indexOf(have), 1); removed.push(have.name); }
+        else if (on && !have) {
+          const d = clone(defs.find(x => x.id === id));
+          const idx = defs.indexOf(defs.find(x => x.id === id));
+          list.splice(Math.min(idx, list.length), 0, d); added.push(d.name);
+          if (isT && !st.matrix[id]) st.matrix[id] = clone(DEF_MATRIX[id]);
+          if (!isT) st.triggers.forEach(t => { if (DEF_MATRIX[t.id] && st.matrix[t.id] && !(id in st.matrix[t.id])) st.matrix[t.id][id] = DEF_MATRIX[t.id][id]; });
+        }
+      });
+      st.preset = { cls, spr, tall, kit, gasR };
+      refreshAll();
+      document.getElementById('presetOut').innerHTML = `<div class="info-box"><strong>Class ${esc(cls)}${spr ? ', sprinklered' : ', unsprinklered'}${tall ? ', over 25 m' : ''}.</strong>` +
+        (removed.length ? `<br>Removed: ${removed.map(esc).join(', ')}` : '') + (added.length ? `<br>Added: ${added.map(esc).join(', ')}` : '') +
+        (msgs.length ? '<ul style="margin:6px 0 0 18px;padding:0;">' + msgs.map(m => `<li>${esc(m)}</li>`).join('') + '</ul>' : '') + '</div>';
+    }
+
+    function refreshAll() { save(); buildFilters(); buildZoneUI(); generateMatrix(); }
+
+    function resetMatrix() {
+      if (!confirm('Reset to the typical matrix? Your edits, notes and zones will be lost.')) return;
+      st = defaultState(); selKey = null; document.getElementById('notePanel').innerHTML = ''; document.getElementById('presetOut').innerHTML = '';
+      document.getElementById('filterRow').innerHTML = '';
+      refreshAll();
+    }
+
+    // ---- Export / save ----
+    function exportFireMatrix() {
+      const cs = visibleCols();
+      if (!cs.length) { OmniToast.show('No system categories selected. Tick at least one filter to export.', 'warn'); return; }
+      const headers = ['Trigger / Response'].concat(cs.map(c => c.name));
+      const rs = rows().map(r => [r.name].concat(cs.map(c => cellVal(r, c))));
+      const noteRows = [];
+      rows().forEach(r => cs.forEach(c => { const n = cellNote(r, c); if (n) noteRows.push(['NOTE: ' + r.name + ' -> ' + c.name].concat([n])); }));
+      OmniExport.toCSV(headers, rs.concat(noteRows.length ? [[]].concat(noteRows) : []), 'fire-interface-matrix');
+    }
+
+    function saveJSON() {
+      const blob = new Blob([JSON.stringify(st, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'fire-interface-matrix.json';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    function loadJSON(inp) {
+      const f = inp.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          const p = JSON.parse(rd.result);
+          if (!p.triggers || !p.systems || !p.matrix) throw new Error('bad');
+          st = Object.assign(defaultState(), p); document.getElementById('filterRow').innerHTML = '';
+          refreshAll(); OmniToast.show('Matrix loaded', 'success');
+        } catch (e) { OmniToast.show('Not a valid fire matrix JSON file', 'error'); }
+        inp.value = '';
+      };
+      rd.readAsText(f);
+    }
+
+    // ---- Commissioning test sheet (AS 1670.1 / AS 1851 witness test) ----
+    function commissioningSheet() {
+      const cs = visibleCols();
+      const items = [];
+      rows().forEach(r => cs.forEach(c => {
+        const a = cellVal(r, c);
+        if (a !== 'NA') items.push({ r, c, a, note: cellNote(r, c) });
+      }));
+      if (!items.length) { OmniToast.show('No active cause/effect pairs to test', 'warn'); return; }
+      const verb = { ON: 'Activates / starts', OFF: 'Shuts down', TRIP: 'Trips / isolates / releases', MON: 'Status monitored / alarm indicated' };
+      let n = 0, lastT = null;
+      let body = '';
+      items.forEach(it => {
+        if (it.r.key !== lastT) { body += `<tr class="grp"><td colspan="8">Cause: ${esc(it.r.name)}</td></tr>`; lastT = it.r.key; }
+        body += `<tr><td>${++n}</td><td>${esc(it.c.name)}</td><td><b>${it.a}</b> &mdash; ${verb[it.a] || ''}${it.note ? '<br><small>' + esc(it.note) + '</small>' : ''}</td><td><small>${esc(SYS_CLAUSE[it.c.base] || '')}</small></td><td class="bx">&#9744; Pass &#9744; Fail</td><td></td><td></td><td></td></tr>`;
+      });
+      const p = st.preset;
+      const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Fire C&amp;E Commissioning Test Sheet</title><style>
+        body{font-family:Arial,sans-serif;font-size:11px;margin:16px;color:#000;background:#fff}h1{font-size:16px;margin:0 0 4px}
+        table{width:100%;border-collapse:collapse;margin-top:8px}th,td{border:1px solid #444;padding:4px;vertical-align:top;text-align:left}
+        th{background:#ddd}tr.grp td{background:#eef;font-weight:bold}td.bx{white-space:nowrap}.hdr td{border:none;padding:2px 6px}
+        @media print{button{display:none}tr{page-break-inside:avoid}th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>
+        <button onclick="window.print()">Print</button>
+        <h1>Fire Systems Cause &amp; Effect &mdash; Commissioning / Witness Test Sheet</h1>
+        <div>Commissioning tests per AS 1670.1 (commissioning section); routine and annual survey per AS 1851. Each line is one cause-to-effect pair from the project matrix.</div>
+        <table class="hdr"><tr><td>Project: ______________________</td><td>FIP / panel: ______________</td><td>Date: ____________</td></tr>
+        <tr><td>Building class: ${p ? esc(p.cls) + (p.spr ? ', sprinklered' : '') + (p.tall ? ', &gt;25 m' : '') : '________'}</td><td>Zones: ${st.zones.length ? esc(st.zones.join(', ')) : 'building-wide'}</td><td>Test items: ${n}</td></tr></table>
+        <table><thead><tr><th>#</th><th>Effect (system)</th><th>Expected response</th><th>Basis</th><th>Result</th><th>Time / delay (s)</th><th>Date</th><th>Witness signature</th></tr></thead><tbody>${body}</tbody></table>
+        <table class="hdr" style="margin-top:20px"><tr><td>Fire contractor: ____________________ Sign: __________</td><td>Electrical contractor: ____________________ Sign: __________</td></tr>
+        <tr><td>Certifier / fire engineer: ____________________ Sign: __________</td><td>Fire brigade / AHJ (if attending): ____________________</td></tr></table>
+        </body></html>`;
+      const w = window.open('', '_blank');
+      if (!w) { OmniToast.show('Pop-up blocked. Allow pop-ups to open the test sheet.', 'warn'); return; }
+      w.document.open(); w.document.write(html); w.document.close();
     }
 
     buildFilters();
+    buildZoneUI();
     generateMatrix();
-    function exportFireMatrix() {
-      var tbl = document.querySelector('#matrixContainer table');
-      if (!tbl) { OmniToast.show('Generate matrix first', 'warn'); return; }
-      OmniExport.tableToCSV(tbl, 'fire-interface-matrix');
-    }
   </script>
   <script src="omni-utils.js"></script>
 </body>

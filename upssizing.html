@@ -27,7 +27,7 @@
           <select id="battType"><option value="vrla" selected>VRLA (sealed lead-acid)</option><option value="lion">Lithium-ion</option><option value="nicd">Nickel-Cadmium</option></select>
         </div>
         <div class="input-group"><label for="redundancy">UPS Configuration</label>
-          <select id="redundancy"><option value="1">Single UPS (N)</option><option value="2" selected>Parallel Redundant (N+1)</option><option value="3">2N (fully redundant)</option></select>
+          <select id="redundancy"><option value="1">Single UPS (N)</option><option value="2" selected>Parallel Redundant (N+X)</option><option value="3">2N (fully redundant)</option></select>
         </div>
       </div>
       <div class="input-row three">
@@ -35,8 +35,54 @@
         <div class="input-group"><label for="ageingFactor">Battery Ageing Factor</label><input type="number" id="ageingFactor" value="0.8" min="0.5" max="1.0" step="0.05" /><span style="font-size:0.8em;color:var(--text-secondary);">0.8 typical for end-of-life capacity</span></div>
         <div class="input-group"><label for="rechargeHrs">Target Recharge Time (hours)</label><input type="number" id="rechargeHrs" value="8" min="1" step="1" /></div>
       </div>
+      <h3>UPS Modules &amp; Redundancy</h3>
+      <div class="input-row three">
+        <div class="input-group"><label for="moduleKVA">Module Rating (kVA)</label><input type="number" id="moduleKVA" value="40" min="1" step="5" /><span style="font-size:0.8em;color:var(--text-secondary);">0 = auto (single frame &ge; design)</span></div>
+        <div class="input-group"><label for="modulePF">Module Output PF (kW/kVA)</label><input type="number" id="modulePF" value="1.0" min="0.7" max="1" step="0.05" /></div>
+        <div class="input-group"><label for="redX">Redundant Modules X (for N+X)</label><input type="number" id="redX" value="1" min="0" max="4" step="1" /></div>
+      </div>
+      <h3>DC Bus &amp; Battery Block Data</h3>
+      <div class="info-box">Generic typical values are pre-filled when you change battery technology. Override with the manufacturer's data.</div>
+      <div class="input-row three">
+        <div class="input-group"><label for="dcNom">Nominal DC Bus (V)</label><input type="number" id="dcNom" value="480" min="12" step="12" /></div>
+        <div class="input-group"><label for="cellsPerBlock">Cells per Block</label><input type="number" id="cellsPerBlock" value="6" min="1" step="1" /></div>
+        <div class="input-group"><label for="cellNomV">Nominal Cell Voltage (V)</label><input type="number" id="cellNomV" value="2.0" min="0.5" step="0.1" /></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="cellEOD">End-of-Discharge (V/cell)</label><input type="number" id="cellEOD" value="1.75" min="0.5" step="0.01" /></div>
+        <div class="input-group"><label for="cellFloat">Float Voltage (V/cell)</label><input type="number" id="cellFloat" value="2.27" min="0.5" step="0.01" /></div>
+        <div class="input-group"><label for="blockAh">Block Capacity (Ah, C10)</label><input type="number" id="blockAh" value="100" min="1" step="1" /></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="invEff">Inverter Efficiency (DC&rarr;AC)</label><input type="number" id="invEff" value="0.94" min="0.5" max="1" step="0.01" /></div>
+        <div class="input-group"><label for="usableFrac">Usable Capacity Fraction (Ah method)</label><input type="number" id="usableFrac" value="0.8" min="0.1" max="1" step="0.05" /><span style="font-size:0.8em;color:var(--text-secondary);">Allows for high-rate discharge</span></div>
+        <div class="input-group"><label for="whPerKg">Battery Energy Density (Wh/kg)</label><input type="number" id="whPerKg" value="35" min="1" step="5" /></div>
+      </div>
+      <h3>Constant-Power Discharge Table (W per cell to EOD voltage)</h3>
+      <div class="info-box"><strong>Illustrative generic values only</strong> (typical 100 Ah high-rate VRLA at 1.75 V/cell, 25&deg;C). Replace with the manufacturer's constant-power table for the selected block and end voltage. Intermediate runtimes are interpolated log-log.</div>
+      <div style="overflow-x:auto;"><table class="data-table" id="cpTable"><thead><tr><th>Runtime (min)</th><th>W/cell</th></tr></thead><tbody></tbody></table></div>
+      <h3>Supply, Generator &amp; Room</h3>
+      <div class="input-row three">
+        <div class="input-group"><label for="supplyV">Supply Voltage L-L (V)</label><input type="number" id="supplyV" value="400" min="100" step="10" /></div>
+        <div class="input-group"><label for="rectEff">Rectifier Efficiency (AC&rarr;DC)</label><input type="number" id="rectEff" value="0.97" min="0.5" max="1" step="0.01" /></div>
+        <div class="input-group"><label for="inPF">Input Power Factor</label><input type="number" id="inPF" value="0.99" min="0.5" max="1" step="0.01" /></div>
+      </div>
+      <div class="input-row three">
+        <div class="input-group"><label for="rectType">Rectifier Type (generator factor)</label>
+          <select id="rectType"><option value="1.25" selected>IGBT / active front end (1.25&times;)</option><option value="1.5">12-pulse + filter (1.5&times;)</option><option value="2.0">6-pulse, no filter (2.0&times;)</option></select>
+        </div>
+        <div class="input-group"><label for="gasType">Battery Construction (gas emission)</label>
+          <select id="gasType"><option value="vrla" selected>Valve-regulated (VRLA)</option><option value="vented">Vented / flooded</option><option value="none">Li-ion (no H&#8322; on float)</option></select>
+        </div>
+        <div class="input-group"><label for="chargeMode">Charge Mode for Ventilation</label>
+          <select id="chargeMode"><option value="float" selected>Float</option><option value="boost">Boost</option></select>
+        </div>
+      </div>
       <button class="calc-button" onclick="calculate()">Calculate UPS Size</button>
       <button class="btn-export" onclick="exportUPSResult()">Export UPS Result as CSV</button>
+      <button class="btn-export" onclick="saveUPSJSON()">Save JSON</button>
+      <button class="btn-export" onclick="document.getElementById('loadUPSFile').click()">Load JSON</button>
+      <input type="file" id="loadUPSFile" accept=".json,application/json" style="display:none" onchange="loadUPSJSON(this)" />
     </div>
     <div id="resultSection" style="display:none;">
       <div class="result-box">
@@ -44,107 +90,263 @@
         <div class="result-grid">
           <div class="result-item"><div class="result-label">Design Load (kVA)</div><div class="result-value" id="resKVA">&mdash;</div></div>
           <div class="result-item"><div class="result-label">UPS Module Rating (kVA)</div><div class="result-value" id="resUPS">&mdash;</div></div>
-          <div class="result-item"><div class="result-label">Battery Capacity (Ah @ 480VDC)</div><div class="result-value" id="resAH">&mdash;</div></div>
-          <div class="result-item"><div class="result-label">Number of Battery Strings</div><div class="result-value" id="resStrings">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Battery Capacity (Ah @ <span id="resDcV">480</span> VDC)</div><div class="result-value" id="resAH">&mdash;</div></div>
+          <div class="result-item"><div class="result-label">Parallel Strings (governing)</div><div class="result-value" id="resStrings">&mdash;</div></div>
           <div class="result-item"><div class="result-label">Indicative Battery Weight (kg)</div><div class="result-value" id="resWeight">&mdash;</div></div>
           <div class="result-item"><div class="result-label">Recharge Current (A)</div><div class="result-value" id="resRecharge">&mdash;</div></div>
         </div>
       </div>
+      <div class="result-box" style="margin-top:16px;"><h3>Modules, Battery &amp; Supply Detail</h3><div style="overflow-x:auto;"><table class="data-table" id="detailTable"><tbody></tbody></table></div></div>
       <div id="notes" class="info-box" style="margin-top:16px;"></div>
     </div>
   </div>
   <script>
     const stdUPS = [10,15,20,30,40,50,60,80,100,120,150,160,200,225,250,300,400,500,600,750,800,1000];
 
-    function exportUPSResult() {
-      var rb = document.getElementById('resKVA');
-      if (!rb || rb.textContent === '\u2014') { OmniToast.show('Calculate first', 'warn'); return; }
-      OmniExport.toCSV(['Parameter','Value'],[
-        ['Design Load (kVA)', document.getElementById('resKVA').textContent],
-        ['UPS Module (kVA)', document.getElementById('resUPS').textContent],
-        ['Battery Capacity (Ah)', document.getElementById('resAH').textContent],
-        ['Battery Strings', document.getElementById('resStrings').textContent],
-        ['Battery Weight (kg)', document.getElementById('resWeight').textContent],
-        ['Recharge Current (A)', document.getElementById('resRecharge').textContent]
-      ], 'ups-sizing');
+    // Generic typical defaults per technology (user override). Not manufacturer data.
+    const TECH = {
+      vrla: { cells: 6, vNom: 2.0, eod: 1.75, vFloat: 2.27, ah: 100, whkg: 35, gas: 'vrla',
+              cp: [[5,420],[10,290],[15,225],[30,135],[60,80],[120,45]] },
+      lion: { cells: 14, vNom: 3.2, eod: 2.8, vFloat: 3.45, ah: 100, whkg: 120, gas: 'none',
+              cp: [[5,1400],[10,1000],[15,750],[30,380],[60,200],[120,100]] },
+      nicd: { cells: 10, vNom: 1.2, eod: 1.0, vFloat: 1.40, ah: 100, whkg: 25, gas: 'vented',
+              cp: [[5,190],[10,140],[15,110],[30,70],[60,40],[120,22]] }
+    };
+    // Simplified Cu XLPE multicore ampacity (A), same simplified AS/NZS 3008.1.1 basis as the Cable Sizing page
+    const CU_AMP = [[4,49],[6,63],[10,86],[16,115],[25,151],[35,185],[50,232],[70,287],[95,341],[120,391],[150,447],[185,509],[240,601]];
+    const STD_CB = [16,20,25,32,40,50,63,80,100,125,160,200,250,320,400,500,630,800,1000,1250,1600,2000,2500,3200,4000];
+    const INPUT_IDS = ['loadKW','loadPF','growthPct','autonomy','battType','redundancy','ambTemp','ageingFactor','rechargeHrs','moduleKVA','modulePF','redX','dcNom','cellsPerBlock','cellNomV','cellEOD','cellFloat','blockAh','invEff','usableFrac','whPerKg','supplyV','rectEff','inPF','rectType','gasType','chargeMode'];
+    let lastRows = null;
+
+    function renderCP(rows) {
+      const tb = document.querySelector('#cpTable tbody');
+      tb.innerHTML = rows.map((r,i) => `<tr><td><input type="number" class="cpT" data-i="${i}" value="${r[0]}" min="1" step="1" style="width:6em" /></td><td><input type="number" class="cpW" value="${r[1]}" min="0" step="1" style="width:7em" /></td></tr>`).join('');
     }
+    function readCP() {
+      const t = [...document.querySelectorAll('.cpT')].map(e => parseFloat(e.value));
+      const w = [...document.querySelectorAll('.cpW')].map(e => parseFloat(e.value));
+      return t.map((x,i) => [x, w[i]]).filter(r => r[0] > 0 && r[1] > 0).sort((p,q) => p[0]-q[0]);
+    }
+    function cpAt(tbl, mins) {
+      if (!tbl.length) return NaN;
+      if (mins <= tbl[0][0]) return tbl[0][1];
+      if (mins >= tbl[tbl.length-1][0]) return tbl[tbl.length-1][1] * (mins > tbl[tbl.length-1][0] ? tbl[tbl.length-1][0] / mins : 1);
+      for (let i = 0; i < tbl.length - 1; i++) {
+        const [t1,w1] = tbl[i], [t2,w2] = tbl[i+1];
+        if (mins >= t1 && mins <= t2) {
+          const f = Math.log(mins/t1) / Math.log(t2/t1);
+          return Math.exp(Math.log(w1) + f * (Math.log(w2) - Math.log(w1)));
+        }
+      }
+      return NaN;
+    }
+    function applyTech() {
+      const t = TECH[document.getElementById('battType').value];
+      const set = (id,v) => document.getElementById(id).value = v;
+      set('cellsPerBlock', t.cells); set('cellNomV', t.vNom); set('cellEOD', t.eod); set('cellFloat', t.vFloat);
+      set('blockAh', t.ah); set('whPerKg', t.whkg); set('gasType', t.gas);
+      set('usableFrac', document.getElementById('battType').value === 'lion' ? 0.9 : 0.8);
+      renderCP(t.cp);
+    }
+    function pickCable(I) {
+      let runs = 1;
+      while (runs < 8) {
+        for (const [mm, a] of CU_AMP) if (a * runs >= I) return { mm, runs, iz: a * runs };
+        runs++;
+      }
+      return null;
+    }
+    function nextCB(I) { for (const c of STD_CB) if (c >= I) return c; return Math.ceil(I/100)*100; }
+    const v = id => parseFloat(document.getElementById(id).value);
+
+    function exportUPSResult() {
+      if (!lastRows) { OmniToast.show('Calculate first', 'warn'); return; }
+      OmniExport.toCSV(['Parameter','Value'], lastRows, 'ups-sizing');
+    }
+    function gatherInputs() {
+      const o = {}; INPUT_IDS.forEach(id => o[id] = document.getElementById(id).value);
+      o.cpTable = readCP(); return o;
+    }
+    function applyInputs(o) {
+      INPUT_IDS.forEach(id => { if (o[id] !== undefined) document.getElementById(id).value = o[id]; });
+      if (Array.isArray(o.cpTable) && o.cpTable.length) renderCP(o.cpTable);
+    }
+    function persist() { try { localStorage.setItem('omni-upssizing', JSON.stringify(gatherInputs())); } catch (e) {} }
+    function saveUPSJSON() {
+      const blob = new Blob([JSON.stringify(gatherInputs(), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ups-sizing.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+    function loadUPSJSON(inp) {
+      const f = inp.files[0]; if (!f) return;
+      f.text().then(t => { applyInputs(JSON.parse(t)); calculate(); }).catch(() => OmniToast.show('Invalid JSON file', 'warn'));
+      inp.value = '';
+    }
+
     function calculate() {
-      const kw = parseFloat(document.getElementById('loadKW').value);
-      const pf = parseFloat(document.getElementById('loadPF').value);
-      const growth = parseFloat(document.getElementById('growthPct').value) / 100;
+      const kw = v('loadKW'), pf = v('loadPF'), growth = v('growthPct') / 100;
       const mins = parseInt(document.getElementById('autonomy').value);
       const battType = document.getElementById('battType').value;
       const config = parseInt(document.getElementById('redundancy').value);
-      const temp = parseFloat(document.getElementById('ambTemp').value);
-      const ageing = parseFloat(document.getElementById('ageingFactor').value);
-      const rechargeHrs = parseFloat(document.getElementById('rechargeHrs').value);
+      const temp = v('ambTemp'), ageing = v('ageingFactor'), rechargeHrs = v('rechargeHrs');
+      const modKVA = v('moduleKVA') || 0, modPF = v('modulePF'), X = Math.max(0, Math.round(v('redX') || 0));
+      const dcNom = v('dcNom'), cpb = Math.round(v('cellsPerBlock')), vCell = v('cellNomV'), eod = v('cellEOD'), vFl = v('cellFloat');
+      const blockAh = v('blockAh'), invEff = v('invEff'), usable = v('usableFrac'), whkg = v('whPerKg');
+      const Vs = v('supplyV'), rectEff = v('rectEff'), inPF = v('inPF'), genF = parseFloat(document.getElementById('rectType').value);
+      const gasType = document.getElementById('gasType').value, chargeMode = document.getElementById('chargeMode').value;
 
+      if (!(kw > 0) || !(pf > 0 && pf <= 1) || !(growth >= 0) || !(temp > -40 && temp < 80) || !(ageing > 0 && ageing <= 1) || !(rechargeHrs > 0)) {
+        if (window.OmniToast) OmniToast.show('Enter valid inputs: load > 0, PF 0-1, growth >= 0, ageing factor 0-1, recharge time > 0', 'warn');
+        return;
+      }
+      if (!(modKVA >= 0) || !(modPF > 0 && modPF <= 1) || !(dcNom > 0) || !(cpb >= 1) || !(vCell > 0) || !(eod > 0 && eod < vCell) || !(vFl >= vCell) || !(blockAh > 0) || !(invEff > 0 && invEff <= 1) || !(usable > 0 && usable <= 1) || !(whkg > 0) || !(Vs > 0) || !(rectEff > 0 && rectEff <= 1) || !(inPF > 0 && inPF <= 1)) {
+        if (window.OmniToast) OmniToast.show('Check module / battery / supply inputs (EOD < nominal < float, efficiencies 0-1)', 'warn');
+        return;
+      }
+      persist();
       const designKW = kw * (1 + growth);
       const designKVA = designKW / pf;
 
-      // UPS module sizing
-      let upsKVA;
-      if (config === 1) {
-        upsKVA = designKVA;
-      } else if (config === 2) {
-        // N+1: each module = designKVA, need N+1 modules; practical: single module &#8805; designKVA
-        upsKVA = designKVA;
+      // ---- UPS module sizing (N+X / 2N) ----
+      let N, perModKVA, unitLabel, installed, selectedUPS;
+      if (modKVA > 0) {
+        perModKVA = modKVA;
+        N = Math.max(Math.ceil(designKVA / modKVA - 1e-9), Math.ceil(designKW / (modKVA * modPF) - 1e-9));
       } else {
-        upsKVA = designKVA; // 2N: two independent UPS each &#8805; design
+        const s = Math.max(designKVA, designKW / modPF);
+        perModKVA = stdUPS.find(x => x >= s) || Math.ceil(s / 50) * 50;
+        N = 1;
       }
-      let selectedUPS = upsKVA;
-      for (const s of stdUPS) { if (s >= upsKVA) { selectedUPS = s; break; } }
-      if (selectedUPS < upsKVA) selectedUPS = Math.ceil(upsKVA / 50) * 50;
+      const Xeff = config === 1 ? 0 : (config === 2 ? X : 0);
+      const perSys = N + Xeff;
+      installed = config === 3 ? 2 * N : perSys;
+      const capKVA = N * perModKVA;
+      const loadNormal = designKVA / (config === 3 ? 2 * N : perSys) / perModKVA * 100; // % per module, all healthy (2N shares 50/50)
+      const loadFailed = designKVA / capKVA * 100; // X modules (or one 2N side) lost
+      const loadFailedKW = designKW / (N * perModKVA * modPF) * 100;
+      selectedUPS = capKVA;
+      unitLabel = config === 3 ? `2 systems &times; ${N} &times; ${perModKVA} kVA (2N)` : `${perSys} &times; ${perModKVA} kVA (N=${N}${Xeff ? ' + ' + Xeff : ''})`;
+      const redundPass = Math.max(loadFailed, loadFailedKW) <= 100;
 
-      // Battery sizing
-      const dcV = 480; // typical DC bus voltage
-      const inverterEff = 0.94;
-      const dcPower = designKW / inverterEff; // kW from battery
-      const dcCurrent = (dcPower * 1000) / dcV; // A
+      // ---- DC bus / battery strings ----
+      const vBlock = cpb * vCell;
+      const blocksPerString = Math.max(1, Math.round(dcNom / vBlock));
+      const cellsPerString = blocksPerString * cpb;
+      const vString = cellsPerString * vCell, vEOD = cellsPerString * eod, vFloatStr = cellsPerString * vFl;
+      // Battery supplies the full design kW of one system (2N: each side sized for full load)
+      const dcPowerW = designKW * 1000 / invEff;
+      const iEOD = dcPowerW / vEOD; // max current at end of discharge (constant power)
+      const iAvg = dcPowerW / ((vString + vEOD) / 2);
 
-      // Temperature derating
       let tempFactor = 1.0;
       if (battType === 'vrla') {
-        tempFactor = temp > 25 ? 1 - (temp - 25) * 0.005 : 1 + (25 - temp) * 0.005; // approx
-        tempFactor = Math.max(0.7, Math.min(1.1, tempFactor));
+        tempFactor = temp < 25 ? 1 - (25 - temp) * 0.008 : 1.0;   // ~0.8%/degC below 25 degC (IEEE 485 style)
+      } else if (battType === 'nicd') {
+        tempFactor = temp < 20 ? 1 - (20 - temp) * 0.006 : 1.0;   // IEEE 1115 style, typical
+      } else {
+        tempFactor = temp < 15 ? 1 - (15 - temp) * 0.01 : 1.0;    // Li-ion typical, BMS may limit
       }
-
-      // Required Ah = (DC current &times; time in hours) / (ageing &times; temp factor &times; depth of discharge)
-      const dod = battType === 'lion' ? 0.85 : 0.80; // depth of discharge
+      tempFactor = Math.max(0.6, Math.min(1.0, tempFactor));
       const hours = mins / 60;
-      const requiredAh = (dcCurrent * hours) / (ageing * tempFactor * dod);
+      // Ah method: average current x time / (ageing x temp x usable fraction)
+      const requiredAh = (iAvg * hours) / (ageing * tempFactor * usable);
+      const stringsAh = Math.max(1, Math.ceil(requiredAh / blockAh - 1e-9));
+      // Constant-power method (IEEE 485/1184 style): W/cell needed vs table at runtime
+      const cpTbl = readCP();
+      const wCellAvail = cpAt(cpTbl, mins);
+      const wCellNeed1 = dcPowerW / cellsPerString; // for one string
+      const stringsCP = wCellAvail > 0 ? Math.max(1, Math.ceil(wCellNeed1 / (wCellAvail * ageing * tempFactor) - 1e-9)) : NaN;
+      const numStrings = isNaN(stringsCP) ? stringsAh : Math.max(stringsAh, stringsCP);
+      const governing = isNaN(stringsCP) ? 'Ah method' : (stringsCP >= stringsAh ? 'constant-power table' : 'Ah method');
+      const installedAh = numStrings * blockAh;
+      const totalBlocks = numStrings * blocksPerString * (config === 3 ? 2 : 1);
+      const weight = numStrings * blockAh * vString / whkg * (config === 3 ? 2 : 1);
 
-      // Strings: each string provides requiredAh at nominal; parallel strings for redundancy
-      const stringAh = battType === 'lion' ? 100 : 100; // typical monobloc
-      const numStrings = Math.max(1, Math.ceil(requiredAh / stringAh));
+      // ---- Recharge & input ----
+      const rechargeCurrent = installedAh * (1 / rechargeHrs) * 1.1; // replace discharged Ah + ~10% charge inefficiency
+      const rechargeKW = rechargeCurrent * vFloatStr / 1000 / rectEff;
+      const inKW = designKW / (invEff * rectEff) + rechargeKW; // per UPS system
+      const inKVA = inKW / inPF;
+      const Iin = inKVA * 1000 / (Math.sqrt(3) * Vs);
+      const Ibyp = capKVA * 1000 / (Math.sqrt(3) * Vs);
+      const Iout = Ibyp;
+      const circuits = [['Rectifier input', Iin], ['Bypass input', Ibyp], ['UPS output', Iout]].map(([n, I]) => {
+        const cb = nextCB(I), cab = pickCable(cb);
+        return { n, I, cb, cab };
+      });
+      // ---- Generator ----
+      const genKVA = Math.max(inKVA, capKVA) * genF;
+      const genKVAstd = [20,30,45,60,80,100,125,150,200,250,300,350,400,500,600,750,800,1000,1250,1500,2000,2500].find(x => x >= genKVA) || Math.ceil(genKVA / 250) * 250;
+      // ---- Ventilation AS 3011 / IEC 62485-2: Q = 0.05 n Igas Crt 1e-3 (m3/h) ----
+      const igasTbl = { vrla: { float: 1, boost: 8 }, vented: { float: 5, boost: 20 } };
+      const igas = gasType === 'none' ? 0 : igasTbl[gasType][chargeMode];
+      const nCellsAll = cellsPerString * numStrings * (config === 3 ? 2 : 1);
+      const Qvent = 0.05 * cellsPerString * igas * blockAh * 1e-3 * numStrings * (config === 3 ? 2 : 1);
+      const ventArea = 28 * Qvent; // cm2, natural ventilation A = 28 x Q (IEC 62485-2 cl 7.3)
+      // ---- Heat ----
+      const sysEff = invEff * rectEff;
+      const heatKW = designKW * (1 / sysEff - 1); // total losses; 2N shares the load so total is ~ one system at full load (no-load losses ignored)
 
-      // Weight estimate
-      const whPerKg = battType === 'lion' ? 150 : battType === 'vrla' ? 35 : 25;
-      const totalWh = requiredAh * dcV;
-      const weight = totalWh / whPerKg;
-
-      // Recharge current
-      const rechargeCurrent = requiredAh / rechargeHrs * 1.1; // 10% overhead
-
+      const f = (x, d=0) => (isFinite(x) ? x.toFixed(d) : '&mdash;');
       document.getElementById('resKVA').textContent = designKVA.toFixed(0);
-      document.getElementById('resUPS').textContent = selectedUPS;
+      document.getElementById('resUPS').innerHTML = unitLabel;
+      document.getElementById('resDcV').textContent = vString.toFixed(0);
       document.getElementById('resAH').textContent = requiredAh.toFixed(0);
-      document.getElementById('resStrings').textContent = numStrings;
+      document.getElementById('resStrings').textContent = `${numStrings} × ${blocksPerString} blocks`;
       document.getElementById('resWeight').textContent = weight.toFixed(0);
       document.getElementById('resRecharge').textContent = rechargeCurrent.toFixed(1);
 
-      const configLabel = {1:'Single (N)', 2:'N+1 Parallel Redundant', 3:'2N Fully Redundant'}[config];
+      const pass = ok => ok ? '<span class="qc-ok">PASS</span>' : '<strong style="color:var(--danger,#c0392b)">FAIL</strong>';
+      const rows = [
+        ['Modules per system N (load ÷ module, kVA &amp; kW)', N],
+        ['Redundant modules X', config === 2 ? Xeff : (config === 3 ? '2N (second system)' : 0)],
+        ['Total modules installed', installed],
+        ['Load per module, all healthy (%)', f(loadNormal,1)],
+        ['Load per module with redundancy lost (% kVA / % kW)', `${f(loadFailed,1)} / ${f(loadFailedKW,1)} ${pass(redundPass)}`],
+        ['Blocks per string (V<sub>nom</sub> ÷ V<sub>block</sub>)', `${blocksPerString} (${cellsPerString} cells)`],
+        ['String voltage nominal / EOD / float (V)', `${f(vString)} / ${f(vEOD)} / ${f(vFloatStr)}`],
+        ['DC power from battery (kW)', f(dcPowerW/1000,1)],
+        ['Discharge current average / at EOD (A)', `${f(iAvg)} / ${f(iEOD)}`],
+        ['Temperature factor', f(tempFactor,3)],
+        ['Strings by Ah method', stringsAh],
+        ['Required W/cell (1 string) vs table at ' + mins + ' min', `${f(wCellNeed1)} vs ${f(wCellAvail)}`],
+        ['Strings by constant-power method', isNaN(stringsCP) ? '&mdash;' : stringsCP],
+        ['Governing method', governing],
+        ['Total battery blocks installed', totalBlocks],
+        ['UPS input power incl. recharge (kW / kVA)', `${f(inKW,1)} / ${f(inKVA,1)}`],
+        ...circuits.map(c => [`${c.n}: I<sub>B</sub> / CB / Cu XLPE cable`, `${f(c.I)} A / ${c.cb} A / ${c.cab ? (c.cab.runs > 1 ? c.cab.runs + '× ' : '') + c.cab.mm + ' mm² (I<sub>z</sub> ' + c.cab.iz + ' A)' : 'refer Cable Sizing'}`]),
+        ['Minimum generator rating (kVA)', `${f(genKVA)} → ${genKVAstd} kVA standard (×${genF})`],
+        ['Battery H₂ ventilation airflow (m³/h)', gasType === 'none' ? 'n/a (Li-ion — follow manufacturer / BMS)' : f(Qvent,2)],
+        ['Natural vent opening, inlet &amp; outlet each (cm²)', gasType === 'none' ? 'n/a' : f(ventArea)],
+        ['UPS heat rejection to room (kW)', f(heatKW,2)]
+      ];
+      document.querySelector('#detailTable tbody').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+      const strip = h => String(h).replace(/<[^>]+>/g, '').replace(/&times;/g, 'x').replace(/&mdash;/g, '-').replace(/&amp;/g, '&');
+      lastRows = [['Design Load (kVA)', designKVA.toFixed(0)], ['UPS Configuration', strip(unitLabel)], ['Battery Capacity required (Ah)', requiredAh.toFixed(0)],
+        ['Battery Strings', numStrings], ['Battery Weight (kg)', weight.toFixed(0)], ['Recharge Current (A)', rechargeCurrent.toFixed(1)]]
+        .concat(rows.map(r => [strip(r[0]), strip(r[1])]));
+
+      const configLabel = {1:'Single (N)', 2:'N+X Parallel Redundant', 3:'2N Fully Redundant'}[config];
       document.getElementById('notes').innerHTML = `
         <strong>Design Summary:</strong><br>
         &#8226; Critical load: ${kw} kW + ${(growth*100).toFixed(0)}% growth = ${designKW.toFixed(1)} kW / ${designKVA.toFixed(0)} kVA<br>
-        &#8226; Configuration: ${configLabel} ${config >= 2 ? '&mdash; total installed: ' + (config === 2 ? '2 &times; ' + selectedUPS + ' kVA modules' : '2 &times; ' + selectedUPS + ' kVA independent UPS') : ''}<br>
-        &#8226; Battery: ${battType.toUpperCase()} &mdash; ${requiredAh.toFixed(0)} Ah at ${dcV} VDC, ${numStrings} string(s), ${mins} min autonomy<br>
+        &#8226; Configuration: ${configLabel} &mdash; ${unitLabel}; redundant capacity ${capKVA} kVA / ${(capKVA*modPF).toFixed(0)} kW${redundPass ? '' : ' &mdash; <strong>load exceeds capacity with redundancy lost</strong>'}<br>
+        &#8226; Battery: ${battType.toUpperCase()} &mdash; ${numStrings} string(s) of ${blocksPerString} &times; ${blockAh} Ah blocks at ${vString.toFixed(0)} VDC nominal${config === 3 ? ' per system' : ''}, ${mins} min autonomy (governed by ${governing})<br>
         &#8226; Estimated battery weight: ${weight.toFixed(0)} kg &mdash; verify floor loading capacity<br>
-        &#8226; Recharge time: ${rechargeHrs} hours at ${rechargeCurrent.toFixed(1)} A<br>
-        <em>Refer to the AS 62040 series for detailed UPS requirements. Battery room ventilation sizing per manufacturer requirements and AS/NZS 3000 Cl. 5.4 (hydrogen hazard control).</em>
+        &#8226; Recharge: ${rechargeHrs} h at ${rechargeCurrent.toFixed(1)} A DC<br>
+        &#8226; Protection: I<sub>B</sub> &le; I<sub>n</sub> &le; I<sub>z</sub> (AS/NZS 3000 Cl 2.5.3). Cable sizes are indicative (simplified AS/NZS 3008.1.1 Cu XLPE multicore, no derating) &mdash; confirm installation method, grouping, voltage drop and fault rating in the Cable Sizing tool. Check upstream discrimination with UPS bypass and the UPS output short-circuit capability.<br>
+        &#8226; Generator: typical sizing factor 1.25&ndash;2&times; UPS input depending on rectifier THDi; confirm with generator and UPS manufacturers (walk-in / step loading, frequency window).<br>
+        &#8226; Ventilation: Q = 0.05 &times; n &times; I<sub>gas</sub> &times; C<sub>rt</sub> &times; 10<sup>&minus;3</sup> m&sup3;/h (AS 3011.2 / IEC 62485-2), I<sub>gas</sub> ${igas} mA/Ah (${chargeMode}); natural vent area A = 28 &times; Q cm&sup2;. Heat rejection excludes battery and room gains.<br>
+        <em>Refer to the AS 62040 series for UPS requirements. Battery installations: AS 3011.1/.2 (secondary batteries in buildings), AS 2676.1/.2 (vented / sealed batteries in buildings) and IEC 62485-2. Constant-power and density values are generic &mdash; replace with manufacturer data.</em>
       `;
       document.getElementById('resultSection').style.display = 'block';
     }
+
+    document.getElementById('battType').addEventListener('change', applyTech);
+    (function init() {
+      renderCP(TECH.vrla.cp);
+      try { const o = JSON.parse(localStorage.getItem('omni-upssizing') || 'null'); if (o) applyInputs(o); } catch (e) {}
+    })();
   </script>
   <script src="omni-utils.js"></script></body>
 </html>

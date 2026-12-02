@@ -13,7 +13,25 @@
         .badge-1680 { background: var(--bg-info); color: var(--accent); }
         .badge-ncc { background: var(--bg-pass); color: #16a34a; }
         .count-label { font-size: 0.9em; color: var(--text-secondary); margin-bottom: 8px; }
-        @media print { .top-tabs, .search-box { display: none !important; } }
+        @media (max-width: 700px) { #luxTable { display: block; overflow-x: auto; max-width: 100%; } .input-row { flex-wrap: wrap; } }
+        @media print { .top-tabs, .search-box, .no-print { display: none !important; } }
+        .ref-table th.sortable { cursor: pointer; user-select: none; }
+        .ref-table th.sortable::after { content: ' \21C5'; opacity: 0.4; font-size: 0.85em; }
+        .ref-table th.sort-asc::after { content: ' \25B2'; opacity: 0.9; }
+        .ref-table th.sort-desc::after { content: ' \25BC'; opacity: 0.9; }
+        .ref-table tr.selected-row { outline: 2px solid var(--accent); outline-offset: -2px; }
+        .badge-2293 { background: var(--bg-warn, #fff7ed); color: #c2410c; cursor: pointer; }
+        .empty-row td { text-align: center; color: var(--text-secondary); font-style: italic; padding: 16px; }
+        .row-btn { padding: 2px 8px; font-size: 0.85em; cursor: pointer; border: 1px solid var(--accent); background: var(--bg-input); color: var(--accent); border-radius: 3px; margin: 1px; }
+        .tool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+        .tool-grid > div { min-width: 0; }
+        .tool-grid .input-row { flex-wrap: wrap; }
+        .tool-grid .input-group { min-width: 0; flex: 1 1 120px; }
+        .tool-grid input, .tool-grid select { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+        .small-note { font-size: 0.85em; color: var(--text-secondary); }
+        .table-wrap { overflow-x: auto; max-width: 100%; }
+        #schedTable input { width: 100%; min-width: 90px; box-sizing: border-box; }
+        .lpd-pass { color: #16a34a; font-weight: bold; } .lpd-fail { color: #dc2626; font-weight: bold; }
   </style>
 </head>
 <body>
@@ -21,7 +39,7 @@
 
   <div class="main-content">
     <h1>Illuminance Levels Reference</h1>
-    <p>Maintained illuminance (lux) requirements by space type per <strong>AS/NZS 1680.1</strong>, <strong>AS/NZS 1680.2</strong> series, and <strong>NCC Section J6</strong>. Use the search to filter.</p>
+    <p>Maintained illuminance (lux) requirements by space type per <strong>AS/NZS 1680.1</strong>, <strong>AS/NZS 1680.2</strong> series, and <strong>NCC 2022 Section J6</strong> (indicative power density), with AS/NZS 2293.1 emergency cross-reference. Use the search to filter.</p>
 
     <div class="calc-section">
       <input type="text" class="search-box" id="searchBox" placeholder="Search by space type, building, or task (e.g. 'office', 'hospital', 'corridor')&#8230;" oninput="filterTable()" />
@@ -51,16 +69,107 @@
       <table class="ref-table" id="luxTable">
         <thead>
           <tr>
-            <th>Category</th>
-            <th>Space / Task</th>
-            <th>Maintained Illuminance (lux)</th>
-            <th>UGR Limit</th>
-            <th>Standard Reference</th>
+            <th class="sortable" data-col="0">Category</th>
+            <th class="sortable" data-col="1">Space / Task</th>
+            <th class="sortable" data-col="2">Maintained Illuminance (lux)</th>
+            <th class="sortable" data-col="3">UGR Limit</th>
+            <th class="sortable" data-col="ra">Ra (CRI) min</th>
+            <th class="sortable" data-col="uo">Uniformity Uo</th>
+            <th class="sortable" data-col="ev">Vertical (lux)</th>
+            <th class="sortable" data-col="j6">NCC J6 max IPD (W/m&sup2;)</th>
+            <th class="sortable" data-col="4">Standard Reference</th>
             <th>Notes</th>
+            <th class="no-print">Use</th>
           </tr>
         </thead>
         <tbody id="luxBody"></tbody>
       </table>
+      <p class="small-note">Ra / Uo / vertical columns are <strong>typical design targets</strong> (AS/NZS 1680.1 Section 3 &amp; 1680.2.x task-category guidance, EN 12464-1 convention for Uo) &mdash; not verbatim table values. Click any column heading to sort. NCC J6 IPD values are indicative (see panel below) &mdash; verify against NCC 2022 Vol 1 Table J6D3a.</p>
+    </div>
+
+    <div class="calc-section" id="emergPanel">
+      <h2>Emergency Lighting Cross-Reference (AS/NZS 2293.1)</h2>
+      <p class="small-note">Rows marked <span class="badge badge-2293">2293</span> are egress / circulation spaces that normally need emergency escape lighting (NCC Vol 1 Part E4). Click a badge for this summary.</p>
+      <div class="info-box" id="emergInfo">
+        <strong>AS/NZS 2293.1 &mdash; key design criteria (summary)</strong>
+        <ul>
+          <li><strong>Escape routes:</strong> minimum <strong>0.2 lux</strong> horizontal at floor level along the escape path (point-by-point design), at the end of the rated duration.</li>
+          <li><strong>Spacing:</strong> by the luminaire's tested classification &mdash; use the manufacturer's AS/NZS 2293.3 classification spacing tables for the mounting height, not general-lighting spacing.</li>
+          <li><strong>Mandatory points:</strong> luminaires at changes of direction, each stair flight, changes of floor level, exits, fire equipment and switchboards/plant.</li>
+          <li><strong>Exit signs:</strong> maximum viewing distance per the sign's AS/NZS 2293.3 classification; directional signs where the exit is not visible.</li>
+          <li><strong>Duration / testing:</strong> 90 min rated duration; 6-monthly discharge testing per AS/NZS 2293.2.</li>
+        </ul>
+        <p class="small-note">Summary only. The AS/NZS 1680 lux above does not demonstrate emergency compliance; design emergency lighting separately.</p>
+      </div>
+    </div>
+
+    <div class="calc-section no-print">
+      <div class="tool-grid">
+        <div>
+          <h2>Lumen-Method Luminaire Count</h2>
+          <p class="small-note">Click <em>Calc</em> on any row, or type the target. N = E &times; A / (&Phi; &times; UF &times; MF) (lumen method).</p>
+          <div class="input-row">
+            <div class="input-group"><label for="lmSpace">Selected space</label><input type="text" id="lmSpace" readonly placeholder="(none &ndash; pick a row)" /></div>
+            <div class="input-group"><label for="lmE">Target maintained E (lux)</label><input type="number" id="lmE" value="320" min="1" /></div>
+          </div>
+          <div class="input-row">
+            <div class="input-group"><label for="lmL">Length L (m)</label><input type="number" id="lmL" value="10" min="0.1" step="0.1" /></div>
+            <div class="input-group"><label for="lmW">Width W (m)</label><input type="number" id="lmW" value="8" min="0.1" step="0.1" /></div>
+            <div class="input-group"><label for="lmHm">Height above work plane Hm (m)</label><input type="number" id="lmHm" value="2.0" min="0.1" step="0.1" /></div>
+          </div>
+          <div class="input-row">
+            <div class="input-group"><label for="lmPhi">Luminaire lumens &Phi; (lm)</label><input type="number" id="lmPhi" value="3600" min="1" /></div>
+            <div class="input-group"><label for="lmW1">Luminaire power (W)</label><input type="number" id="lmW1" value="30" min="0" step="0.1" /></div>
+            <div class="input-group"><label for="lmUF">Utilisation factor UF</label><input type="number" id="lmUF" value="0.6" min="0.05" max="1.2" step="0.01" /></div>
+            <div class="input-group"><label for="lmMF">Maintenance factor MF</label><input type="number" id="lmMF" value="0.8" min="0.1" max="1" step="0.01" /></div>
+          </div>
+          <p class="small-note">Generic values only: UF depends on luminaire photometry, room index and reflectances (read from the manufacturer's UF table at the room index shown). MF 0.8 is typical for LED in clean interiors; use LLMF &times; LSF &times; LMF &times; RSMF for your case.</p>
+          <button class="calc-button" onclick="calcLumen()">Calculate</button>
+          <div class="result-box" id="lmResult" style="display:none"></div>
+        </div>
+        <div>
+          <h2>NCC J6 Illumination Power Density Check</h2>
+          <p class="small-note">NCC 2022 Vol 1 J6D3: design illumination power density (installed W &divide; area, adjusted by control factors) must not exceed the allowance. Pre-filled values are <strong>indicative &mdash; verify and override</strong> against Tables J6D3a / J6D3b.</p>
+          <div class="input-row">
+            <div class="input-group"><label for="j6Space">NCC J6 space type</label><select id="j6Space" onchange="j6Pick()"></select></div>
+            <div class="input-group"><label for="j6Max">Max IPD allowance (W/m&sup2;)</label><input type="number" id="j6Max" step="0.1" min="0" /></div>
+          </div>
+          <div class="input-row">
+            <div class="input-group"><label for="j6Area">Area (m&sup2;)</label><input type="number" id="j6Area" value="80" min="0.1" step="0.1" /></div>
+            <div class="input-group"><label for="j6W">Installed lighting (W)</label><input type="number" id="j6W" value="300" min="0" step="1" /></div>
+          </div>
+          <div class="input-row">
+            <div class="input-group"><label for="j6Ctl">Control adjustment factor</label><select id="j6Ctl">
+              <option value="1">None (1.0)</option>
+              <option value="0.9">Motion detector, &gt;1 luminaire/zone (indicative 0.9)</option>
+              <option value="0.7">Motion detector, 1 luminaire/zone (indicative 0.7)</option>
+              <option value="0.95">Manual dimming (indicative 0.95)</option>
+              <option value="0.85">Programmable dimming (indicative 0.85)</option>
+              <option value="0.5">Daylight sensor + dimming, daylit zone (indicative 0.5)</option>
+            </select></div>
+            <div class="input-group"><label for="j6Ctl2">Or custom factor</label><input type="number" id="j6Ctl2" step="0.01" min="0.1" max="1" placeholder="override" /></div>
+          </div>
+          <button class="calc-button" onclick="calcJ6()">Check</button>
+          <div class="result-box" id="j6Result" style="display:none"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="calc-section" id="schedSection">
+      <h2>Project Room Schedule (Design Criteria)</h2>
+      <p class="small-note no-print">Click <em>+ Sched</em> on any row to add it. Edit room numbers / names / lux; saved in this browser. Export to CSV or print to PDF.</p>
+      <div class="btn-row no-print">
+        <input type="text" id="schedProject" placeholder="Project name" oninput="saveSched()" style="flex:1;min-width:140px" />
+        <button class="btn-export" onclick="exportSched()">Schedule CSV</button>
+        <button class="btn-export" onclick="printSched()">Print / PDF</button>
+        <button class="btn-export" onclick="clearSched()">Clear</button>
+      </div>
+      <div class="table-wrap">
+        <table class="ref-table" id="schedTable">
+          <thead><tr><th>Room No.</th><th>Room Name</th><th>Space Type</th><th>Em (lux)</th><th>UGR</th><th>Ra</th><th>Uo</th><th>NCC J6 IPD (W/m&sup2;)</th><th>Emerg. (2293.1)</th><th>Reference</th><th class="no-print"></th></tr></thead>
+          <tbody id="schedBody"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -117,13 +226,12 @@
       ['Circulation','Stairway','80&ndash;160','25','AS/NZS 1680.1','Emergency lighting overlap'],
       ['Circulation','Lift lobby','160&ndash;200','22','AS/NZS 1680.1',''],
       ['Circulation','Toilet / amenities','160','22','AS/NZS 1680.1','Mirror task: 240 lux'],
-      ['Circulation','Kitchen (commercial)','500','19','AS/NZS 1680.2.2','Wet-rated luminaires'],
-      ['Circulation','Plant room','100&ndash;160','&mdash;','AS/NZS 1680.1','Locate at eye level near switchgear'],
+            ['Circulation','Plant room','100&ndash;160','&mdash;','AS/NZS 1680.1','Locate at eye level near switchgear'],
 
       // Car Park
-      ['Car Park','Covered car park &mdash; day','80','&mdash;','AS/NZS 1680.2.1, AS 1158.3.1','Check transition zone (ramp entry)'],
-      ['Car Park','Covered car park &mdash; night','40','&mdash;','AS/NZS 1680.2.1',''],
-      ['Car Park','Entry / exit ramp','200&ndash;300','&mdash;','AS 1158.3.1','Transition lighting critical'],
+      ['Car Park','Covered car park &mdash; day','80','&mdash;','AS/NZS 1158.3.1, AS/NZS 2890.1','Check transition zone (ramp entry); verify value against AS/NZS 1158.3.1'],
+      ['Car Park','Covered car park &mdash; night','40','&mdash;','AS/NZS 1158.3.1, AS/NZS 2890.1','Verify value against AS/NZS 1158.3.1'],
+      ['Car Park','Entry / exit ramp','200&ndash;300','&mdash;','AS/NZS 1158.3.1','Transition lighting critical'],
       ['Car Park','Open-air car park','20&ndash;40','&mdash;','AS/NZS 1158.3.1','Pole-mounted'],
 
       // Residential
@@ -145,18 +253,139 @@
       ['Hospitality','Hotel lobby','200&ndash;300','22','AS/NZS 1680.1','Feature lighting important'],
       ['Hospitality','Restaurant &mdash; fine dining','100&ndash;200','19','AS/NZS 1680.1','Candle-lit ambiance; warm CCT'],
       ['Hospitality','Restaurant &mdash; fast food','300&ndash;500','22','AS/NZS 1680.1',''],
+      ['Hospitality','Kitchen (commercial)','500','19','AS/NZS 1680.1','Wet-rated luminaires'],
       ['Hospitality','Function room','200&ndash;300','19','AS/NZS 1680.1','Dimmable essential'],
     ];
 
+    // ── NCC 2022 J6 indicative illumination power density allowances (W/m²) ──
+    // INDICATIVE ONLY — reproduced from typical published values; always verify against
+    // NCC 2022 Vol 1 Table J6D3a (and adjustment factors in Table J6D3b). User may override.
+    const J6 = {
+      'office200':  ['Office - artificially lit to ≥200 lx', 4.5],
+      'office':     ['Office - artificially lit to <200 lx', 2.5],
+      'meeting':    ['Board room / conference room', 4.5],
+      'retail':     ['Retail space / shop', 14],
+      'lobby':      ['Entry lobby / reception', 9],
+      'corridor':   ['Corridor / circulation', 5],
+      'stair':      ['Stairway / lift lobby', 2],
+      'toilet':     ['Toilet / change room', 3],
+      'storage':    ['Storage / plant room', 1.5],
+      'plant':      ['Plant room / services', 2],
+      'industrial': ['Workshop / process area', 4.5],
+      'warehouse':  ['Warehouse (storage with shelving)', 2.5],
+      'lab':        ['Laboratory', 6],
+      'healthward': ['Health care - patient ward', 5],
+      'healthexam': ['Health care - examination / treatment', 7],
+      'theatre':    ['Health care - operating theatre (task lighting excluded)', 10],
+      'classroom':  ['School - general purpose learning area', 4.5],
+      'library':    ['Library - reading / stack area', 4.5],
+      'hall':       ['Auditorium / hall / lecture theatre', 8],
+      'kitchen':    ['Kitchen / food preparation', 4],
+      'carpark':    ['Car park - general', 2],
+      'carparkentry':['Car park - entry zone (first 20 m)', 11.5],
+      'hotel':      ['Hotel / motel room (Class 3 sole-occupancy)', 5],
+      'restaurant': ['Restaurant / café / bar', 14],
+      'sport':      ['Sports / gymnasium', 6],
+      'resid':      ['Class 1 / 2 dwelling (NCC J6D3 / H6: 5 W/m² internal)', 5],
+      'outdoor':    ['External - see NCC J6D4 (control, not IPD)', null],
+    };
+    // per-row extended params by space name: [Ra, Uo, vertical, j6Key, emergency?]
+    const ext = {
+      'General office work':[80,0.6,'',  'office200'],
+      'Detailed drafting / CAD':[80,0.7,'','office200'],
+      'Executive office':[80,0.6,'','office200'],
+      'Meeting / conference room':[80,0.6,'','meeting'],
+      'Reception / lobby':[80,0.4,'','lobby',1],
+      'Filing / storage room':[80,0.4,'','storage'],
+      'Server room':[80,0.4,'','plant'],
+      'General sales area':[80,0.4,'','retail'],
+      'Supermarket':[80,0.4,'~160 on shelf faces (typ.)','retail'],
+      'Checkout / POS':[80,0.6,'','retail'],
+      'Shopping mall circulation':[80,0.4,'','corridor',1],
+      'Stockroom':[80,0.4,'','storage'],
+      'General manufacturing':[80,0.6,'','industrial'],
+      'Fine assembly / inspection':[90,0.7,'','industrial'],
+      'Warehouse &mdash; general':[60,0.4,'','warehouse'],
+      'Warehouse &mdash; picking areas':[60,0.4,'~80&ndash;160 on racking (typ.)','warehouse'],
+      'Loading dock':[60,0.4,'','warehouse'],
+      'Workshop &mdash; general':[80,0.6,'','industrial'],
+      'Laboratory':[90,0.6,'','lab'],
+      'Control room':[80,0.6,'','office200'],
+      'Hospital ward &mdash; general':[80,0.4,'','healthward'],
+      'Examination room':[90,0.7,'','healthexam'],
+      'Operating theatre':[90,0.7,'','theatre'],
+      'Nurses station':[80,0.6,'','healthward'],
+      'Pharmacy / dispensary':[90,0.6,'','healthexam'],
+      'Waiting room':[80,0.4,'','lobby'],
+      'Pathology / lab':[90,0.6,'','lab'],
+      'Aged care &mdash; common area':[80,0.4,'','healthward'],
+      'Classroom &mdash; general':[80,0.6,'~160 on board (typ.)','classroom'],
+      'Lecture theatre':[80,0.6,'','hall',1],
+      'Art room / workshop':[90,0.6,'','classroom'],
+      'Library &mdash; reading area':[80,0.6,'','library'],
+      'Library &mdash; stack area':[80,0.4,'~100&ndash;160 on spines (typ.)','library'],
+      'Administration office':[80,0.6,'','office200'],
+      'Assembly hall':[80,0.4,'','hall',1],
+      'Sports hall':[60,0.6,'per AS 2560 sport','sport'],
+      'Corridor / passageway':[80,0.4,'','corridor',1],
+      'Stairway':[80,0.4,'','stair',1],
+      'Lift lobby':[80,0.4,'','stair',1],
+      'Toilet / amenities':[80,0.4,'Mirror: ~240 (typ.)','toilet'],
+      'Plant room':[60,0.4,'On switchboard faces (typ.)','plant',1],
+      'Covered car park &mdash; day':[0,0,'','carpark',1],
+      'Covered car park &mdash; night':[0,0,'','carpark',1],
+      'Entry / exit ramp':[0,0,'','carparkentry',1],
+      'Open-air car park':[0,0,'','outdoor'],
+      'Living room':[80,0,'','resid'],'Kitchen':[80,0,'','resid'],'Bedroom':[80,0,'','resid'],
+      'Bathroom':[80,0,'','resid'],'Garage':[80,0,'','resid'],
+      'Building entrance':[0,0,'','outdoor',1],'Pedestrian pathways':[0,0,'','outdoor'],
+      'Security lighting':[0,0,'','outdoor'],'Sports &mdash; training':[0,0,'per AS 2560','outdoor'],
+      'Sports &mdash; competition':[0,0,'per AS 2560 / broadcast','outdoor'],
+      'Hotel room':[80,0,'','hotel'],'Hotel lobby':[80,0.4,'','lobby',1],
+      'Restaurant &mdash; fine dining':[80,0,'','restaurant'],'Restaurant &mdash; fast food':[80,0.4,'','restaurant'],
+      'Kitchen (commercial)':[80,0.6,'','kitchen'],'Function room':[80,0.4,'','hall',1],
+    };
+    const DASH = '&mdash;';
+    const firstNum = s => { const m = String(s).replace(/<[^>]+>/g,'').replace(/,/g,'').match(/\d+(\.\d+)?/); return m ? parseFloat(m[0]) : NaN; };
+    const strip = s => { const d = document.createElement('div'); d.innerHTML = s; return d.textContent; };
+    function rowInfo(row) {
+      const e = ext[row[1]] || [80,0,'',''];
+      const j = J6[e[3]];
+      return { ra: e[0], uo: e[1], ev: e[2], j6Key: e[3], j6: j ? j[1] : null, j6Name: j ? j[0] : '', emerg: !!e[4] };
+    }
+    luxData.forEach((r, i) => { r.idx = i; r.info = rowInfo(r); });
+
+    let sortCol = null, sortDir = 1, currentRows = luxData.slice();
+    function sortVal(row, col) {
+      const i = row.info;
+      switch (col) {
+        case 'ra': return i.ra || -1;
+        case 'uo': return i.uo || -1;
+        case 'ev': return i.ev ? firstNum(i.ev) || 0 : -1;
+        case 'j6': return i.j6 == null ? -1 : i.j6;
+        case '2': case '3': { const n = firstNum(row[+col]); return isNaN(n) ? -1 : n; }
+        default: return strip(row[+col]).toLowerCase();
+      }
+    }
+
     function buildTable(data) {
+      currentRows = data.slice();
+      if (sortCol !== null) data = data.slice().sort((a, b) => { const x = sortVal(a, sortCol), y = sortVal(b, sortCol); return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
       const body = document.getElementById('luxBody');
       body.innerHTML = '';
       data.forEach(row => {
         const tr = document.createElement('tr');
+        const i = row.info;
         const badgeClass = row[4].includes('NCC') ? 'badge-ncc' : 'badge-1680';
-        tr.innerHTML = `<td>${row[0]}</td><td>${row[1]}</td><td><strong>${row[2]}</strong></td><td>${row[3]}</td><td><span class="badge badge-1680">${row[4]}</span></td><td>${row[5]}</td>`;
+        const j6Cell = i.j6 == null ? DASH : `<span class="badge badge-ncc" title="${i.j6Name} (indicative)">${i.j6}</span>`;
+        const em = i.emerg ? ` <span class="badge badge-2293" title="AS/NZS 2293.1 emergency escape lighting applies" onclick="showEmerg()">2293</span>` : '';
+        tr.innerHTML = `<td>${row[0]}</td><td>${row[1]}${em}</td><td><strong>${row[2]}</strong></td><td>${row[3]}</td>` +
+          `<td>${i.ra ? '&ge;' + i.ra : DASH}</td><td>${i.uo ? '&ge;' + i.uo : DASH}</td><td>${i.ev || DASH}</td><td>${j6Cell}</td>` +
+          `<td><span class="badge ${badgeClass}">${row[4]}</span></td><td>${row[5]}</td>` +
+          `<td class="no-print" style="white-space:nowrap"><button class="row-btn" onclick="pickRow(${row.idx})">Calc</button><button class="row-btn" onclick="addSched(${row.idx})">+ Sched</button></td>`;
         body.appendChild(tr);
       });
+      if (!data.length) body.innerHTML = '<tr class="empty-row"><td colspan="11">No spaces match your search. Try a broader term or clear the category filter.</td></tr>';
       document.getElementById('countLabel').textContent = `Showing ${data.length} of ${luxData.length} entries`;
     }
 
@@ -165,17 +394,132 @@
       const cat = document.getElementById('filterCat').value;
       const filtered = luxData.filter(row => {
         const matchCat = !cat || row[0] === cat;
-        const matchSearch = !q || row.join(' ').toLowerCase().includes(q);
+        const hay = strip(row.join(' ') + ' ' + row.info.j6Name + (row.info.emerg ? ' 2293 emergency egress' : '')).toLowerCase();
+        const matchSearch = !q || hay.includes(q) || row.join(' ').toLowerCase().includes(q);
         return matchCat && matchSearch;
       });
       buildTable(filtered);
     }
 
-    buildTable(luxData);
+    document.querySelectorAll('#luxTable th.sortable').forEach(th => th.addEventListener('click', () => {
+      const c = th.dataset.col;
+      if (sortCol === c) sortDir = -sortDir; else { sortCol = c; sortDir = 1; }
+      document.querySelectorAll('#luxTable th.sortable').forEach(h => h.classList.remove('sort-asc', 'sort-desc'));
+      th.classList.add(sortDir > 0 ? 'sort-asc' : 'sort-desc');
+      buildTable(currentRows);
+    }));
+
     function exportLuxTable() {
-      var tbl = document.getElementById('luxTable');
-      if (tbl) OmniExport.tableToCSV(tbl, 'lux-levels');
+      const headers = ['Category','Space / Task','Maintained Illuminance (lux)','UGR Limit','Ra min','Uo min','Vertical (lux)','NCC J6 space type','NCC J6 max IPD (W/m2, indicative)','AS/NZS 2293.1 emergency','Standard Reference','Notes'];
+      const rows = Array.from(document.querySelectorAll('#luxBody tr:not(.empty-row)')).length ? currentRowsSorted().map(r => {
+        const i = r.info;
+        return [strip(r[0]), strip(r[1]), strip(r[2]), strip(r[3]), i.ra || '', i.uo || '', strip(i.ev), i.j6Name, i.j6 == null ? '' : i.j6, i.emerg ? 'Yes' : '', strip(r[4]), strip(r[5])];
+      }) : [];
+      OmniExport.toCSV(headers, rows, 'lux-levels');
     }
+    function currentRowsSorted() {
+      if (sortCol === null) return currentRows;
+      return currentRows.slice().sort((a, b) => { const x = sortVal(a, sortCol), y = sortVal(b, sortCol); return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
+    }
+
+    function showEmerg() { document.getElementById('emergPanel').scrollIntoView({ behavior: 'smooth' }); }
+
+    // ── Lumen method ──
+    function pickRow(idx) {
+      const r = luxData[idx];
+      document.getElementById('lmSpace').value = strip(r[1]);
+      const e = firstNum(r[2]); if (!isNaN(e)) document.getElementById('lmE').value = e;
+      const sel = document.getElementById('j6Space');
+      if (r.info.j6Key && J6[r.info.j6Key]) { sel.value = r.info.j6Key; j6Pick(); }
+      document.querySelectorAll('#luxBody tr').forEach(tr => tr.classList.remove('selected-row'));
+      const btn = document.querySelector(`#luxBody button[onclick="pickRow(${idx})"]`);
+      if (btn) btn.closest('tr').classList.add('selected-row');
+      calcLumen();
+      document.getElementById('lmE').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    const num = id => parseFloat(document.getElementById(id).value);
+    function calcLumen() {
+      const E = num('lmE'), L = num('lmL'), W = num('lmW'), Hm = num('lmHm'), phi = num('lmPhi'), UF = num('lmUF'), MF = num('lmMF'), P = num('lmW1') || 0;
+      const box = document.getElementById('lmResult'); box.style.display = 'block';
+      if (![E, L, W, Hm, phi, UF, MF].every(v => isFinite(v) && v > 0)) { box.innerHTML = '<p class="lpd-fail">Enter positive values for all inputs.</p>'; return; }
+      const A = L * W, K = (L * W) / (Hm * (L + W));
+      const Nexact = E * A / (phi * UF * MF), N = Math.max(1, Math.ceil(Nexact));
+      const Eact = N * phi * UF * MF / A, ipd = N * P / A;
+      // suggest a grid: columns along L
+      let best = null;
+      for (let nx = 1; nx <= N + 4; nx++) { const ny = Math.ceil(N / nx); const sx = L / nx, sy = W / ny; const s = Math.abs(sx - sy) + (nx * ny - N) * 0.5; if (!best || s < best.s) best = { nx, ny, sx, sy, s }; }
+      const maxSHR = Math.max(best.sx, best.sy) / Hm;
+      box.innerHTML = `<h3>Result</h3>
+        <p>Area A = ${A.toFixed(1)} m&sup2; &nbsp;|&nbsp; Room index K = L&middot;W / (Hm(L+W)) = <strong>${K.toFixed(2)}</strong> <span class="small-note">(read UF at this K)</span></p>
+        <p>N = ${E} &times; ${A.toFixed(1)} / (${phi} &times; ${UF} &times; ${MF}) = ${Nexact.toFixed(2)} &rarr; <strong>${N} luminaires</strong></p>
+        <p>Suggested layout: ${best.nx} &times; ${best.ny} = ${best.nx * best.ny} (spacing ~${best.sx.toFixed(2)} m &times; ${best.sy.toFixed(2)} m; S/Hm = ${maxSHR.toFixed(2)}${maxSHR > 1.5 ? ' &mdash; <span class="lpd-fail">check luminaire max spacing-to-height ratio</span>' : ''})</p>
+        <p>Achieved maintained E with ${N}: <strong>${Eact.toFixed(0)} lux</strong>${best.nx * best.ny !== N ? ` (with ${best.nx * best.ny}: ${(best.nx * best.ny * phi * UF * MF / A).toFixed(0)} lux)` : ''}</p>
+        ${P ? `<p>Lighting power density: ${(N * P).toFixed(0)} W / ${A.toFixed(1)} m&sup2; = <strong>${ipd.toFixed(2)} W/m&sup2;</strong> <button class="row-btn" onclick="toJ6(${A},${N * P})">Check vs NCC J6</button></p>` : ''}
+        <p class="small-note">Lumen method gives average illuminance only; verify uniformity and point values with photometric software (e.g. DIALux / Relux).</p>`;
+    }
+    function toJ6(A, W) { document.getElementById('j6Area').value = A.toFixed(1); document.getElementById('j6W').value = Math.round(W); calcJ6(); document.getElementById('j6Result').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+
+    // ── NCC J6 ──
+    (function initJ6() {
+      const sel = document.getElementById('j6Space');
+      Object.keys(J6).forEach(k => { if (J6[k][1] == null) return; const o = document.createElement('option'); o.value = k; o.textContent = `${J6[k][0]} — ${J6[k][1]} W/m²`; sel.appendChild(o); });
+      sel.value = 'office200'; j6Pick();
+    })();
+    function j6Pick() { const k = document.getElementById('j6Space').value; if (J6[k]) document.getElementById('j6Max').value = J6[k][1]; }
+    function calcJ6() {
+      const max = num('j6Max'), A = num('j6Area'), W = num('j6W');
+      const cust = num('j6Ctl2'); const f = isFinite(cust) && cust > 0 ? cust : num('j6Ctl');
+      const box = document.getElementById('j6Result'); box.style.display = 'block';
+      if (![max, A].every(v => isFinite(v) && v > 0) || !isFinite(W) || W < 0) { box.innerHTML = '<p class="lpd-fail">Enter valid allowance, area and wattage.</p>'; return; }
+      const ipd = W / A, adj = ipd * f, ok = adj <= max;
+      box.innerHTML = `<h3>J6D3 Check</h3>
+        <p>Design IPD = ${W} W / ${A} m&sup2; = ${ipd.toFixed(2)} W/m&sup2;</p>
+        <p>Adjusted IPD = ${ipd.toFixed(2)} &times; ${f} = <strong>${adj.toFixed(2)} W/m&sup2;</strong> vs allowance ${max} W/m&sup2;</p>
+        <p class="${ok ? 'lpd-pass' : 'lpd-fail'}">${ok ? 'PASS' : 'FAIL'} &mdash; ${(adj / max * 100).toFixed(0)}% of allowance; max installed for this area ${(max * A / f).toFixed(0)} W</p>
+        <p class="small-note">Allowance and control factors are indicative; confirm against NCC 2022 Vol 1 J6D3 (Tables J6D3a/b), including the room-aspect (room index) adjustment and the &ge;200 lx / &lt;200 lx office distinction.</p>`;
+    }
+
+    // ── Schedule builder ──
+    const SKEY = 'omni-lux-schedule';
+    let sched = [];
+    try { const st = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (st) { sched = st.rows || []; document.getElementById('schedProject').value = st.project || ''; } } catch (e) { sched = []; }
+    function saveSched() { try { localStorage.setItem(SKEY, JSON.stringify({ project: document.getElementById('schedProject').value, rows: sched })); } catch (e) {} }
+    function addSched(idx) {
+      const r = luxData[idx], i = r.info;
+      sched.push({ no: '', name: strip(r[1]), space: strip(r[0] + ' - ' + r[1]), lux: strip(r[2]), ugr: strip(r[3]), ra: i.ra ? '≥' + i.ra : '—', uo: i.uo ? '≥' + i.uo : '—', j6: i.j6 == null ? '—' : String(i.j6), em: i.emerg ? 'Yes - 0.2 lx escape route' : '—', ref: strip(r[4]) });
+      saveSched(); renderSched();
+      if (window.OmniToast) OmniToast.show('Added to schedule');
+    }
+    function renderSched() {
+      const b = document.getElementById('schedBody'); b.innerHTML = '';
+      if (!sched.length) { b.innerHTML = '<tr class="empty-row"><td colspan="11">No rooms yet &mdash; use “+ Sched” on the table above.</td></tr>'; return; }
+      sched.forEach((s, k) => {
+        const tr = document.createElement('tr');
+        const esc = v => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        tr.innerHTML = `<td><input type="text" value="${esc(s.no)}" data-k="${k}" data-f="no" /></td><td><input type="text" value="${esc(s.name)}" data-k="${k}" data-f="name" /></td>` +
+          `<td>${esc(s.space)}</td><td><input type="text" value="${esc(s.lux)}" data-k="${k}" data-f="lux" style="min-width:60px" /></td><td>${esc(s.ugr)}</td><td>${esc(s.ra)}</td><td>${esc(s.uo)}</td><td>${esc(s.j6)}</td><td>${esc(s.em)}</td><td>${esc(s.ref)}</td>` +
+          `<td class="no-print"><button class="row-btn" onclick="delSched(${k})" aria-label="Remove">&times;</button></td>`;
+        b.appendChild(tr);
+      });
+      b.querySelectorAll('input').forEach(inp => inp.addEventListener('input', () => { sched[+inp.dataset.k][inp.dataset.f] = inp.value; saveSched(); }));
+    }
+    function delSched(k) { sched.splice(k, 1); saveSched(); renderSched(); }
+    function clearSched() { if (!sched.length || confirm('Clear the room schedule?')) { sched = []; saveSched(); renderSched(); } }
+    function exportSched() {
+      const headers = ['Room No.','Room Name','Space Type','Maintained Illuminance Em (lux)','UGR limit','Ra min','Uo min','NCC J6 max IPD (W/m2, indicative)','Emergency lighting (AS/NZS 2293.1)','Reference'];
+      const proj = document.getElementById('schedProject').value.trim();
+      OmniExport.toCSV(headers, sched.map(s => [s.no, s.name, s.space, s.lux, s.ugr, s.ra, s.uo, s.j6, s.em, s.ref]), (proj ? proj.replace(/[^\w-]+/g, '_') + '-' : '') + 'lighting-schedule');
+    }
+    function printSched() {
+      const proj = document.getElementById('schedProject').value;
+      const w = window.open('', '_blank'); if (!w) return;
+      const rows = sched.map(s => `<tr>${[s.no, s.name, s.space, s.lux, s.ugr, s.ra, s.uo, s.j6, s.em, s.ref].map(v => `<td>${String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</td>`).join('')}</tr>`).join('');
+      w.document.write(`<!DOCTYPE html><html><head><title>Lighting Design Criteria</title><style>body{font-family:Arial,sans-serif;font-size:11px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:4px;text-align:left}th{background:#eee}</style></head><body><h2>Lighting Design Criteria Schedule${proj ? ' &mdash; ' + proj.replace(/</g,'&lt;') : ''}</h2><table><thead><tr><th>Room No.</th><th>Room Name</th><th>Space Type</th><th>Em (lux)</th><th>UGR</th><th>Ra</th><th>Uo</th><th>NCC J6 IPD (W/m&sup2;)</th><th>Emergency</th><th>Reference</th></tr></thead><tbody>${rows}</tbody></table><p>Illuminance per AS/NZS 1680 series; IPD per NCC 2022 J6D3 (indicative, verify); emergency lighting per AS/NZS 2293.1.</p></body></html>`);
+      w.document.close(); w.focus(); w.print();
+    }
+
+    buildTable(luxData);
+    renderSched();
   </script>
   <script src="omni-utils.js"></script></body>
 </html>
