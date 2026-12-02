@@ -254,8 +254,9 @@
             <tr><td>Enclosure IP rating</td><td>none specified &mdash; protect from weather, damage, corrosion, vandalism</td><td>S&amp;IR 4.5.4; Annexure 2.5.3</td><td>Not specified</td></tr>
             <tr><td>Meter position</td><td>173 &times; 263 mm</td><td>none</td><td>Typical &mdash; confirm with MC/MP</td></tr>
             <tr><td>Positions per column / columns</td><td>5 (1-ph) or 3 (3-ph) / 2</td><td>none</td><td>Typical</td></tr>
-            <tr><td>Cable duct / incoming compartment / gland zone</td><td>100 / 400 / 300 mm</td><td>none</td><td>Typical</td></tr>
-            <tr><td>Enclosure depth</td><td>300 outdoor / 250 indoor</td><td>none</td><td>Typical &mdash; confirm with manufacturer</td></tr>
+            <tr><td>Cable duct / gland zone</td><td>100 / 300 mm</td><td>none</td><td>Typical</td></tr>
+            <tr><td>Incoming supply / main switch section</td><td>600 mm wide, full height, left of the meter sections; device zone 400 mm high within 500&ndash;2000 mm above floor</td><td>S&amp;IR 4.7.2(c) (device height)</td><td>Typical width; height rule</td></tr>
+            <tr><td>Enclosure depth</td><td>360 outdoor / 340 indoor</td><td>none</td><td>Typical &mdash; basis: Hager VYGMN NSW GME datasheet 360 D; B&amp;R GME range 343&ndash;420 D; LAHC North Parramatta DA 400 D. Confirm with manufacturer</td></tr>
           </tbody>
         </table>
       </div>
@@ -285,8 +286,8 @@
     const TYPICAL = {       // no published NSW value: confirm with Metering Coordinator / Provider and manufacturer
       pos1ph: { w: 173, h: 263 }, pos3ph: { w: 173, h: 263 },
       maxRows1ph: 5, maxRows3ph: 3, maxCols: 2,
-      ductW: 100, incomingH: 400, glandH: 300,
-      depthOut: 300, depthIn: 250, sectionGap: 20
+      ductW: 100, incomingH: 400, incomingW: 600, glandH: 300,
+      depthOut: 360, depthIn: 340, sectionGap: 20   // depth: Hager VYGMN NSW GME 360 D; B&R GME 343-420 D; LAHC North Parramatta DA 400 D
     };
     function hcSpacing(a) {
       const t = NSW_RULES.hcSpacing;
@@ -367,15 +368,26 @@
       for (let i = 0; i < numCommon; i++) items.push({ type: 'common' });
       items.forEach(it => { it.h = T[it.type].h; it.ph = T[it.type].ph; });
 
-      // Pack columns top-to-bottom
-      const allCols = [];
-      let cur = [], used = 0;
-      for (const it of items) {
-        const wt = T[it.type].wt;
-        if (cur.length && used + wt > 1 + 1e-9) { allCols.push(cur); cur = []; used = 0; }
-        cur.push(it); used += wt;
+      // Pack columns top-to-bottom with a capacity (fraction of a full column)
+      function pack(cap) {
+        const cols = [];
+        let cur = [], used = 0;
+        for (const it of items) {
+          const wt = T[it.type].wt;
+          if (cur.length && used + wt > cap + 1e-9) { cols.push(cur); cur = []; used = 0; }
+          cur.push(it); used += wt;
+        }
+        if (cur.length) cols.push(cur);
+        return cols;
       }
-      if (cur.length) allCols.push(cur);
+      // Section count from a full pack; then use the fewest rows that still fit those sections
+      const fullCols = pack(1);
+      const colSlots = Math.ceil(fullCols.length / maxCols) * maxCols;
+      let allCols = fullCols, rows = maxRows;
+      for (let k = 1; k <= maxRows; k++) {
+        const c = pack(k / maxRows);
+        if (c.length <= colSlots) { allCols = c; rows = k; break; }
+      }
 
       const sections = [];
       for (let i = 0; i < allCols.length; i += maxCols) {
@@ -405,21 +417,31 @@
       });
 
       const colH = c => c.reduce((a, it) => a + it.h, 0);
-      const workH = Math.max(maxRows * posH, ...allCols.map(colH));  // meter grid height (physical)
+      const workH = Math.max(rows * posH, ...allCols.map(colH));  // meter grid height (physical)
       const workZoneH = sp.maxAGL - Math.max(sp.glandH, sp.minAGL);
       const secW = maxCols * posW + sp.ductW;
-      const totalPanelW = numSections * secW + (numSections - 1) * sp.sectionGap;
+      const incW = hasInc ? sp.incomingW : 0;
+      const meterOffX = hasInc ? incW + sp.sectionGap : 0;   // meter sections start right of the incoming section
+      const totalPanelW = meterOffX + numSections * secW + (numSections - 1) * sp.sectionGap;
       const TOP_CAP = 50;
       const ctCh = numCT > 0 ? ctChH : 0;
       const base    = Math.max(sp.glandH, sp.minAGL);   // bottom of the lowest meter (>= 600 AGL)
-      const structH = base + workH + ctCh + (hasInc ? sp.incomingH : 0) + TOP_CAP;
+      let structH = base + workH + ctCh + TOP_CAP;
+      // Incoming section beside the meters: service protection device zone within 500-2000 mm AGL
+      let spdBot = 0, spdTop = 0;
+      if (hasInc) {
+        structH = Math.max(structH, Math.max(sp.glandH, sp.spdLineTermMin) + sp.incomingH + TOP_CAP);
+        spdTop = Math.min(sp.spdTopMax, structH - TOP_CAP);
+        spdBot = Math.max(sp.spdLineTermMin, sp.glandH, spdTop - sp.incomingH);
+        spdTop = Math.min(structH - TOP_CAP, spdBot + sp.incomingH);
+      }
       const panelDepth = install === 'outdoor' ? sp.depthOut : sp.depthIn;
       const mdA        = numIn('mdA', 0, 0, 5000);
       const mainsA     = numIn('mainsA', 0, 0, 10000);
       const spaced     = document.getElementById('spacedCond').checked;
 
       return {
-        sp, ph, posW, posH, h3, hCT, ctRows, maxRows, maxCols, maxPerSection,
+        sp, ph, posW, posH, h3, hCT, ctRows, maxRows, rows, maxCols, maxPerSection, incW, meterOffX, spdBot, spdTop,
         numUnits, numCommon, num3x, numCT, totalPos, hasCommon, hasInc, install, fillOrder,
         numSections, sections, allCols, schedule, secW, totalPanelW, ctCh,
         workH, workZoneH, structH, panelDepth, TOP_CAP, colH, base, mdA, mainsA, spaced,
@@ -478,7 +500,7 @@
         tb.appendChild(tr);
       }
       row('Overall Assembly', '', true);
-      row('Total width (all sections)',   L.totalPanelW + ' mm  (' + L.numSections + ' section' + (L.numSections > 1 ? 's' : '') + ')');
+      row('Total width (all sections)',   L.totalPanelW + ' mm  (' + (L.hasInc ? L.incW + ' mm incoming + ' : '') + L.numSections + ' meter section' + (L.numSections > 1 ? 's' : '') + ')');
       row('Total height (ground to top)', L.structH + ' mm');
       row('Panel depth',                  L.panelDepth + ' mm  (' + L.install + ', typical &ndash; confirm with manufacturer)');
       row('Panel face to enclosure door',  sp.panelToDoor + ' mm min. (S&amp;IR 2026 cl. 4.2)');
@@ -488,7 +510,7 @@
 
       row('Per Section', '', true);
       row('Section width',  L.secW + ' mm  (' + L.maxCols + ' col × ' + L.posW + ' mm + ' + sp.ductW + ' mm duct)');
-      row('Columns / rows per section', L.maxCols + ' cols × ' + L.maxRows + ' rows = ' + L.maxPerSection + ' positions' + (L.mixed ? ' (tenancy type)' : ''));
+      row('Columns / rows per section', L.maxCols + ' cols × ' + L.rows + ' rows used (max ' + L.maxRows + ' rows = ' + L.maxPerSection + ' positions' + (L.mixed ? ', tenancy type' : '') + ')');
       row('Position size (' + (L.ph === 1 ? '1ph' : '3ph') + ')', L.posW + ' × ' + L.posH + ' mm  (W × H, typical)');
       if (L.num3x) row('3φ whole-current position', L.posW + ' × ' + L.h3 + ' mm  (max ' + sp.maxRows3ph + '/col)');
       if (L.numCT) row('CT-metered position', L.posW + ' × ' + L.hCT + ' mm  (max ' + L.ctRows + '/col, generic)');
@@ -497,10 +519,10 @@
       row('Height Breakdown (per section)', '', true);
       row('Cable gland / entry zone',            sp.glandH + ' mm (typical)');
       row('Ground to bottom of lowest meter',    L.base + ' mm AGL  (min ' + sp.minAGL + ' &ndash; Metering Annexure cl. 2.13(b))');
-      row('Bottom to top of meter zone', L.workH + ' mm' + (L.mixed ? '  (tallest column)' : '  (' + L.maxRows + ' × ' + L.posH + ' mm)'));
+      row('Bottom to top of meter zone', L.workH + ' mm' + (L.mixed ? '  (tallest column)' : '  (' + L.rows + ' × ' + L.posH + ' mm)'));
       row('Top of highest meter AGL',            (L.base + L.workH) + ' mm AGL  (max ' + sp.maxAGL + ' &ndash; Metering Annexure cl. 2.13(a))');
       if (L.ctCh) row('CT chamber', L.ctCh + ' mm  (above meters, generic)');
-      if (L.hasInc) row('Incoming isolator compartment', sp.incomingH + ' mm  (above meters, typical)');
+      if (L.hasInc) row('Incoming supply / main switch section', L.incW + ' mm wide × ' + L.structH + ' mm high, left of meters (typical); device zone ' + L.spdBot + '&ndash;' + L.spdTop + ' mm AGL');
       row('Top cap',                             L.TOP_CAP + ' mm (typical)');
       row('Total structural height (AGL)',       L.structH + ' mm');
 
@@ -521,14 +543,14 @@
       if (meterTop > sp.maxAGL || L.base < sp.minAGL) {
         warn('warn-box', '<strong>Meter height.</strong> Top of highest meter position is ' + meterTop + '&nbsp;mm above floor (limit ' + sp.maxAGL + '&nbsp;mm, Metering Annexure cl. 2.13(a)); lowest metering equipment at least ' + sp.minAGL + '&nbsp;mm (cl. 2.13(b), unless approved by the Metering Provider). Reduce meters per column.');
       }
-      if (L.hasInc && meterTop + L.ctCh + sp.incomingH > sp.spdTopMax) {
-        warn('warn-box', '<strong>Service protection device height.</strong> With the incoming compartment above the meters its top is at ' + (meterTop + L.ctCh + sp.incomingH) + '&nbsp;mm. S&amp;IR 2026 cl. 4.7.2(c): top of the device no higher than 2.0&nbsp;m and line-side terminals no lower than 0.5&nbsp;m above the floor. Mount the device lower or beside the meter columns.');
+      if (L.hasInc && (L.spdTop > sp.spdTopMax || L.spdBot < sp.spdLineTermMin || L.spdTop - L.spdBot < sp.incomingH)) {
+        warn('warn-box', '<strong>Service protection device height.</strong> The device zone in the incoming section is ' + L.spdBot + '&ndash;' + L.spdTop + '&nbsp;mm above floor. S&amp;IR 2026 cl. 4.7.2(c): top of the device no higher than 2.0&nbsp;m and line-side terminals no lower than 0.5&nbsp;m above the floor.');
       }
       if (L.hasInc && L.spaced && L.mainsA > 150) {
         const req = hcSpacing(L.mainsA);
         warn('warn-box', '<strong>Spacing to high-current conductors.</strong> ' + L.mainsA + '&nbsp;A spaced conductors need about ' + req + '&nbsp;mm to any metering equipment, or ' + Math.round(req * 0.5) + '&nbsp;mm behind 2.5&nbsp;mm steel (Metering Annexure cl. 2.10, Tables 2-2 and 2-3). The Metering Provider may waive this for some meters (cl. 2.10.4).');
       } else if (L.hasInc) {
-        warn('info-box', 'Meters sit below the incoming compartment. No spacing is required for multicore or bunched single-core cables (Metering Annexure cl. 2.10.1); tick the box above if spaced single-core conductors or busbars run near the meters.');
+        warn('info-box', 'The incoming section sits beside the meter sections. No spacing is required for multicore or bunched single-core cables (Metering Annexure cl. 2.10.1); tick the box above if spaced single-core conductors or busbars run near the meters.');
       }
       if (L.numSections > 1) {
         warn('info-box', '<strong>' + L.numSections + ' sections required</strong> (' + L.secW + '&nbsp;mm each). Meters for new multiple-occupancy premises are grouped at one metering position accessible to all tenants and not inside any occupancy (Metering Annexure cl. 2.2.3); multi-storey buildings may group per floor as directed by the Metering Provider (cl. 2.2.3.1).');
@@ -612,10 +634,11 @@
 
       // Diagram dimensions — schematic only, not to scale.
       const dSecW   = L.maxCols * pitchW + sp.ductW;
-      const dWorkH  = Math.max(L.maxRows * (L.posH + 2 * BUF_MM), ...L.allCols.map(c => c.reduce((a, it) => a + pitchOf(it), 0)));
+      const dWorkH  = Math.max(L.rows * (L.posH + 2 * BUF_MM), ...L.allCols.map(c => c.reduce((a, it) => a + pitchOf(it), 0)));
       const dBase    = L.base;
-      const dStructH = dBase + dWorkH + L.ctCh + (L.hasInc ? sp.incomingH : 0) + L.TOP_CAP;
-      const dTotalW  = L.numSections * dSecW + (L.numSections - 1) * sp.sectionGap;
+      let dStructH = dBase + dWorkH + L.ctCh + L.TOP_CAP;
+      if (L.hasInc) dStructH = Math.max(dStructH, L.spdTop + L.TOP_CAP);
+      const dTotalW  = L.meterOffX + L.numSections * dSecW + (L.numSections - 1) * sp.sectionGap;
 
       const MAX_W = 660, MAX_H = 720;
       const LEFT_ANN = 70, TOP_ANN = 36, BOT_ANN = 30, RIGHT_ANN = 20;
@@ -638,22 +661,30 @@
 
       const wzTop = mmToY(dBase + dWorkH);
       const wzBot = mmToY(dBase);
-      rect(svg, ow, wzTop, panelTotalPx, wzBot - wzTop, 'rgba(34,197,94,0.08)', '#22c55e', 0.7);
+      rect(svg, ow + L.meterOffX * sc, wzTop, panelTotalPx - L.meterOffX * sc, wzBot - wzTop, 'rgba(34,197,94,0.08)', '#22c55e', 0.7);
 
-      let sxOff = 0;
+      if (L.hasInc) {
+        const iW = L.incW * sc;
+        rect(svg, ow, oy, iW, svgH_content, '#e0e7ef', '#374151', 2);
+        const iy1 = mmToY(L.spdTop), iy2 = mmToY(L.spdBot);
+        rect(svg, ow + 6, iy1, iW - 12, iy2 - iy1, '#cbd5e1', '#4b5563', 1.2);
+        const fsI = Math.max(7, Math.min(10, iW / 18));
+        txt(svg, ow + iW / 2, (iy1 + iy2) / 2 - fsI, 'SERVICE PROTECTION /', fsI, '#1e293b', 'middle', true);
+        txt(svg, ow + iW / 2, (iy1 + iy2) / 2 + 2, 'MAIN SWITCH', fsI, '#1e293b', 'middle', true);
+        txt(svg, ow + iW / 2, (iy1 + iy2) / 2 + fsI + 4, L.spdBot + '–' + L.spdTop + ' mm AGL', fsI - 1, '#475569', 'middle');
+        txt(svg, ow + iW / 2, oy + 14, 'INCOMING SUPPLY', fsI, '#1e293b', 'middle', true);
+        txt(svg, ow + iW / 2, oy + 14 + fsI + 2, L.incW + ' mm (typical)', fsI - 1, '#475569', 'middle');
+        const gT = mmToY(sp.glandH), gB = mmToY(0);
+        rect(svg, ow, gT, iW, gB - gT, '#fef9c3', '#ca8a04', 0.8);
+      }
+
+      let sxOff = L.meterOffX;
       for (let s = 0; s < L.numSections; s++) {
         const sec  = L.sections[s];
         const sx   = ow + sxOff * sc;
         const sWpx = dSecW * sc;
         rect(svg, sx, oy, sWpx, svgH_content, '#f8fafc', '#374151', 2);
 
-        if (L.hasInc) {
-          const iy1 = mmToY(dStructH - L.TOP_CAP);
-          const iy2 = mmToY(dStructH - L.TOP_CAP - sp.incomingH);
-          rect(svg, sx, iy1, sWpx, iy2 - iy1, '#e0e7ef', '#4b5563', 1.5);
-          txt(svg, sx + sWpx / 2, (iy1 + iy2) / 2, 'INCOMING SUPPLY / MAIN SWITCH',
-            Math.max(7, Math.min(10, sWpx / 22)), '#1e293b', 'middle', true);
-        }
         if (L.ctCh) {
           const cy1 = mmToY(dBase + dWorkH + L.ctCh);
           const cy2 = mmToY(dBase + dWorkH);
@@ -715,7 +746,7 @@
       dimV(svg, ow - 42, oy, oy + svgH_content, L.structH + ' mm');
       dimV(svg, ow - 22, wzTop, wzBot, L.workH + ' mm');
       if (L.posW * sc > 20) {
-        const panelFaceLeft  = ow + BUF_MM * sc;
+        const panelFaceLeft  = ow + (L.meterOffX + BUF_MM) * sc;
         dimH(svg, panelFaceLeft, wzTop + BUF_MM * sc - 14, panelFaceLeft + L.posW * sc, L.posW + ' mm');
       }
     }
@@ -754,6 +785,7 @@
         ['Total meter positions',         L.totalPos],
         ['Position size (W x H mm)',      L.posW + ' x ' + L.posH],
         ['Max rows per column',           L.maxRows],
+        ['Rows used per column',          L.rows],
         ['Max columns per section',       L.maxCols],
         ['Max positions per section',     L.maxPerSection],
         ['Number of sections',            L.numSections],
@@ -767,7 +799,8 @@
         ['Bottom of lowest meter AGL (mm, min 600)', L.base],
         ['Top of highest meter AGL (mm, max 2000)', L.base + L.workH],
         ['CT chamber height (mm)',        L.ctCh || 'Not required'],
-        ['Incoming compartment height (mm)', L.hasInc ? sp.incomingH : 'Not included'],
+        ['Incoming section width (mm, beside meters)', L.hasInc ? L.incW : 'Not included'],
+        ['Service protection device zone AGL (mm)', L.hasInc ? L.spdBot + '-' + L.spdTop : 'Not included'],
         ['Cable duct width per section (mm)', sp.ductW],
         ['Max demand per phase (A, user inputs)', M.perPhase.toFixed(0)],
         ['Suggested incoming isolator (A)', M.iso || '>1600']
@@ -834,7 +867,13 @@
       const box = (x, y, w, h, layer) => { ln(x, y, x + w, y, layer); ln(x + w, y, x + w, y + h, layer); ln(x + w, y + h, x, y + h, layer); ln(x, y + h, x, y, layer); };
       const tx = (x, y, s, ht, layer) => out.push('0', 'TEXT', '8', layer, '10', x.toFixed(1), '20', y.toFixed(1), '30', '0', '40', String(ht), '1', String(s).replace(/[\r\n]/g, ' '));
       const meterTop = L.base + L.workH;
-      let x0 = 0;
+      if (L.hasInc) {
+        box(0, 0, L.incW, L.structH, 'OUTLINE');
+        box(0, 0, L.incW, sp.glandH, 'GLAND');
+        box(20, L.spdBot, L.incW - 40, L.spdTop - L.spdBot, 'INCOMING');
+        tx(30, (L.spdBot + L.spdTop) / 2, 'INCOMING / MAIN SWITCH ' + L.spdBot + '-' + L.spdTop + ' AGL', 22, 'INCOMING');
+      }
+      let x0 = L.meterOffX;
       L.sections.forEach((sec, s) => {
         box(x0, 0, L.secW, L.structH, 'OUTLINE');
         box(x0, 0, L.secW, sp.glandH, 'GLAND');
@@ -842,7 +881,6 @@
         if (L.base > sp.glandH) tx(x0 + 10, (sp.glandH + L.base) / 2, 'NO METERS BELOW ' + sp.minAGL, 22, 'TEXT');
         let yTop = meterTop;
         if (L.ctCh) { box(x0, yTop, L.secW, L.ctCh, 'CT'); if (s === 0) tx(x0 + 10, yTop + L.ctCh / 2, 'CT CHAMBER', 30, 'CT'); yTop += L.ctCh; }
-        if (L.hasInc) { box(x0, yTop, L.secW, sp.incomingH, 'INCOMING'); tx(x0 + 10, yTop + sp.incomingH / 2, 'INCOMING / MAIN SWITCH', 25, 'INCOMING'); }
         sec.cols.forEach((col, c) => {
           let y = meterTop;
           col.forEach(it => {
